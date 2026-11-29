@@ -1,7 +1,9 @@
 """Zweite Runde: Gemini schaut sich den Kandidaten als Video an, entscheidet ueber Behalten oder
 Aussortieren, korrigiert den Titel und legt Anfang und Ende (15 bis 60 Sekunden, nur mit
 braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten, der
-Aufbau, den die Pointe braucht, bleibt stehen.
+Aufbau, den die Pointe braucht, bleibt stehen. Dazu vergibt Gemini vier Einzelnoten (hook,
+verstaendlich, pointe, emotion); hook und verstaendlich muessen mindestens REVIEW_MIN_HOOK bzw.
+REVIEW_MIN_VERSTAENDLICH erreichen, sonst wird der Clip aussortiert.
 
 Aufruf: python scripts/review_clips.py raw.mp4 data/latest.json review.json trimmed.mp4
 
@@ -13,6 +15,8 @@ ueber Umgebungsvariablen, weil der Workflow sie aus der Matrix hat:
   CLIP_TITLE       vorgeschlagener Titel
   CLIP_KIND        vorgeschlagene Art
   REVIEW_MIN       Mindestpunktzahl fuer "behalten", Standard 7
+  REVIEW_MIN_HOOK  Mindestnote fuer den Hook, Standard 5
+  REVIEW_MIN_VERSTAENDLICH  Mindestnote fuer Verstaendlichkeit ohne Vorwissen, Standard 5
 
 Schreibt review.json und (nur wenn der Clip behalten wird) trimmed.mp4.
 Ist Gemini nicht erreichbar, wird der Clip mit den urspruenglichen Zeiten behalten und in
@@ -34,6 +38,8 @@ CLIP_END = float(os.environ["CLIP_END_SEC"])
 TITLE = os.environ.get("CLIP_TITLE", "clip")
 KIND = os.environ.get("CLIP_KIND", "")
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
+MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
+MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
 MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 60.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
 
@@ -129,9 +135,16 @@ Entscheide:
   echte Action im Bild, laute Reaktion, Lachen, Schreck, Chaos, eine klare Pointe. false, wenn der
   Streamer nur erzaehlt oder redet, wenn nichts Auffaelliges passiert, wenn der Moment nur mit
   Vorwissen funktioniert oder wenn das Bild leer oder langweilig ist (Menue, Ladebildschirm, Warten).
-  Im Zweifel false.
+  Im Zweifel false. hook und verstaendlich muessen mindestens 5 sein, sonst wird der Clip aussortiert.
 - score: 1 bis 10, wie sehr bleibt ein Fremder haengen. 8 bis 10 nur fuer Momente, die wirklich
   knallen. Ruhiges Reden hoechstens 4.
+- Einzelnoten, jeweils 1 bis 10, streng und getrennt fuer den von dir gewaehlten Zeitraum beurteilt:
+  hook = Interesse in den ersten 2 Sekunden. Ein spannender Aufbau (Anschleichen, Ansage, Plan) kann
+  ein guter Hook sein, Menue oder Warten nicht. verstaendlich = ohne Vorwissen verstaendlich:
+  erkennt ein Fremder, was passiert und warum es lustig oder spannend ist? 5 oder weniger, wenn man
+  den Stream kennen muss. pointe = wie klar und befriedigend der Moment aufgeloest wird; ein Abbruch
+  mitten im Satz ist eine schwache Pointe. emotion = wie stark die Reaktion in Bild und Ton ist
+  (Lachen, Schreien, Schreck). Sei streng: 8 bis 10 nur, wenn es wirklich knallt.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
 - title: deutscher Titel, hoechstens 8 Woerter. Er beschreibt genau das, was du in dem von dir
   gewaehlten Zeitraum siehst und hoerst. Wenn der vorgeschlagene Titel nicht passt, schreib einen
@@ -158,13 +171,21 @@ schema = {
         "end": {"type": "NUMBER"},
         "start_langweilig": {"type": "BOOLEAN"},
         "braucht_ueberlaenge": {"type": "BOOLEAN"},
+        "hook": {"type": "INTEGER"},
+        "verstaendlich": {"type": "INTEGER"},
+        "pointe": {"type": "INTEGER"},
+        "emotion": {"type": "INTEGER"},
         "reason": {"type": "STRING"},
     },
-    "required": ["keep", "score", "kind", "title", "start", "end", "start_langweilig", "braucht_ueberlaenge", "reason"],
+    "required": [
+        "keep", "score", "kind", "title", "start", "end", "start_langweilig",
+        "braucht_ueberlaenge", "hook", "verstaendlich", "pointe", "emotion", "reason",
+    ],
 }
 
 checked = True
 slow_start = False
+noten = {}
 try:
     # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
     ans = ask([{"text": prompt}, video_part(preview)], schema, temperature=0.2, attempts=2)
@@ -173,7 +194,14 @@ try:
     title = str(ans.get("title") or TITLE).strip() or TITLE
     reason = str(ans.get("reason", ""))
     slow_start = bool(ans.get("start_langweilig"))
-    keep = bool(ans.get("keep")) and score >= MIN_SCORE and kind not in TALK_KINDS
+    noten = {
+        name: min(10, max(1, int(ans[name])))
+        for name in ("hook", "verstaendlich", "pointe", "emotion")
+    }
+    keep = (
+        bool(ans.get("keep")) and score >= MIN_SCORE and kind not in TALK_KINDS
+        and noten["hook"] >= MIN_HOOK and noten["verstaendlich"] >= MIN_VERSTAENDLICH
+    )
     erlaubt = HARD_MAX_LEN if ans.get("braucht_ueberlaenge") else MAX_LEN
     fit = fit_length(float(ans["start"]), float(ans["end"]), dur, erlaubt, seg_starts)
     if fit is None:
@@ -194,6 +222,7 @@ result = {
     "geprueft": checked,
     "score": score,
     "kind": kind,
+    "einzelnoten": noten,
     "title": title,
     "title_vorher": TITLE,
     "reason": reason,

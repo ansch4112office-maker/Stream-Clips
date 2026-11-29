@@ -3,7 +3,7 @@
 Aufruf: python scripts/chat_peaks.py data/latest.json chat.json [twitch_clips.json]
 
 chat.json:         Chat-Replay von TwitchDownloaderCLI (fetch_chat.py). Fehlt die Datei, zaehlen nur Zuschauer-Clips.
-twitch_clips.json: Liste {"start", "end", "views"} in VOD-Sekunden (fetch_chat.py, optional).
+twitch_clips.json: Liste {"id", "creator_id", "start", "end", "views"} in VOD-Sekunden (fetch_chat.py, optional).
 
 Idee: Ein 10-Sekunden-Fenster (alle 5 Sekunden neu) zaehlt als Chat-Spitze, wenn
   - die Nachrichtenrate mindestens CHAT_MIN_RATE (Standard 3 pro Sekunde) erreicht UND
@@ -13,11 +13,24 @@ Idee: Ein 10-Sekunden-Fenster (alle 5 Sekunden neu) zaehlt als Chat-Spitze, wenn
 Der Chat reagiert erst mit 5 bis 30 Sekunden Verzoegerung. Deshalb steht neben der Chat-Zeit
 (start/end) auch event_start/event_end: der Zeitraum, in dem der Anlass vermutlich passiert ist.
 
-Staerke (factor) = Anstieg * (1 + Anteil Hype-Nachrichten + 0,5 * Anteil identischer Nachrichten)
-+ bis zu 3 Punkte fuer Zuschauer-Clips an der Stelle. Zuschauer-Clips ohne Chat-Spitze zaehlen als
-eigener Moment (type "clip").
+Zuschauer-Clips werden zu Situationen zusammengefasst: ein Clip gehoert dazu, wenn er sie
+ueberlappt UND hoechstens CLIP_CHAIN_SEC (Standard 60) nach ihrem ersten Start beginnt. So
+entstehen keine endlosen Ketten. Je Situation: start, end (hoechstens CLIP_MAX_EVENT), count,
+creators (verschiedene creator_id, Clips ohne id zaehlen einzeln), views (Summe).
+
+clip_points (0 bis 4) = Personenpunkte + Viewpunkte:
+  Personen 0 -> 0; 1 -> 1,0; 2 -> 1,8; 3 bis 4 -> 2,4; ab 5 -> 3,0.
+  Views    min(1,0, log10(1 + Views) / 3).
+Mehrere Clips derselben Person erhoehen die Personenpunkte also nicht.
+
+Jeder Moment bekommt chat_factor (reine Chat-Staerke, ohne Clip-Bonus; 0 bei type "clip"),
+clip_points, clips, clip_creators und views. factor bleibt das Sortierfeld:
+  chat = chat_factor + clip_points, clip = 3,0 + clip_points.
+Zusaetzlich steht in latest.json "top_clip_moments": die 5 Situationen im Ausschnitt mit den
+meisten Views (Gleichstand: mehr Personen), unabhaengig von MAX_MOMENTS.
 """
 import json
+import math
 import os
 import re
 import sys
@@ -37,8 +50,10 @@ MIN_BASE = 0.5  # Baseline mindestens so hoch, damit im toten Chat nicht schon 0
 MIN_HISTORY = 12  # Fenster Vorlauf, bevor eine Baseline gilt (1 Minute)
 LAG_MAX, LAG_MIN = 30.0, 5.0  # so viele Sekunden vorher ist der Anlass vermutlich passiert
 GROUP_GAP = 15.0
-CLIP_MAX_EVENT = 45.0
+CLIP_MAX_EVENT = 90.0  # so lang darf eine Clip-Situation hoechstens werden
+CLIP_CHAIN_SEC = 60.0  # ein Clip beginnt hoechstens so spaet nach dem ersten Start der Situation
 MAX_MOMENTS = 150
+TOP_CLIPS = 5
 
 HYPE = re.compile(
     r"\b(rip|xd|wtf|clip|lol|omg)\b|lul|kekw|omegalul|lmao|lmfao|haha|pog|monka|pepega|icant|\?|!!",
@@ -76,31 +91,68 @@ def load_chat(path):
 
 
 def load_clips(path):
+    """Liest die Zuschauer-Clips. id und creator_id sind optional."""
     if not path or not os.path.exists(path):
         return []
     try:
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
-        return sorted(
-            ({"start": float(c["start"]), "end": float(c["end"]), "views": int(c.get("views", 0))} for c in raw),
-            key=lambda c: c["start"],
-        )
+        out = []
+        for c in raw:
+            cid, creator = c.get("id"), c.get("creator_id")
+            out.append(
+                {
+                    "id": str(cid) if cid else "",
+                    "creator_id": str(creator) if creator else "",
+                    "start": float(c["start"]),
+                    "end": float(c["end"]),
+                    "views": int(c.get("views", 0)),
+                }
+            )
+        return sorted(out, key=lambda c: c["start"])
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
 
 def cluster_clips(clips):
-    """Fasst sich ueberlappende Zuschauer-Clips zusammen."""
+    """Fasst Zuschauer-Clips zu Situationen zusammen.
+
+    Ein Clip gehoert zur laufenden Situation, wenn er sie ueberlappt und hoechstens CLIP_CHAIN_SEC
+    nach ihrem ersten Start beginnt. Sonst beginnt eine neue Situation.
+    """
     out = []
     for c in clips:
-        if out and c["start"] < out[-1]["end"]:
+        if out:
             o = out[-1]
-            o["end"] = max(o["end"], c["end"])
-            o["count"] += 1
-            o["views"] += c["views"]
-        else:
-            out.append({"start": c["start"], "end": c["end"], "count": 1, "views": c["views"]})
+            if c["start"] < o["end"] and c["start"] <= o["start"] + CLIP_CHAIN_SEC:
+                o["end"] = max(o["end"], min(c["end"], o["start"] + CLIP_MAX_EVENT))
+                o["clips"].append(c)
+                continue
+        out.append({"start": c["start"], "end": min(c["end"], c["start"] + CLIP_MAX_EVENT), "clips": [c]})
+    for o in out:
+        # Ein Clip ohne id zaehlt einzeln, sonst zaehlen verschiedene Personen.
+        o["creator_ids"] = {c["creator_id"] or f"einzeln-{i}" for i, c in enumerate(o["clips"])}
+        o["count"] = len(o["clips"])
+        o["creators"] = len(o["creator_ids"])
+        o["views"] = sum(c["views"] for c in o["clips"])
+        o.pop("clips")
     return out
+
+
+def clip_points_for(count, views):
+    """Personen- plus Viewpunkte eines Zuschauer-Clips, zusammen 0 bis 4."""
+    if count <= 0:
+        personen = 0.0
+    elif count == 1:
+        personen = 1.0
+    elif count == 2:
+        personen = 1.8
+    elif count <= 4:
+        personen = 2.4
+    else:
+        personen = 3.0
+    viewpunkte = min(1.0, math.log10(1 + max(0, views)) / 3)
+    return round(min(4.0, personen + viewpunkte), 2)
 
 
 def overlap(a0, a1, b0, b1):
@@ -160,7 +212,8 @@ if msgs and n_win >= MIN_HISTORY + 3:
         if n >= 6:
             top = Counter(norm(b) for _, b in msgs[i0[p] : i1[p]]).most_common(1)[0][1]
             dup_share = top / n
-        factor = float(ratio[p]) * (1 + hype_share + 0.5 * dup_share)
+        # reine Chat-Staerke, spaeter kommt der Clip-Bonus getrennt dazu
+        chat_factor = float(ratio[p]) * (1 + hype_share + 0.5 * dup_share)
         s, e = float(starts[g[0]]), float(starts[g[-1]] + WIN)
         ev_s = max(lo, s - LAG_MAX)
         ev_e = min(hi, max(ev_s + 5.0, e - LAG_MIN))
@@ -176,23 +229,33 @@ if msgs and n_win >= MIN_HISTORY + 3:
                 "ratio": round(float(ratio[p]), 1),
                 "emote_share": round(hype_share, 2),
                 "dup_share": round(dup_share, 2),
-                "clips": 0,
-                "factor": round(factor, 2),
+                "chat_factor": round(chat_factor, 2),
             }
         )
 elif msgs:
     print("Ausschnitt zu kurz fuer eine Baseline, keine Chat-Spitzen.")
 
-# Zuschauer-Clips
+# Zuschauer-Clips als eigene Situationen. Passen mehrere zu einer Chat-Spitze, werden die Personen
+# als Vereinigung gezaehlt und Clips sowie Views summiert.
 clusters = [c for c in cluster_clips(load_clips(clips_path)) if c["end"] > lo and c["start"] < hi]
+print(f"Zuschauer-Clip-Situationen: {len(clusters)} (aus {sum(c['count'] for c in clusters)} Clips im Ausschnitt)")
 used = set()
 for m in moments:
-    for k, c in enumerate(clusters):
-        if overlap(c["start"], c["end"], m["event_start"] - 5, m["event_end"] + 5):
-            m["clips"] += c["count"]
-            used.add(k)
-    if m["clips"]:
-        m["factor"] = round(m["factor"] + min(3, m["clips"]), 2)
+    hits = [
+        (k, c) for k, c in enumerate(clusters)
+        if overlap(c["start"], c["end"], m["event_start"], m["event_end"])
+    ]
+    creators, views, count = set(), 0, 0
+    for k, c in hits:
+        used.add(k)
+        creators.update(c["creator_ids"])
+        views += c["views"]
+        count += c["count"]
+    m["clips"] = count
+    m["clip_creators"] = len(creators)
+    m["views"] = views
+    m["clip_points"] = clip_points_for(len(creators), views)
+    m["factor"] = round(m["chat_factor"] + m["clip_points"], 2)
 for k, c in enumerate(clusters):
     if k in used:
         continue
@@ -204,13 +267,35 @@ for k, c in enumerate(clusters):
             "end": round(e, 1),
             "event_start": round(s, 1),
             "event_end": round(max(e, s + 5.0), 1),
+            "chat_factor": 0.0,
             "clips": c["count"],
+            "clip_creators": c["creators"],
             "views": c["views"],
-            "factor": round(min(8.0, 3.0 + c["count"]), 2),
+            "clip_points": clip_points_for(c["creators"], c["views"]),
+            "factor": round(3.0 + clip_points_for(c["creators"], c["views"]), 2),
         }
     )
 
-moments.sort(key=lambda m: m["factor"], reverse=True)
+# Die 5 staerksten Clip-Situationen fuer die garantierte Videopruefung, unabhaengig von MAX_MOMENTS.
+top = sorted(
+    clusters,
+    key=lambda c: (c["views"], c["creators"]),
+    reverse=True,
+)[:TOP_CLIPS]
+d["top_clip_moments"] = [
+    {
+        "start": round(max(lo, c["start"]), 1),
+        "end": round(min(hi, c["end"]), 1),
+        "clips": c["count"],
+        "creators": c["creators"],
+        "views": c["views"],
+        "clip_points": clip_points_for(c["creators"], c["views"]),
+    }
+    for c in top
+]
+
+# Clip-Momente sollen beim Kuerzen nicht herausfallen.
+moments.sort(key=lambda m: (m.get("clip_points", 0.0), m.get("chat_factor", 0.0)), reverse=True)
 moments = moments[:MAX_MOMENTS]
 d["chat_moments"] = moments
 d["chat_info"] = info
@@ -220,4 +305,8 @@ with open(latest, "w", encoding="utf-8") as f:
 print(f"Chat-Spitzen: {sum(m['type'] == 'chat' for m in moments)}, Zuschauer-Clip-Momente: {sum(m['type'] == 'clip' for m in moments)}")
 for m in moments[:10]:
     extra = f"{m['rate']}/s statt {m['base']}/s, Hype {m['emote_share']:.0%}" if m["type"] == "chat" else f"{m['clips']} Clips"
-    print(f"  x{m['factor']:<5} {m['type']:<5} Anlass {int(m['event_start'])}-{int(m['event_end'])} s  ({extra}, Clips {m['clips']})")
+    print(f"  x{m['factor']:<5} {m['type']:<5} Anlass {int(m['event_start'])}-{int(m['event_end'])} s  ({extra}, Clips {m['clips']}, Personen {m['clip_creators']}, Views {m['views']})")
+if d["top_clip_moments"]:
+    print("Top-Zuschauermomente: " + ", ".join(
+        f"{int(t['start'])}-{int(t['end'])} s ({t['creators']} Personen, {t['views']} Views)" for t in d["top_clip_moments"]
+    ))

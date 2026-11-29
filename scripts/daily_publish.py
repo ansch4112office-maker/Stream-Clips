@@ -14,6 +14,8 @@ Clips ohne bestandene Videopruefung (NAME.json fehlt, ist unlesbar oder enthaelt
 "geprueft": true) werden gar nicht erst hochgeladen.
 Nur fuer die Gewinner laeuft danach finalize.py (Whisper large-v3-turbo, Untertitel, Layout). Klappt
 das nicht, wird der Clip ohne Untertitel hochgeladen.
+Nach jedem erfolgreichen Upload wird eine Zeile an data/uploads.jsonl angehaengt (Bewertungsdaten
+fuer spaetere Auswertungen). Das Repo ist oeffentlich, die Datei also auch.
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
 
@@ -27,6 +29,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -37,6 +40,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "16"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
+UPLOADS = "data/uploads.jsonl"
+
+# runs.json (daily_start.py) ordnet jedem Streamer sein VOD zu; dort heisst das Feld "vod".
+VODS = {}
+if os.path.exists("runs.json"):
+    try:
+        with open("runs.json", encoding="utf-8") as f:
+            VODS = {r["streamer"]: r.get("vod", "") for r in json.load(f)}
+    except (OSError, ValueError, KeyError, TypeError):
+        VODS = {}
+
 
 def read_meta(base):
     """Liest NAME.json. Gibt (meta, grund) zurueck; grund ist None, wenn die Pruefung vorliegt."""
@@ -75,6 +89,10 @@ for mp4 in sorted(glob.glob("clips/**/*.mp4", recursive=True)):
         "id": len(cands), "file": mp4, "streamer": streamer, "title": title or "Twitch Clip",
         "kind": meta.get("kind", ""), "score": float(meta.get("score", 0)),
         "reason": meta.get("reason", ""), "laenge": meta.get("laenge", 0),
+        "start_abs": meta.get("start_abs"), "end_abs": meta.get("end_abs"),
+        "einzelnoten": meta.get("einzelnoten") or {},
+        "signale": meta.get("signale") or {},
+        "vod_url": VODS.get(streamer),
         "untertitel": False,
     })
 
@@ -110,8 +128,18 @@ ranked = by_score
 try:
     from gemini import ask
 
+    def noten_text(c):
+        """Einzelnoten fuer die Endauswahl lesbar machen."""
+        n = c["einzelnoten"]
+        if not n:
+            return "keine Einzelnoten"
+        return (
+            f"Noten Hook {n.get('hook')}, Verstaendlich {n.get('verstaendlich')}, "
+            f"Pointe {n.get('pointe')}, Emotion {n.get('emotion')}"
+        )
+
     listing = "\n".join(
-        f"{c['id']}: [{c['streamer']}] \"{c['title']}\" ({c['kind']}, {c['laenge']} s, Score {c['score']:.0f}) {c['reason']}"
+        f"{c['id']}: [{c['streamer']}] \"{c['title']}\" ({c['kind']}, {c['laenge']} s, Score {c['score']:.0f}, {noten_text(c)}) {c['reason']}"
         for c in cands
     )
     prompt = f"""Du bist Chefredakteur eines YouTube-Shorts-Kanals mit Twitch-Highlights.
@@ -162,6 +190,34 @@ creds = Credentials(
 )
 yt = build("youtube", "v3", credentials=creds)
 
+
+def append_upload(c, video_id):
+    """Eine Zeile pro Upload in data/uploads.jsonl. Fehlende Werte werden null, ein Fehler beim
+    Speichern darf weitere Uploads nicht stoppen."""
+    row = {
+        "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "video_id": video_id,
+        "streamer": c["streamer"],
+        "vod_url": c.get("vod_url"),
+        "title": c["title"],
+        "kind": c["kind"] or None,
+        "laenge": c["laenge"] or None,
+        "start_abs": c.get("start_abs"),
+        "end_abs": c.get("end_abs"),
+        "untertitel": c["untertitel"],
+        "privacy": PRIVACY,
+        "score": c["score"],
+        "einzelnoten": c["einzelnoten"] or None,
+        "signale": c["signale"] or None,
+    }
+    try:
+        os.makedirs(os.path.dirname(UPLOADS) or ".", exist_ok=True)
+        with open(UPLOADS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError as e:  # darf weitere Uploads nicht stoppen
+        print("uploads.jsonl nicht geschrieben:", str(e)[:200])
+
+
 summary = ["## Hochgeladen", ""]
 for i in chosen:
     c = cands[i]
@@ -185,6 +241,7 @@ for i in chosen:
         while resp is None:
             _, resp = req.next_chunk()
         link = f"https://youtu.be/{resp['id']}"
+        append_upload(c, resp["id"])
         print("hochgeladen:", c["title"], link)
         summary.append(f"- [{c['title']}]({link}) ({st})" + ("" if c["untertitel"] else " - OHNE Untertitel (Endfassung fehlgeschlagen)"))
     except HttpError as e:

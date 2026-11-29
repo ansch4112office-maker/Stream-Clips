@@ -336,7 +336,11 @@ jobs:
           mkdir -p fertig
           python scripts/to_split.py trimmed.mp4 "fertig/$CLIP_NAME.mp4" face/facecam.json
           jq -r .title review.json > "fertig/$CLIP_NAME.txt"
-          cp review.json "fertig/$CLIP_NAME.json"
+          # review.json plus das signale-Objekt des passenden Kandidaten aus der ersten Runde.
+          # Haengt das jq an, bleibt die Pruefung selbst unveraendert.
+          jq --arg n "$CLIP_NAME" --slurpfile c auswahl/clips.json \
+            '. + {signale: (($c[0].clips[] | select(.name == $n) | .signale) // null)}' \
+            review.json > "fertig/$CLIP_NAME.json"
           cp trimmed.mp4 "fertig/${CLIP_NAME}_src.mp4"
           if [ -s face/facecam.json ]; then
             cp face/facecam.json "fertig/${CLIP_NAME}_facecam.json"

@@ -80,3 +80,20 @@ jobs:
         run: |
           if [ ! -d clips ]; then echo "Keine Clips."; exit 0; fi
           python scripts/daily_publish.py
+
+      # Bewertungsdaten (data/uploads.jsonl) ins Repo schreiben, damit sie nicht verloren gehen.
+      # Nur wenn der Upload-Schritt wirklich eine Zeile angehaengt hat. Das Repo ist oeffentlich,
+      # die Datei also auch.
+      - name: Bewertungsdaten sichern
+        if: always()
+        run: |
+          if [ -s data/uploads.jsonl ] && [ -n "$(git status --porcelain -- data/uploads.jsonl)" ]; then
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add data/uploads.jsonl
+            git commit -m "Bewertungsdaten aktualisiert"
+            git pull --rebase
+            git push
+          else
+            echo "Keine neuen Bewertungsdaten."
+          fi

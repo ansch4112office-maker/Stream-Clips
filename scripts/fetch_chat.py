@@ -112,7 +112,13 @@ def fetch_viewer_clips():
             if str(c.get("video_id")) != vod_id or off is None:
                 continue
             clips.append(
-                {"start": float(off), "end": float(off) + float(c.get("duration", 30)), "views": int(c.get("view_count", 0))}
+                {
+                    "id": c.get("id"),
+                    "creator_id": c.get("creator_id"),
+                    "start": float(off),
+                    "end": float(off) + float(c.get("duration", 30)),
+                    "views": int(c.get("view_count", 0)),
+                }
             )
         cursor = (res.get("pagination") or {}).get("cursor", "")
         if not cursor:

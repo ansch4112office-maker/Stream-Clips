@@ -9,17 +9,19 @@ Ablauf:
    Signale, bekommt Gemini wie frueher das ganze Transkript.
 2. Gemini nennt Kandidaten und schreibt die ersten und letzten Woerter jedes Clips woertlich ab.
 3. Hier wird nachgeprueft: Diese Woerter werden im Wort-Transkript gesucht, Start und Ende rasten
-   auf die echten Wortgrenzen ein. Stimmt es nicht, gibt es Punktabzug.
-4. Die Bewertung wird nachgerechnet: Lautstaerke, Chat-Spitzen und Sprechdichte geben Pluspunkte,
-   Erzaehlen und Reden geben Abzug.
-5. Wer unter MIN_FINAL liegt, fliegt raus. Es gibt KEINE Notloesung: Sind nur schwache Kandidaten
-   da, ist die Liste leer (der Workflow meldet dann "Keine guten Clips gefunden").
+   auf die echten Wortgrenzen ein. Stimmt es nicht, gibt es Punktabzug (nicht bei starkem Signal).
+4. Die Bewertung wird nachgerechnet. Rang: Zuschauer-Clips und Chat vorn, dann Lautstaerke, dann
+   Gemini aus dem Transkript. punkte = text + clip + chat + laut - abzug.
+5. Die 5 staerksten Zuschauer-Momente aus latest.json ("top_clip_moments") gehen immer in die
+   Videopruefung, auch wenn Gemini sie nicht nennt oder sie als Gerede gelten. Sie zaehlen zu
+   MAX_CLIPS. Erst danach kommen die besten uebrigen ab MIN_FINAL dazu, ohne Ueberschneidung.
+   Gibt es gar nichts, ist die Liste leer (der Workflow meldet dann "Keine guten Clips gefunden").
 
 Die zweite Runde (review_clips.py) schaut sich jeden Kandidaten danach als Video an.
 
 Optional (Umgebungsvariablen):
-  MAX_CLIPS         hoechstens so viele Kandidaten gehen in die zweite Runde, Standard 10
-  MIN_FINAL         Mindestpunktzahl nach dem Nachrechnen, Standard 6.5
+  MAX_CLIPS         hoechstens so viele Kandidaten gehen in die zweite Runde, Standard 15
+  MIN_FINAL         Mindestpunktzahl nach dem Nachrechnen, Standard 4.0
   EXTRA_BEFORE_SEC  Puffer VOR jedem Kandidaten fuer die zweite Runde, Standard 45 (der Chat
                     reagiert verzoegert, Gemini kuerzt echten Leerlauf am Anfang wieder)
   EXTRA_AFTER_SEC   Puffer NACH jedem Kandidaten, Standard 8
@@ -37,8 +39,8 @@ import sys
 from gemini import ask
 
 src, dst = sys.argv[1], sys.argv[2]
-MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "10"))
-MIN_FINAL = float(os.environ.get("MIN_FINAL", "6.5"))
+MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "15"))
+MIN_FINAL = float(os.environ.get("MIN_FINAL", "4.0"))
 EXTRA_BEFORE = int(os.environ.get("EXTRA_BEFORE_SEC", "45"))
 EXTRA_AFTER = int(os.environ.get("EXTRA_AFTER_SEC", os.environ.get("EXTRA_SEC", "8")))
 MAX_ZONES = int(os.environ.get("MAX_ZONES", "40"))
@@ -50,6 +52,9 @@ MIN_MATCH = 0.6  # so aehnlich muessen abgeschriebene Woerter und Transkript min
 SEARCH = 25  # Sekunden um die Zeitangabe von Gemini herum wird nach den Woertern gesucht
 TALK_KINDS = {"story", "gespraech"}  # Erzaehlen und Reden: wird abgewertet
 ACTION_KINDS = {"action", "reaktion"}
+TOP_MAX_LEN = 60  # so lang ist der Zeitraum eines Top-Zuschauermoments hoechstens
+STRONG_CLIP = 1.8  # ab so vielen Clip-Punkten gibt es keinen Abzug fuer ungepruefte Zeiten
+STRONG_CHAT = 5.0  # ab so starker Chat-Spitze ebenfalls nicht
 
 with open(src, encoding="utf-8") as f:
     d = json.load(f)
@@ -59,6 +64,7 @@ lo, hi = offset, offset + d["duration_sec"]
 segs = [x for x in d["transcript"] if x["text"]]
 loud_windows = d["loud_moments"]
 chat = d.get("chat_moments", [])
+top_clips = d.get("top_clip_moments", [])
 
 
 def hms(sec):
@@ -82,13 +88,21 @@ def loudness(start, end):
 
 
 def chat_best(start, end):
-    """Staerkster Chat-Moment, dessen vermuteter Anlass im Zeitraum liegt (oder None)."""
-    inside = [m for m in chat if m["event_start"] < end and m["event_end"] > start]
-    return max(inside, key=lambda m: m["factor"]) if inside else None
+    """Staerkste Chat-Spitze, deren vermuteter Anlass im Zeitraum liegt (oder None)."""
+    inside = [
+        m for m in chat
+        if m.get("type") == "chat" and m["event_start"] < end and m["event_end"] > start
+    ]
+    return max(inside, key=lambda m: m.get("chat_factor", 0.0)) if inside else None
 
 
-def chat_label(m):
-    return "ZUSCHAUER-CLIP" if m.get("type") == "clip" else "CHAT"
+def clip_best(start, end):
+    """Staerkster Zuschauer-Moment, dessen vermuteter Anlass im Zeitraum liegt (oder None)."""
+    inside = [
+        m for m in chat
+        if m.get("clips", 0) > 0 and m["event_start"] < end and m["event_end"] > start
+    ]
+    return max(inside, key=lambda m: m.get("clip_points", 0.0)) if inside else None
 
 
 def density(start, end):
@@ -154,16 +168,31 @@ def locate(quote, around):
 
 
 # ---------- Zonen: nur die Bereiche mit Signalen gehen an Gemini ----------
+def clip_label(m):
+    return f"ZUSCHAUER-CLIPS: {m.get('clip_creators', 0)} Personen, {m.get('views', 0)} Views"
+
+
 def build_zones():
+    """Zonen um die Signale. Gewichte: Zuschauer-Clips = clip_points * 1.0, Chat = chat_factor / 3,
+    Lautstaerke = min(1.0, factor / 4). So stehen Clips und Chat vor der Lautstaerke."""
     sig = []
     for w in loud_windows:
         if w["factor"] >= 2.0:
-            sig.append((w["start"], w["end"], w["factor"] / 2.0, "LAUT", w["factor"]))
+            sig.append((w["start"], w["end"], min(1.0, w["factor"] / 4), "LAUT", f"LAUT x{w['factor']:.1f}"))
     for m in chat:
-        sig.append((m["event_start"], m["event_end"], m["factor"] / CHAT_MIN_RATIO, chat_label(m), m["factor"]))
+        if m.get("clips", 0) > 0:
+            sig.append((
+                m["event_start"], m["event_end"], m.get("clip_points", 0.0),
+                "ZUSCHAUER-CLIPS", clip_label(m),
+            ))
+        if m.get("type") == "chat":
+            sig.append((
+                m["event_start"], m["event_end"], m.get("chat_factor", 0.0) / CHAT_MIN_RATIO,
+                "CHAT", f"CHAT x{m.get('chat_factor', 0.0):.1f}",
+            ))
     sig.sort(key=lambda x: x[0])
     zones = []
-    for s, e, w, label, val in sig:
+    for s, e, w, label, text in sig:
         s, e = max(lo, s - ZONE_PAD), min(hi, e + ZONE_PAD)
         if e <= s:
             continue
@@ -174,7 +203,8 @@ def build_zones():
             z = {"start": s, "end": e, "w": [], "labels": {}}
             zones.append(z)
         z["w"].append(w)
-        z["labels"][label] = max(z["labels"].get(label, 0), val)
+        if label not in z["labels"] or w > z["labels"][label][0]:
+            z["labels"][label] = (w, text)
     for z in zones:
         z["score"] = sum(sorted(z["w"], reverse=True)[:2]) + (0.3 if len(z["labels"]) > 1 else 0)
     zones.sort(key=lambda z: z["score"], reverse=True)
@@ -191,7 +221,10 @@ def line(x):
         tags += f" [LAUT x{peak:.1f}]"
     cb = chat_best(x["start"], x["end"])
     if cb:
-        tags += f" [{chat_label(cb)} x{cb['factor']:.1f}]"
+        tags += f" [CHAT x{cb.get('chat_factor', 0.0):.1f}]"
+    zb = clip_best(x["start"], x["end"])
+    if zb:
+        tags += f" [{clip_label(zb)}]"
     return f"[{int(x['start'])}-{int(math.ceil(x['end']))}]{tags} {x['text']}"
 
 
@@ -200,7 +233,7 @@ if zones:
     parts = []
     for z in zones:
         body = [line(x) for x in segs if x["start"] < z["end"] and x["end"] > z["start"]]
-        labels = ", ".join(f"{k} x{v:.1f}" for k, v in sorted(z["labels"].items()))
+        labels = ", ".join(text for _, text in sorted(z["labels"].values(), key=lambda v: v[1]))
         parts.append(
             f"=== Zone [{int(z['start'])}-{int(math.ceil(z['end']))}] Signale: {labels} ===\n"
             + ("\n".join(body) if body else "(in dieser Zone wird kaum gesprochen)")
@@ -230,10 +263,12 @@ Markierungen an den Zeilen:
   inklusive Emotes wie LUL/KEKW und Spam). Der Chat reagiert mit 5 bis 30 Sekunden Verzoegerung. Die
   Markierung sitzt schon an der Stelle, an der der Anlass vermutlich passiert ist. Starte den Clip
   lieber etwas frueher als zu spaet, damit der Anlass noch drin ist.
-- [ZUSCHAUER-CLIP x5.0]: Zuschauer haben genau dort selbst einen Twitch-Clip erstellt. Sehr starkes
-  Zeichen, dass es ein Highlight war.
-Je mehr Markierungen zusammenkommen (laut UND Chat), desto wahrscheinlicher ein guter Moment.
-Aber auch eine Markierung allein ist keine Garantie: Pruefe, ob im Text wirklich etwas passiert.
+- [ZUSCHAUER-CLIPS: 3 Personen, 1200 Views]: drei verschiedene Zuschauer haben genau dort selbst
+  einen Twitch-Clip erstellt, zusammen 1200 Aufrufe. Sehr starkes Zeichen, dass es ein Highlight war,
+  gerade wenn es viele Personen sind.
+Je mehr Markierungen zusammenkommen (laut UND Chat UND Zuschauer-Clips), desto wahrscheinlicher ein
+guter Moment. Aber auch eine Markierung allein ist keine Garantie: Pruefe, ob im Text wirklich etwas
+passiert.
 
 SUCHE ACTION UND REAKTIONEN, KEINE ERZAEHLUNGEN.
 Gut, in dieser Reihenfolge:
@@ -306,20 +341,18 @@ schema = {
 
 answer = ask([{"text": prompt}], schema)
 
-# ---------- Kandidaten pruefen, einrasten, nachbewerten ----------
-cands = []
-for c in answer.get("clips", []):
-    try:
-        start, end, score = float(c["start"]), float(c["end"]), float(c["score"])
-    except (KeyError, TypeError, ValueError):
-        continue
-    title = str(c.get("title", "clip"))
+
+# ---------- Einrasten, Laenge, Nachbewerten ----------
+def snap_and_fit(start, end, c):
+    """Rastet Start und Ende auf das Transkript ein und bringt die Laenge in die Grenzen.
+
+    Gibt None zurueck, wenn der Kandidat unbrauchbar ist. sonst Zeiten, Hinweise und die
+    Abzuege fuer nicht gefundene Zeiten (die zaehlen nur ohne starkes Signal).
+    """
     start, end = max(lo, start), min(hi, end)
     if end <= start:
-        continue
-
-    penalty = 0.0
-    notes = []
+        return None
+    notes, pen_start, pen_end = [], 0.0, 0.0
 
     first_words = str(c.get("first_words", "")).strip()
     a = locate(first_words, start)
@@ -330,7 +363,7 @@ for c in answer.get("clips", []):
         start_ok = True  # Anfang ohne Sprache: nichts zum Einrasten, aber auch kein Fehler
         notes.append("Anfang ohne Sprache")
     else:
-        penalty += 1.0
+        pen_start = 1.0
         notes.append("Anfang nicht im Transkript gefunden")
 
     last_words = str(c.get("last_words", "")).strip()
@@ -343,13 +376,14 @@ for c in answer.get("clips", []):
         end_ok = True
         notes.append("Ende ohne Sprache")
     else:
-        penalty += 0.5
+        pen_end = 0.5
         notes.append("Ende nicht im Transkript gefunden")
 
     if end <= start:
-        print("verworfen (Ende vor Anfang):", title)
-        continue
+        return None
     erlaubt = HARD_MAX_LEN if c.get("braucht_ueberlaenge") else MAX_LEN
+    # Nur bei Gemini-Kandidaten entscheidet Geminis braucht_ueberlaenge, ob 60 oder 90 s erlaubt
+    # sind. Aus der Laenge wird hier nichts abgeleitet.
     if end - start > erlaubt:
         if end_ok:  # zu lang: Ende behalten und vorne kuerzen, sonst faellt die Pointe weg
             s_min = end - erlaubt
@@ -360,75 +394,290 @@ for c in answer.get("clips", []):
             ends = [s["end"] for s in segs if start + MIN_LEN <= s["end"] <= start + erlaubt]
             end = min(max(ends) + 0.3, start + erlaubt) if ends else start + erlaubt
     if end - start < MIN_LEN:
-        print("verworfen (zu kurz):", title)
-        continue
+        return None
+    return {
+        "start": start, "end": end, "start_ok": start_ok, "end_ok": end_ok,
+        "braucht_ueberlaenge": bool(c.get("braucht_ueberlaenge")),
+        "notes": notes, "pen_start": pen_start, "pen_end": pen_end,
+    }
 
-    kind = str(c.get("kind", "")).strip().lower()
-    peak, n_loud = loudness(start, end)
+
+def signal_values(start, end):
+    """clip (0..4), chat_factor und chat (0..3,5) fuer einen Zeitraum."""
+    zb = clip_best(start, end)
     cb = chat_best(start, end)
-    chat_peak = cb["factor"] if cb else 0.0
-    dens = density(start, end)
-    bonus = (
-        min(2.0, max(0.0, (peak - 1.5) * 0.5))  # laut
-        + min(1.0, n_loud * 0.25)  # lange laut
-        + min(1.0, max(0.0, (dens - 2.5) * 0.4))  # viele kurze Zeilen
-        + min(2.0, max(0.0, (chat_peak - 2.0) * 0.4))  # Chat-Ausbruch / Zuschauer-Clips
-    )
+    clip_p = zb.get("clip_points", 0.0) if zb else 0.0
+    chat_f = cb.get("chat_factor", 0.0) if cb else 0.0
+    chat_p = min(3.5, 1.0 + (chat_f - 3) * 0.5) if chat_f >= 3 else 0.0
+    return clip_p, chat_f, max(0.0, chat_p), zb, cb
+
+
+def build_cand(start, end, text_score, meta, ver, garantiert=False, ueberlaenge=None):
+    """Baut einen Kandidaten mit allen Punkten und Signalen fuer die Datenhaltung.
+
+    ueberlaenge=None heisst: Geminis Feld aus ver uebernehmen (Gemini-Kandidat). Fuer garantierte
+    Momente wird es explizit gesetzt: reine Zuschauer-Momente false, zusammengefuehrte true nur
+    ab mehr als 60 s.
+    """
+    if ueberlaenge is None:
+        ueberlaenge = bool(ver.get("braucht_ueberlaenge", False))
+    else:
+        ueberlaenge = bool(ueberlaenge)
+    kind = str(meta.get("kind", "")).strip().lower()
+    title = str(meta.get("title") or "clip")
+    reason = str(meta.get("reason", ""))
+    peak, n_loud = loudness(start, end)
+    clip_p, chat_f, chat_p, zb, cb = signal_values(start, end)
+    laut_p = min(1.5, max(0.0, (peak - 1.5) * 0.5)) + min(0.5, n_loud * 0.125)
+    text_p = (text_score - 1) * 0.5 if text_score else 0.0
+
+    abzug = 0.0
     if kind in TALK_KINDS:
-        penalty += 2.5
-    if kind in ACTION_KINDS and peak < 1.8 and chat_peak < CHAT_MIN_RATIO:
-        penalty += 1.0  # behauptet Action, aber weder laut noch im Chat etwas los
+        abzug += 2.5
+    # Starkes Signal entfaellt NUR die Abzuege fuer nicht gefundene Zeiten. start_ok/end_ok und
+    # das Vorne-Kuerzen bleiben davon unberuehrt (end_ok wird in snap_and_fit entschieden).
+    signal = clip_p >= STRONG_CLIP or chat_f >= STRONG_CHAT
+    if not signal:
+        abzug += ver["pen_start"] + ver["pen_end"]
+    if kind in ACTION_KINDS and peak < 1.8 and chat_f < CHAT_MIN_RATIO and clip_p == 0:
+        abzug += 1.0  # behauptet Action, aber weder laut noch im Chat und ohne Zuschauer-Clip etwas los
 
-    cands.append(
-        {
-            "start": round(start, 1),
-            "end": round(end, 1),
-            "title": title,
-            "kind": kind,
-            "score": score,
-            "reason": str(c.get("reason", "")),
-            "braucht_ueberlaenge": bool(c.get("braucht_ueberlaenge")),
-            "loud_peak": peak,
-            "chat_peak": round(chat_peak, 1),
-            "dichte": round(dens, 1),
-            "start_geprueft": start_ok,
-            "hinweise": notes,
-            "final": round(score + bonus - penalty, 2),
-        }
+    punkte = round(text_p + clip_p + chat_p + laut_p - abzug, 2)
+    return {
+        "start": round(start, 1),
+        "end": round(end, 1),
+        "title": title,
+        "kind": kind,
+        "score": text_score,
+        "reason": reason,
+        "braucht_ueberlaenge": ueberlaenge,
+        "loud_peak": round(peak, 2),
+        "loud_windows": n_loud,
+        "chat_factor": round(chat_f, 2),
+        "clips": zb.get("clips", 0) if zb else 0,
+        "clip_creators": zb.get("clip_creators", 0) if zb else 0,
+        "views": zb.get("views", 0) if zb else 0,
+        "clip_points": round(clip_p, 2),
+        "punkte_text": round(text_p, 2),
+        "punkte_clip": round(clip_p, 2),
+        "punkte_chat": round(chat_p, 2),
+        "punkte_laut": round(laut_p, 2),
+        "abzug": round(abzug, 2),
+        "dichte": round(density(start, end), 1),
+        "start_geprueft": ver["start_ok"],
+        "end_geprueft": bool(ver.get("end_ok", False)),
+        "hinweise": list(ver["notes"]),
+        "garantiert": garantiert,
+        "final": punkte,
+    }
+
+
+def set_clip_points(c, clip_p):
+    """Setzt Clip-Punkte und rechnet die Gesamtpunkte neu (fuer garantierte Momente)."""
+    c["clip_points"] = round(float(clip_p), 2)
+    c["punkte_clip"] = c["clip_points"]
+    c["final"] = round(
+        c["punkte_text"] + c["punkte_clip"] + c["punkte_chat"] + c["punkte_laut"] - c["abzug"], 2
     )
 
-cands.sort(key=lambda c: c["final"], reverse=True)
 
-print("Kandidaten (beste zuerst):")
-for c in cands:
-    flag = "" if c["start_geprueft"] else "  (Anfang ungeprueft)"
-    print(
-        f"  {c['final']:5.2f}  Gemini {c['score']:.0f}, {c['kind']:<9} laut x{c['loud_peak']:.1f} chat x{c['chat_peak']:.1f}  "
-        f"{hms(c['start'])}-{hms(c['end'])}  {c['title']}{flag}"
-    )
+def same_moment(a0, a1, b0, b1):
+    """True, wenn sich zwei Zeitraeume um mindestens die Haelfte des kuerzeren ueberschneiden."""
+    shorter = min(a1 - a0, b1 - b0)
+    if shorter <= 0:
+        return False
+    return min(a1, b1) - max(a0, b0) >= 0.5 * shorter
 
-# Keine Notloesung: wer unter der Schwelle liegt, fliegt raus
-good = [c for c in cands if c["final"] >= MIN_FINAL]
-chosen = []
-for c in good:
-    if any(c["start"] < o["end"] and c["end"] > o["start"] for o in chosen):
+
+def overlaps_any(c, others):
+    return any(c["start"] < o["end"] and c["end"] > o["start"] for o in others)
+
+
+# ---------- Kandidaten von Gemini ----------
+cands = []
+for c in answer.get("clips", []):
+    try:
+        start, end, score = float(c["start"]), float(c["end"]), float(c["score"])
+    except (KeyError, TypeError, ValueError):
+        continue
+    ver = snap_and_fit(start, end, c)
+    if ver is None:
+        print("verworfen (Zeiten unbrauchbar oder zu kurz):", c.get("title", "clip"))
+        continue
+    cands.append(build_cand(ver["start"], ver["end"], min(10.0, max(1.0, score)), c, ver))
+
+def stronger_guaranteed(a, b):
+    """Staerker: mehr clip_points, bei Gleichstand mehr views."""
+    return (a["clip_points"], a["views"]) > (b["clip_points"], b["views"])
+
+
+def merged_edge_checked(a, b, edge, value):
+    """Prueft eine Kante nach dem Zusammenfuehren. True, wenn die resultierende Kante exakt von
+    einem geprueften Kandidaten stammt und sich damit nicht geaendert hat. Eine neu entstandene
+    Kante oder eine Kante, die nur von ungeprueften Kandidaten stammt, ist false."""
+    sources = [x for x in (a, b) if x[edge] == value]
+    return any(bool(x[edge + "_geprueft"]) for x in sources)
+
+
+def merge_pair(o, c):
+    """Vergleicht zwei garantierte Momente.
+
+    Rueckgabe: "merged" (o wurde vereinigt), "replace" (c ist staerker und ersetzt o),
+    "keep_o" (o ist staerker und c entfaellt) oder "separate" (beide bleiben getrennt).
+    Es wird nie hinten abgeschnitten.
+    """
+    if not (o["start"] < c["end"] and c["start"] < o["end"]):
+        return "separate"
+    start, end = min(o["start"], c["start"]), max(o["end"], c["end"])
+    if end - start <= HARD_MAX_LEN:
+        winner = c if stronger_guaranteed(c, o) else o
+        start_ok = merged_edge_checked(o, c, "start", start)
+        end_ok = merged_edge_checked(o, c, "end", end)
+        for key in (
+            "title", "kind", "reason", "score", "punkte_text", "punkte_chat",
+            "punkte_laut", "abzug", "loud_peak", "loud_windows", "chat_factor", "dichte",
+        ):
+            o[key] = winner[key]
+        o["start"], o["end"] = start, end
+        o["start_geprueft"], o["end_geprueft"] = start_ok, end_ok
+        o["clips"] = max(o["clips"], c["clips"])
+        o["clip_creators"] = max(o["clip_creators"], c["clip_creators"])
+        o["views"] = max(o["views"], c["views"])
+        o["hinweise"] = list(dict.fromkeys(o["hinweise"] + c["hinweise"]))
+        set_clip_points(o, max(o["clip_points"], c["clip_points"]))
+        return "merged"
+    if same_moment(o["start"], o["end"], c["start"], c["end"]):
+        return "replace" if stronger_guaranteed(c, o) else "keep_o"
+    return "separate"
+
+
+def merge_guaranteed(items):
+    """Fasst garantierte Momente zusammen, ohne hinten abzuschneiden.
+
+    - Vereinigung hoechstens 90 s: zusammenfassen (start = min, end = max).
+    - Sonst, wenn same_moment: nur den staerkeren behalten, Zeiten unveraendert.
+    - Sonst: beide unveraendert getrennt behalten.
+    Verglichen wird mit allen bisher behaltenen Momenten, nicht nur mit dem letzten.
+    """
+    kept = []
+    for c in items:
+        c = dict(c)
+        merged = False
+        for i, o in enumerate(kept):
+            action = merge_pair(o, c)
+            if action == "merged":
+                merged = True
+                break
+            if action == "replace":
+                kept[i] = c
+                merged = True
+                break
+            if action == "keep_o":
+                merged = True
+                break
+        if not merged:
+            kept.append(c)
+    return kept
+
+
+# ---------- Top-Zuschauermomente: immer in die Videopruefung ----------
+# Zeitraum: Start der Situation bis hoechstens 60 s danach, mindestens 15 s.
+guaranteed = []
+for t in top_clips:
+    ts = max(lo, float(t.get("start", 0)))
+    te = min(hi, float(t.get("end", ts)), ts + TOP_MAX_LEN)
+    if te - ts < MIN_LEN:
+        te = min(hi, ts + MIN_LEN)
+    if te - ts < MIN_LEN:
+        ts = max(lo, te - MIN_LEN)
+    if te - ts < MIN_LEN:
+        continue
+    # Reiner Zuschauer-Moment als Basis: hoechstens 60 s, nie braucht_ueberlaenge.
+    meta = {
+        "title": "Zuschauer-Highlight",
+        "kind": "unbekannt",
+        "reason": (
+            f"{int(t.get('clips', 0))} Zuschauer-Clips von "
+            f"{int(t.get('creators', 0))} Personen, {int(t.get('views', 0))} Views"
+        ),
+    }
+    ver = {"start_ok": False, "end_ok": False, "pen_start": 0.0, "pen_end": 0.0,
+           "notes": ["garantierter Zuschauer-Moment"]}
+    base = build_cand(ts, te, 0.0, meta, ver, garantiert=True, ueberlaenge=False)
+    base["clips"] = int(t.get("clips", 0))
+    base["clip_creators"] = int(t.get("creators", 0))
+    base["views"] = int(t.get("views", 0))
+    set_clip_points(base, max([base["clip_points"], float(t.get("clip_points", 0.0))]))
+
+    mates = [c for c in cands if same_moment(c["start"], c["end"], ts, te)]
+    consumed = []
+    for mate in mates:
+        action = merge_pair(base, mate)
+        if action in ("merged", "replace", "keep_o"):
+            consumed.append(mate)
+            if action == "replace":
+                # Der staerkere Gemini-Kandidat bleibt mit unveraenderten Zeiten.
+                base = mate
+                base["garantiert"] = True
+                base["clips"] = max(base["clips"], int(t.get("clips", 0)))
+                base["clip_creators"] = max(base["clip_creators"], int(t.get("creators", 0)))
+                base["views"] = max(base["views"], int(t.get("views", 0)))
+                set_clip_points(base, max(base["clip_points"], float(t.get("clip_points", 0.0))))
+        # "separate": der Kandidat bleibt in cands und wird spaeter normal behandelt.
+    if consumed:
+        cands = [c for c in cands if not any(c is m for m in consumed)]
+    guaranteed.append(base)
+
+guaranteed.sort(key=lambda c: c["start"])
+guaranteed = merge_guaranteed(guaranteed)
+# Fuer alle garantierten Momente gilt die Ausnahme: hoechstens 90 s, Flag true nur ueber 60 s.
+for c in guaranteed:
+    c["braucht_ueberlaenge"] = bool(c["end"] - c["start"] > MAX_LEN)
+
+# Garantierte zuerst und nach Staerke, nicht nach Startzeit. So werden die staerksten zuerst geprueft.
+guaranteed.sort(key=lambda c: (c["clip_points"], c["views"]), reverse=True)
+
+# ---------- Auswahl: garantierte zuerst, dann die besten uebrigen ----------
+rest = sorted(cands, key=lambda c: c["final"], reverse=True)
+chosen = guaranteed[:MAX_CLIPS]
+for c in rest:
+    if c["final"] < MIN_FINAL:
+        break  # Liste ist sortiert, der Rest liegt ebenfalls darunter
+    if overlaps_any(c, chosen):
         continue
     chosen.append(c)
-    if len(chosen) == MAX_CLIPS:
+    if len(chosen) >= MAX_CLIPS:
         break
 
+print("Kandidaten (beste zuerst):")
+for c in sorted(cands + guaranteed, key=lambda c: (c["garantiert"], c["final"]), reverse=True):
+    flag = "" if c["start_geprueft"] else "  (Anfang ungeprueft)"
+    extra = " GARANTIERT" if c["garantiert"] else ""
+    print(
+        f"  {c['final']:5.2f}  text {c['punkte_text']:.1f} clip {c['punkte_clip']:.1f} "
+        f"chat {c['punkte_chat']:.1f} laut {c['punkte_laut']:.1f} abzug {c['abzug']:.1f}  "
+        f"{hms(c['start'])}-{hms(c['end'])}  {c['title']}{extra}{flag}"
+    )
+
 result = []
+used_names = set()
 for i, c in enumerate(chosen, 1):
     s, e = int(c["start"]), int(math.ceil(c["end"]))
     seg_s, seg_e = max(lo, s - EXTRA_BEFORE), min(hi, e + EXTRA_AFTER)
+    base = f"{i}_{slug(c['title'])}"
+    name, k = base, 2
+    while name in used_names:  # Dateinamen muessen eindeutig bleiben
+        name, k = f"{base}_{k}", k + 1
+    used_names.add(name)
     result.append(
         {
-            "name": f"{i}_{slug(c['title'])}",
+            "name": name,
             "title": c["title"],
             "kind": c["kind"],
             "punkte": c["final"],
             "reason": c["reason"],
             "braucht_ueberlaenge": c["braucht_ueberlaenge"],
+            "garantiert": c["garantiert"],
             "start": hms(s),
             "end": hms(e),
             "start_sec": s,
@@ -436,11 +685,30 @@ for i, c in enumerate(chosen, 1):
             "seg_start": hms(seg_s),
             "seg_end": hms(seg_e),
             "seg_start_sec": seg_s,
+            "signale": {
+                "gemini_text_score": c["score"] if c["score"] else None,
+                "punkte": c["final"],
+                "punkte_text": c["punkte_text"],
+                "punkte_clip": c["punkte_clip"],
+                "punkte_chat": c["punkte_chat"],
+                "punkte_laut": c["punkte_laut"],
+                "abzug": c["abzug"],
+                "clips": c["clips"],
+                "clip_creators": c["clip_creators"],
+                "views": c["views"],
+                "chat_factor": c["chat_factor"],
+                "loud_peak": c["loud_peak"],
+                "loud_windows": c["loud_windows"],
+                "start_geprueft": c["start_geprueft"],
+                "end_geprueft": c["end_geprueft"],
+                "kind_erste_runde": c["kind"],
+                "garantiert": c["garantiert"],
+            },
         }
     )
 
 with open(dst, "w", encoding="utf-8") as f:
-    json.dump({"clips": result, "alle_kandidaten": cands}, f, ensure_ascii=False, indent=1)
+    json.dump({"clips": result, "alle_kandidaten": cands, "garantiert": guaranteed}, f, ensure_ascii=False, indent=1)
 
 if not result:
     print(f"Keine guten Clips gefunden (kein Kandidat mit mindestens {MIN_FINAL} Punkten).")
