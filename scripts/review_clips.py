@@ -1,6 +1,7 @@
 """Zweite Runde: Gemini schaut sich den Kandidaten als Video an, entscheidet ueber Behalten oder
-Aussortieren, korrigiert den Titel und legt Anfang und Ende (15 bis 45 Sekunden) endgueltig fest.
-Ein langweiliger Anfang wird abgeschnitten, damit der Clip direkt interessant startet.
+Aussortieren, korrigiert den Titel und legt Anfang und Ende (15 bis 60 Sekunden, nur mit
+braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten, der
+Aufbau, den die Pointe braucht, bleibt stehen.
 
 Aufruf: python scripts/review_clips.py raw.mp4 data/latest.json review.json trimmed.mp4
 
@@ -33,7 +34,7 @@ CLIP_END = float(os.environ["CLIP_END_SEC"])
 TITLE = os.environ.get("CLIP_TITLE", "clip")
 KIND = os.environ.get("CLIP_KIND", "")
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
-MIN_LEN, MAX_LEN = 15.0, 45.0
+MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 60.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
 
 
@@ -45,11 +46,16 @@ def probe_duration(path):
     return float(json.loads(out)["format"]["duration"])
 
 
-def fit_length(s, e, dur):
-    """Bringt [s, e] in 15 bis 45 Sekunden und innerhalb von 0..dur. None, wenn es nicht geht."""
+def fit_length(s, e, dur, erlaubt, seg_starts):
+    """Bringt [s, e] in 15 bis erlaubt Sekunden und innerhalb von 0..dur. None, wenn es nicht geht."""
     s, e = max(0.0, s), min(dur, e)
-    if e - s > MAX_LEN:
-        e = s + MAX_LEN
+    if e - s > erlaubt:
+        # zu lang: Ende behalten und vorne kuerzen, sonst faellt die Pointe weg. Wenn moeglich auf
+        # den naechsten Segmentanfang einrasten, solange die Mindestlaenge bleibt.
+        s = e - erlaubt
+        nxt = [x for x in seg_starts if s < x <= e - MIN_LEN]
+        if nxt:
+            s = min(nxt)
     if e - s < MIN_LEN:
         e = min(dur, s + MIN_LEN)
         if e - s < MIN_LEN:
@@ -60,28 +66,44 @@ def fit_length(s, e, dur):
 
 
 dur = probe_duration(raw)
-plan_s, plan_e = CLIP_START - SEG_START, CLIP_END - SEG_START
-plan = fit_length(plan_s, plan_e, dur) or (0.0, min(dur, MAX_LEN))
 
 # Transkript-Ausschnitt mit Zeiten relativ zum Video (0 = Anfang von raw.mp4)
 with open(latest, encoding="utf-8") as f:
     d = json.load(f)
-lines = []
+lines, seg_starts = [], []
 for x in d["transcript"]:
     rs, re_ = x["start"] - SEG_START, x["end"] - SEG_START
     if x["text"] and re_ > 0 and rs < dur:
         lines.append(f"[{max(0, rs):.1f}-{min(dur, re_):.1f}] {x['text']}")
+        if rs > 0:
+            seg_starts.append(rs)
+seg_starts.sort()
 transcript = "\n".join(lines) or "(kein Text)"
 
+# Der Vorschlag der ersten Runde ist der Rueckfallplan (Gemini nicht erreichbar oder Zeiten
+# unbrauchbar) und bleibt bis HARD_MAX_LEN unveraendert.
+plan_s, plan_e = CLIP_START - SEG_START, CLIP_END - SEG_START
+plan = fit_length(plan_s, plan_e, dur, HARD_MAX_LEN, seg_starts) or (0.0, min(dur, HARD_MAX_LEN))
+
 # kleine Vorschau fuer Gemini (niedrige Aufloesung, damit die Anfrage klein bleibt)
+def make_preview(src, dst, height, crf):
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", f"scale=-2:{height}", "-r", "12",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+         "-c:a", "aac", "-b:a", "48k", "-ac", "1", dst],
+        check=True,
+    )
+
+
 tmp = tempfile.mkdtemp()
 preview = os.path.join(tmp, "preview.mp4")
-subprocess.run(
-    ["ffmpeg", "-y", "-v", "error", "-i", raw, "-vf", "scale=-2:360", "-r", "12",
-     "-c:v", "libx264", "-preset", "veryfast", "-crf", "32",
-     "-c:a", "aac", "-b:a", "48k", "-ac", "1", preview],
-    check=True,
-)
+make_preview(raw, preview, 360, 32)
+# Die Ausschnitte sind jetzt bis ca. 143 s lang, damit wird die Vorschau zu gross fuer inline
+# (gemini.video_part erlaubt nur 15 MB). Dann kleiner neu kodieren und die Groesse erneut pruefen.
+if os.path.getsize(preview) > 14 * 1024 * 1024:
+    print(f"Vorschau zu gross ({os.path.getsize(preview) / 1024 / 1024:.1f} MB), kodiere kleiner")
+    make_preview(raw, preview, 240, 36)
+    print(f"Vorschau jetzt {os.path.getsize(preview) / 1024 / 1024:.1f} MB")
 
 prompt = f"""Du bist ein sehr strenger Editor fuer YouTube Shorts und TikToks aus Twitch-Streams.
 Du siehst ein Video von {dur:.0f} Sekunden (Sekunde 0 = Anfang des Videos) mit Ton.
@@ -92,11 +114,12 @@ Daraus soll EIN Short werden. Eine erste Auswahl hat diesen Ausschnitt vorgeschl
 Die erste Auswahl hat nur das Transkript (und teils Chat-Daten) gesehen und kann falsch liegen.
 Entscheide selbst, nachdem du Bild und Ton wirklich angesehen hast.
 
-WICHTIG ZUM ANFANG: Der vorgeschlagene Start ist absichtlich eher zu frueh gesetzt, weil der Chat
-erst mit Verzoegerung auf Momente reagiert. Das Video hat ausserdem Puffer davor. Wenn die ersten
-Sekunden langweilig sind (Reden, Warten, Laufen ohne Geschehen, Menue, Ladebildschirm, Vorgeplaenkel),
-setze start so spaet, dass der Clip DIREKT interessant beginnt. Lass nur so viel Vorlauf, dass man in
-den ersten Sekunden versteht, was los ist. Sag in start_langweilig, ob du den Anfang kuerzen musstest.
+WICHTIG ZUM ANFANG: Das Video hat viel Puffer vor dem vorgeschlagenen Start. Der eigentliche Anlass
+kann VOR diesem Start liegen; such ihn auch dort. Der Aufbau, den ein Fremder braucht, um die Pointe
+zu verstehen (Ausgangslage, Plan, Ansage, Anschleichen, Verfolgung, steigende Spannung), gehoert in
+den Clip, auch wenn er ruhiger ist. Schneide nur echten Leerlauf ab, der nichts zur Pointe beitraegt
+(Menue, Ladebildschirm, Warten, themenfremdes Reden). Der Clip soll in den ersten Sekunden neugierig
+machen. Setze start_langweilig nur auf true, wenn du echten Leerlauf entfernt hast.
 
 Transkript (Zeiten in Sekunden im Video):
 {transcript}
@@ -113,10 +136,13 @@ Entscheide:
 - title: deutscher Titel, hoechstens 8 Woerter. Er beschreibt genau das, was du in dem von dir
   gewaehlten Zeitraum siehst und hoerst. Wenn der vorgeschlagene Titel nicht passt, schreib einen
   neuen. Kein Titel, der etwas verspricht, was nicht kommt.
-- start, end: Sekunden im Video. Der Clip ist {MIN_LEN:.0f} bis {MAX_LEN:.0f} Sekunden lang. Starte
-  dort, wo es direkt interessant wird (siehe oben), und ende kurz nach der Pointe, nie mitten im
-  Satz. Nimm so viel wie noetig und so wenig wie moeglich; Leerlauf am Anfang oder Ende wird
-  abgeschnitten.
+- start, end: Sekunden im Video. Der Clip ist {MIN_LEN:.0f} bis {MAX_LEN:.0f} Sekunden lang (nur bei
+  braucht_ueberlaenge bis {HARD_MAX_LEN:.0f}). Starte so, dass der Aufbau drin ist, den ein Fremder
+  fuer die Pointe braucht; "so wenig wie moeglich" heisst nie, diesen Aufbau zu streichen. Ende kurz
+  nach der Pointe, nie mitten im Satz.
+- braucht_ueberlaenge: true nur, wenn Aufbau UND Pointe sonst nicht verstaendlich sind und der Clip
+  deshalb laenger als {MAX_LEN:.0f} Sekunden sein muss (bis {HARD_MAX_LEN:.0f}); sonst false. Laenger
+  nie wegen Leerlauf.
 - start_langweilig: true, wenn der vorgeschlagene Anfang langweilig war und du ihn gekuerzt hast.
 - reason: ein Satz, was im Clip passiert und warum du so entschieden hast.
 """
@@ -131,9 +157,10 @@ schema = {
         "start": {"type": "NUMBER"},
         "end": {"type": "NUMBER"},
         "start_langweilig": {"type": "BOOLEAN"},
+        "braucht_ueberlaenge": {"type": "BOOLEAN"},
         "reason": {"type": "STRING"},
     },
-    "required": ["keep", "score", "kind", "title", "start", "end", "start_langweilig", "reason"],
+    "required": ["keep", "score", "kind", "title", "start", "end", "start_langweilig", "braucht_ueberlaenge", "reason"],
 }
 
 checked = True
@@ -147,7 +174,8 @@ try:
     reason = str(ans.get("reason", ""))
     slow_start = bool(ans.get("start_langweilig"))
     keep = bool(ans.get("keep")) and score >= MIN_SCORE and kind not in TALK_KINDS
-    fit = fit_length(float(ans["start"]), float(ans["end"]), dur)
+    erlaubt = HARD_MAX_LEN if ans.get("braucht_ueberlaenge") else MAX_LEN
+    fit = fit_length(float(ans["start"]), float(ans["end"]), dur, erlaubt, seg_starts)
     if fit is None:
         fit = plan  # Gemini-Zeiten unbrauchbar: erste Auswahl behalten
     s, e = fit

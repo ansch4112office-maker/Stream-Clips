@@ -10,6 +10,8 @@ Erwartet die Clips in clips/<streamer>/ mit
   NAME_facecam.json  Facecam-Position
 Gemini schaut einmal ueber alle Kandidaten und waehlt die besten, das Skript achtet darauf, dass
 nicht alles vom selben Streamer kommt. Wenn Gemini ausfaellt, entscheidet der Score aus der Pruefung.
+Clips ohne bestandene Videopruefung (NAME.json fehlt, ist unlesbar oder enthaelt nicht
+"geprueft": true) werden gar nicht erst hochgeladen.
 Nur fuer die Gewinner laeuft danach finalize.py (Whisper large-v3-turbo, Untertitel, Layout). Klappt
 das nicht, wird der Clip ohne Untertitel hochgeladen.
 
@@ -36,16 +38,35 @@ MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "16"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
 
-cands = []
+def read_meta(base):
+    """Liest NAME.json. Gibt (meta, grund) zurueck; grund ist None, wenn die Pruefung vorliegt."""
+    path = base + ".json"
+    if not os.path.exists(path):
+        return None, "NAME.json fehlt"
+    try:
+        with open(path, encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        return None, "NAME.json unlesbar"
+    if not isinstance(meta, dict) or meta.get("geprueft") is not True:
+        return None, "nicht geprueft"
+    return meta, None
+
+
+cands, skipped = [], []
 for mp4 in sorted(glob.glob("clips/**/*.mp4", recursive=True)):
     if mp4.endswith(("_src.mp4", "_final.mp4")):
         continue
     base = mp4[:-4]
+    # Ungepruefte Clips nicht hochladen: Bei einem Gemini-Ausfall setzt review_clips.py keep=true
+    # und geprueft=false, keep=true heisst dort also nur "nicht aussortiert". Ausserdem wird hier
+    # vor dem Vergeben der ids aussortiert, denn die ids muessen der Listenindex bleiben.
+    meta, grund = read_meta(base)
+    if grund:
+        print(f"uebersprungen ({grund}): {mp4}")
+        skipped.append(f"{mp4}: {grund}")
+        continue
     streamer = mp4.split(os.sep)[1]
-    meta = {}
-    if os.path.exists(base + ".json"):
-        with open(base + ".json", encoding="utf-8") as f:
-            meta = json.load(f)
     title = meta.get("title", "")
     if not title and os.path.exists(base + ".txt"):
         with open(base + ".txt", encoding="utf-8") as f:
@@ -57,8 +78,15 @@ for mp4 in sorted(glob.glob("clips/**/*.mp4", recursive=True)):
         "untertitel": False,
     })
 
+if skipped:
+    print(f"{len(skipped)} Clips ohne Pruefung uebersprungen")
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\n## Uebersprungen (keine Pruefung)\n\n" + "\n".join(f"- {x}" for x in skipped) + "\n")
+
 if not cands:
-    print("Keine Clips heute, nichts hochzuladen.")
+    print("Keine geprueften Clips heute, nichts hochzuladen.")
     sys.exit(0)
 print(f"{len(cands)} Kandidaten")
 

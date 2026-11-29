@@ -20,8 +20,8 @@ Die zweite Runde (review_clips.py) schaut sich jeden Kandidaten danach als Video
 Optional (Umgebungsvariablen):
   MAX_CLIPS         hoechstens so viele Kandidaten gehen in die zweite Runde, Standard 10
   MIN_FINAL         Mindestpunktzahl nach dem Nachrechnen, Standard 6.5
-  EXTRA_BEFORE_SEC  Puffer VOR jedem Kandidaten fuer die zweite Runde, Standard 15 (der Chat
-                    reagiert verzoegert, Gemini kuerzt einen langweiligen Anfang wieder)
+  EXTRA_BEFORE_SEC  Puffer VOR jedem Kandidaten fuer die zweite Runde, Standard 45 (der Chat
+                    reagiert verzoegert, Gemini kuerzt echten Leerlauf am Anfang wieder)
   EXTRA_AFTER_SEC   Puffer NACH jedem Kandidaten, Standard 8
   MAX_ZONES         so viele Zonen gehen hoechstens an Gemini, Standard 40
   CHAT_MIN_RATIO    ab diesem Anstieg gilt eine Chat-Spitze als Beleg fuer Action, Standard 3
@@ -39,12 +39,12 @@ from gemini import ask
 src, dst = sys.argv[1], sys.argv[2]
 MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "10"))
 MIN_FINAL = float(os.environ.get("MIN_FINAL", "6.5"))
-EXTRA_BEFORE = int(os.environ.get("EXTRA_BEFORE_SEC", "15"))
+EXTRA_BEFORE = int(os.environ.get("EXTRA_BEFORE_SEC", "45"))
 EXTRA_AFTER = int(os.environ.get("EXTRA_AFTER_SEC", os.environ.get("EXTRA_SEC", "8")))
 MAX_ZONES = int(os.environ.get("MAX_ZONES", "40"))
 CHAT_MIN_RATIO = float(os.environ.get("CHAT_MIN_RATIO", "3"))
 ZONE_PAD = 45  # Sekunden Kontext um jedes Signal
-MIN_LEN, MAX_LEN = 15, 45  # Sekunden
+MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15, 60, 90  # Sekunden, 90 nur mit braucht_ueberlaenge
 LEAD, TAIL = 0.5, 1.0  # Luft vor dem ersten und nach dem letzten Wort
 MIN_MATCH = 0.6  # so aehnlich muessen abgeschriebene Woerter und Transkript mindestens sein
 SEARCH = 25  # Sekunden um die Zeitangabe von Gemini herum wird nach den Woertern gesucht
@@ -227,7 +227,7 @@ Markierungen an den Zeilen:
 - [LAUT x3.2]: dort war es deutlich lauter als sonst (x3.2 = dreimal so laut wie ueblich). Starker
   Hinweis auf Geschrei, Lachen, Schreck und Chaos.
 - [CHAT x4.2]: dort schrieb der Chat ploetzlich viel mehr als sonst (x4.2 = Staerke des Anstiegs,
-  inklusive Emotes wie LUL/KEKW und Spam). Der Chat reagiert mit 5 bis 15 Sekunden Verzoegerung. Die
+  inklusive Emotes wie LUL/KEKW und Spam). Der Chat reagiert mit 5 bis 30 Sekunden Verzoegerung. Die
   Markierung sitzt schon an der Stelle, an der der Anlass vermutlich passiert ist. Starte den Clip
   lieber etwas frueher als zu spaet, damit der Anlass noch drin ist.
 - [ZUSCHAUER-CLIP x5.0]: Zuschauer haben genau dort selbst einen Twitch-Clip erstellt. Sehr starkes
@@ -254,8 +254,9 @@ Aufgabe:
   Ausschnitt, wenn es an mehreren Stellen gute Momente gibt.
 - WENN ES NICHTS WIRKLICH GUTES GIBT, GIB EINE LEERE LISTE ZURUECK. Das ist ausdruecklich erlaubt
   und besser als langweilige Clips. Fuelle nie auf.
-- Laenge {MIN_LEN} bis {MAX_LEN} Sekunden. Klarer Einstieg in den ersten Sekunden, Ende kurz nach
-  der Pointe, nicht mitten im Satz.
+- Laenge {MIN_LEN} bis {MAX_LEN} Sekunden. Nur wenn Aufbau UND Pointe sonst nicht verstaendlich
+  sind, bis {HARD_MAX_LEN} Sekunden; dann braucht_ueberlaenge=true, sonst false. Laenger nie wegen
+  Leerlauf. Klarer Einstieg in den ersten Sekunden, Ende kurz nach der Pointe, nicht mitten im Satz.
 - start und end sind Sekunden im VOD, nur zwischen {lo} und {hi}. Kandidaten ueberschneiden sich nicht.
 - first_words: die ersten 4 bis 8 Woerter, die im Clip gesprochen werden, WOERTLICH aus dem
   Transkript abgeschrieben. last_words: die letzten 4 bis 8 Woerter des Clips, ebenfalls woertlich.
@@ -291,10 +292,11 @@ schema = {
                     "kind": {"type": "STRING"},
                     "score": {"type": "INTEGER"},
                     "reason": {"type": "STRING"},
+                    "braucht_ueberlaenge": {"type": "BOOLEAN"},
                 },
                 "required": [
                     "start", "end", "first_words", "last_words",
-                    "title", "kind", "score", "reason",
+                    "title", "kind", "score", "reason", "braucht_ueberlaenge",
                 ],
             },
         }
@@ -333,9 +335,12 @@ for c in answer.get("clips", []):
 
     last_words = str(c.get("last_words", "")).strip()
     b = locate(last_words, end)
+    end_ok = False
     if b and b[0] >= MIN_MATCH and b[2] > start:
         end = min(hi, b[2] + TAIL)
+        end_ok = True
     elif len(last_words.split()) < 2 and silent(max(lo, end - 4), end):
+        end_ok = True
         notes.append("Ende ohne Sprache")
     else:
         penalty += 0.5
@@ -344,9 +349,16 @@ for c in answer.get("clips", []):
     if end <= start:
         print("verworfen (Ende vor Anfang):", title)
         continue
-    if end - start > MAX_LEN:  # zu lang: am letzten Satzende kappen, das noch reinpasst
-        ends = [s["end"] for s in segs if start + MIN_LEN <= s["end"] <= start + MAX_LEN]
-        end = min(max(ends) + 0.3, start + MAX_LEN) if ends else start + MAX_LEN
+    erlaubt = HARD_MAX_LEN if c.get("braucht_ueberlaenge") else MAX_LEN
+    if end - start > erlaubt:
+        if end_ok:  # zu lang: Ende behalten und vorne kuerzen, sonst faellt die Pointe weg
+            s_min = end - erlaubt
+            early = [s["start"] for s in segs if s_min <= s["start"] <= end - MIN_LEN]
+            start = max(s_min, min(early) - LEAD) if early else s_min
+            notes.append("vorne gekuerzt")
+        else:  # kein brauchbares Ende: am letzten Satzende kappen, das noch reinpasst
+            ends = [s["end"] for s in segs if start + MIN_LEN <= s["end"] <= start + erlaubt]
+            end = min(max(ends) + 0.3, start + erlaubt) if ends else start + erlaubt
     if end - start < MIN_LEN:
         print("verworfen (zu kurz):", title)
         continue
@@ -375,6 +387,7 @@ for c in answer.get("clips", []):
             "kind": kind,
             "score": score,
             "reason": str(c.get("reason", "")),
+            "braucht_ueberlaenge": bool(c.get("braucht_ueberlaenge")),
             "loud_peak": peak,
             "chat_peak": round(chat_peak, 1),
             "dichte": round(dens, 1),
@@ -415,6 +428,7 @@ for i, c in enumerate(chosen, 1):
             "kind": c["kind"],
             "punkte": c["final"],
             "reason": c["reason"],
+            "braucht_ueberlaenge": c["braucht_ueberlaenge"],
             "start": hms(s),
             "end": hms(e),
             "start_sec": s,

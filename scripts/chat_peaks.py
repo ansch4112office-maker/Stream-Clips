@@ -10,7 +10,7 @@ Idee: Ein 10-Sekunden-Fenster (alle 5 Sekunden neu) zaehlt als Chat-Spitze, wenn
   - mindestens CHAT_MIN_RATIO (Standard 3) mal so hoch ist wie der Median der Fenster der letzten
     CHAT_BASE_MIN Minuten (Standard 30). Der Median ist robust: Eine lange Hype-Phase zieht die
     Baseline nicht mit nach oben, wie es ein Durchschnitt tun wuerde.
-Der Chat reagiert erst mit 5 bis 15 Sekunden Verzoegerung. Deshalb steht neben der Chat-Zeit
+Der Chat reagiert erst mit 5 bis 30 Sekunden Verzoegerung. Deshalb steht neben der Chat-Zeit
 (start/end) auch event_start/event_end: der Zeitraum, in dem der Anlass vermutlich passiert ist.
 
 Staerke (factor) = Anstieg * (1 + Anteil Hype-Nachrichten + 0,5 * Anteil identischer Nachrichten)
@@ -35,7 +35,7 @@ MIN_RATE = float(os.environ.get("CHAT_MIN_RATE", "3"))
 MIN_RATIO = float(os.environ.get("CHAT_MIN_RATIO", "3"))
 MIN_BASE = 0.5  # Baseline mindestens so hoch, damit im toten Chat nicht schon 0,2 -> 1 als krass gilt
 MIN_HISTORY = 12  # Fenster Vorlauf, bevor eine Baseline gilt (1 Minute)
-LAG_MAX, LAG_MIN = 15.0, 5.0  # so viele Sekunden vorher ist der Anlass vermutlich passiert
+LAG_MAX, LAG_MIN = 30.0, 5.0  # so viele Sekunden vorher ist der Anlass vermutlich passiert
 GROUP_GAP = 15.0
 CLIP_MAX_EVENT = 45.0
 MAX_MOMENTS = 150
