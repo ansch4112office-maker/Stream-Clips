@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-11-30T12:03:44+00:00",
+ "video_id": "GBvK9g7ATkE",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2944437642",
  "title": "Entscheidung um eine Hundertstelsekunde beim Carrera-Rennen",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-11-30",
- "youtube_id": null,
+ "youtube_id": "GBvK9g7ATkE",
  "run_id": 46394862068,
  "clip": "6_entscheidung_um_eine_hundertstelsekunde_",
  "vod_id": "v2944437642"
