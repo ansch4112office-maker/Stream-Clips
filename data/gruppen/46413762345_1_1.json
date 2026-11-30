@@ -101,6 +101,16 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "46394880699",
+   "clip": "6_wenn_der_flughafen_magnet_anspringt",
+   "streamer": "marco_scm",
+   "titel": "Wenn der Flughafen-Magnet anspringt",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
   }
  ]
 }
