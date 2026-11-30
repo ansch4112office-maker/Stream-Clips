@@ -34,7 +34,9 @@ env:
   YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
   YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
   FINAL_WHISPER_MODEL: ${{ vars.FINAL_WHISPER_MODEL || 'large-v3-turbo' }}
-  FINAL_WHISPER_LANG: ${{ vars.FINAL_WHISPER_LANG || '' }}
+  # FINAL_WHISPER_LANG wird hier absichtlich nicht gesetzt: daily_publish.py setzt sie pro Clip
+  # aus NAME.json ("sprache", erkannt von analyze.py), damit keine feste Sprache die Erkennung
+  # ueberschreibt.
   MAX_UPLOADS: "50"
   MAX_PER_STREAMER: "3"
   TESTLAUF: ${{ github.event.inputs.testlauf }}

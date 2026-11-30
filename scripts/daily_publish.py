@@ -16,9 +16,12 @@ auswahl:
   nicht erledigte Clips bleiben in seiner Auswahl stehen, damit kein Gewinner verloren geht.
 
 gruppe:
-  Baut fuer jeden Clip die Endfassung (finalize.py, bei Fehler Rueckfall auf den Clip ohne
-  Untertitel) und laedt ihn sofort hoch. Vor jedem Upload wird data/uploads/<run_id>_<clip>.json
-  mit Status "laeuft" committet und gepusht; klappt der Push nicht, wird nicht hochgeladen. Nach
+  Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache",
+  sonst "de"; bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Jeder
+  YouTube-Titel bekommt am Ende die festen Hashtags " #Clip #Twitch #Viral #ViralClips" und bleibt
+  insgesamt hoechstens 100 Zeichen lang; vorhandene Hashtags fliegen vorher raus. Beschreibung und
+  das Feld "title" in uploads.jsonl bleiben ohne diese Hashtags. Vor jedem Upload wird
+  data/uploads/<run_id>_<clip>.json mit Status "laeuft" committet und gepusht; klappt der Push nicht, wird nicht hochgeladen. Nach
   Erfolg Status "fertig" mit YouTube-ID. Klar abgelehnte Uploads werden gemeldet und die
   laeuft-Datei entfernt; bei quotaExceeded/uploadLimitExceeded hoert die Gruppe auf. Ist unklar,
   ob der Upload ankam, bleibt "laeuft" stehen: nie automatisch erneut hochladen.
@@ -34,6 +37,7 @@ Optional: MAX_UPLOADS (Standard 16, im Workflow 50), MAX_PER_STREAMER (Standard 
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -43,6 +47,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "16"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
+HASHTAGS = " #Clip #Twitch #Viral #ViralClips"
+YT_TITLE_MAX = 100  # laenger darf ein YouTube-Titel nicht sein
 AUSWAHL_JSON = "auswahl.json"
 YT_PFLICHT = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
@@ -68,6 +74,21 @@ def title_of(base, meta):
         with open(base + ".txt", encoding="utf-8") as f:
             title = f.read().strip()
     return title or "Twitch Clip"
+
+
+def youtube_titel(titel):
+    """Titel fuer YouTube: vorhandene Hashtags raus, feste Hashtags hinten dran.
+
+    Der ganze Titel bleibt hoechstens 100 Zeichen lang. Gekuerzt wird nur der Text davor, an einer
+    Wortgrenze; die Hashtags bleiben immer vollstaendig.
+    """
+    text = re.sub(r"(?:^|\s)#\S+", " ", str(titel or ""))
+    text = re.sub(r"\s+", " ", text).strip()
+    frei = YT_TITLE_MAX - len(HASHTAGS)
+    if len(text) > frei:
+        schnitt = text.rfind(" ", 0, frei + 1)
+        text = (text[:schnitt] if schnitt > 0 else text[:frei]).rstrip(" ,;:-")
+    return text + HASHTAGS if text else HASHTAGS.strip()
 
 
 # ---------- Auswahl ----------
@@ -356,7 +377,7 @@ def youtube_upload(datei, titel, streamer):
     tag = "".join(ch for ch in streamer if ch.isalnum())
     body = {
         "snippet": {
-            "title": titel[:100],
+            "title": youtube_titel(titel),
             "description": f"{titel}\n\n#{tag} #Clips #Twitch #viral #Shorts\n\nQuelle: https://www.twitch.tv/{streamer}",
             "tags": [tag, "Clips", "Twitch", "viral", "Shorts"],
             "categoryId": "20",
@@ -461,6 +482,11 @@ def gruppe(datei):
             merken(ergebnis_eintrag(stand.STATUS_FEHLER, "", grund=grund))
             continue
         titel = title_of(base, meta)
+        # NAME.json ist review.json aus auto_clips.yml (plus signale); review_clips.py schreibt
+        # "sprache" hinein. Fehlt das Feld (aeltere Clips), wird "de" benutzt.
+        sprache = str(meta.get("sprache") or "").strip() or "de"
+        if not meta.get("sprache"):
+            print("Keine Sprache in NAME.json (aus review.json), nehme 'de'.")
 
         up_pfad = os.path.join(stand.UPLOADS_DIR, f"{run_id}_{clip}.json")
         vorhanden = stand.read_json(up_pfad, None)
@@ -480,8 +506,12 @@ def gruppe(datei):
         if not os.path.exists(src):
             print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
         else:
-            print("Endfassung:", titel)
-            r = subprocess.run([sys.executable, os.path.join(HERE, "finalize.py"), src, face, final])
+            print(f"Endfassung: {titel} (Sprache {sprache})")
+            env = dict(os.environ)
+            env["FINAL_WHISPER_LANG"] = sprache
+            r = subprocess.run(
+                [sys.executable, os.path.join(HERE, "finalize.py"), src, face, final], env=env
+            )
             if r.returncode == 0 and os.path.exists(final):
                 datei, untertitel = final, True
             else:

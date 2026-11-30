@@ -85,8 +85,9 @@ jobs:
           # tiny reicht zur Orientierung und zum Einrasten der Zeiten. Die Untertitel kommen spaeter
           # aus einem eigenen Durchlauf mit dem besten Modell. Wenn zu oft "Anfang nicht im Transkript
           # gefunden" im Log steht, hier auf base hochstellen.
+          # Die Sprache erkennt analyze.py selbst aus Stichproben dieses VODs; eine feste
+          # WHISPER_LANG darf das nicht ueberschreiben und wird deshalb nicht gesetzt.
           WHISPER_MODEL: ${{ vars.WHISPER_MODEL || 'tiny' }}
-          WHISPER_LANG: ${{ vars.WHISPER_LANG || '' }}
         run: |
           mkdir -p data
 

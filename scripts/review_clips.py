@@ -18,9 +18,10 @@ ueber Umgebungsvariablen, weil der Workflow sie aus der Matrix hat:
   REVIEW_MIN_HOOK  Mindestnote fuer den Hook, Standard 5
   REVIEW_MIN_VERSTAENDLICH  Mindestnote fuer Verstaendlichkeit ohne Vorwissen, Standard 5
 
-Schreibt review.json und (nur wenn der Clip behalten wird) trimmed.mp4.
-Ist Gemini nicht erreichbar, wird der Clip mit den urspruenglichen Zeiten behalten und in
-review.json als "geprueft": false markiert. Das Skript bricht deswegen nicht ab.
+Der Titel wird in der Sprache aus latest.json ("language") verlangt, hoechstens 8 Woerter.
+Schreibt review.json (mit "sprache" = Sprachcode des VODs) und (nur wenn der Clip behalten wird)
+trimmed.mp4. Ist Gemini nicht erreichbar, wird der Clip mit den urspruenglichen Zeiten behalten und
+in review.json als "geprueft": false markiert. Das Skript bricht deswegen nicht ab.
 """
 import json
 import os
@@ -76,6 +77,9 @@ dur = probe_duration(raw)
 # Transkript-Ausschnitt mit Zeiten relativ zum Video (0 = Anfang von raw.mp4)
 with open(latest, encoding="utf-8") as f:
     d = json.load(f)
+LANG = str(d.get("language") or "de").strip() or "de"
+SPRACHNAMEN = {"de": "Deutsch", "en": "Englisch", "fr": "Franzoesisch", "es": "Spanisch"}
+LANG_NAME = SPRACHNAMEN.get(LANG, LANG)
 lines, seg_starts = [], []
 for x in d["transcript"]:
     rs, re_ = x["start"] - SEG_START, x["end"] - SEG_START
@@ -113,7 +117,8 @@ if os.path.getsize(preview) > 14 * 1024 * 1024:
 
 prompt = f"""Du bist ein sehr strenger Editor fuer YouTube Shorts und TikToks aus Twitch-Streams.
 Du siehst ein Video von {dur:.0f} Sekunden (Sekunde 0 = Anfang des Videos) mit Ton.
-Daraus soll EIN Short werden. Eine erste Auswahl hat diesen Ausschnitt vorgeschlagen:
+Die Sprache dieses VODs ist {LANG_NAME} ({LANG}). Daraus soll EIN Short werden.
+Eine erste Auswahl hat diesen Ausschnitt vorgeschlagen:
   Zeitraum: Sekunde {plan_s:.0f} bis {plan_e:.0f}
   Titel: {TITLE}
   Art: {KIND}
@@ -146,9 +151,10 @@ Entscheide:
   mitten im Satz ist eine schwache Pointe. emotion = wie stark die Reaktion in Bild und Ton ist
   (Lachen, Schreien, Schreck). Sei streng: 8 bis 10 nur, wenn es wirklich knallt.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
-- title: deutscher Titel, hoechstens 8 Woerter. Er beschreibt genau das, was du in dem von dir
-  gewaehlten Zeitraum siehst und hoerst. Wenn der vorgeschlagene Titel nicht passt, schreib einen
-  neuen. Kein Titel, der etwas verspricht, was nicht kommt.
+- title: Titel in {LANG_NAME} ({LANG}), hoechstens 8 Woerter. Er beschreibt genau das, was du in dem
+  von dir gewaehlten Zeitraum siehst und hoerst. Wenn der vorgeschlagene Titel nicht passt oder in
+  einer anderen Sprache ist, schreib einen neuen in {LANG_NAME}. Kein Titel, der etwas verspricht,
+  was nicht kommt.
 - start, end: Sekunden im Video. Der Clip ist {MIN_LEN:.0f} bis {MAX_LEN:.0f} Sekunden lang (nur bei
   braucht_ueberlaenge bis {HARD_MAX_LEN:.0f}). Starte so, dass der Aufbau drin ist, den ein Fremder
   fuer die Pointe braucht; "so wenig wie moeglich" heisst nie, diesen Aufbau zu streichen. Ende kurz
@@ -218,6 +224,7 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     s, e = plan
 
 result = {
+    "sprache": LANG,
     "keep": keep,
     "geprueft": checked,
     "score": score,
