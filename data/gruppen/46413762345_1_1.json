@@ -52,6 +52,55 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "46394852027",
+   "clip": "9_gefaehrliche_ueberholmanoever_im_video",
+   "streamer": "papaplatte",
+   "titel": "Lebensgefährliches Überholmanöver in den Bergen",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "qdPnaVS9zfI",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-11-30T12:04:32+00:00",
+    "video_id": "qdPnaVS9zfI",
+    "streamer": "papaplatte",
+    "vod_url": "https://www.twitch.tv/videos/2944418839",
+    "title": "Lebensgefährliches Überholmanöver in den Bergen",
+    "kind": "reaktion",
+    "laenge": 72.0,
+    "start_abs": 1456.0,
+    "end_abs": 1528.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 10,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 4.94,
+     "punkte_text": 4.0,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.94,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 2.63,
+     "loud_windows": 3,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    }
+   }
   }
  ]
 }
