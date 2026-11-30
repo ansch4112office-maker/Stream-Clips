@@ -1,0 +1,18 @@
+{
+ "workflow_run": "46425605170",
+ "attempt": 1,
+ "gruppe": "3",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46395046131",
+   "clip": "7_eskalierender_streit_ueber_physik",
+   "streamer": "krokoboss",
+   "titel": "Eskalierender Streit ueber Physik und ISS",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
