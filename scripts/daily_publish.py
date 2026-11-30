@@ -388,11 +388,20 @@ def youtube_upload(datei, titel, streamer):
             code = int(code) if code is not None else None
         except (TypeError, ValueError):
             code = None
-        klein = msg.lower()
-        if "quotaexceeded" in klein or "uploadlimitexceeded" in klein:
-            return "quota", None, msg
+        # Den Grund zuerst pruefen, nicht den Statuscode: uploadLimitExceeded kommt mit HTTP 400
+        # (quotaExceeded auch mit 403/429). Dafuer den vollen Fehlertext ansehen, nicht die auf
+        # 300 Zeichen gekuerzte Meldung: googleapiclient stellt die lange Anfrage-URL vor den
+        # Grund, er liegt oft erst dahinter.
+        roh = str(e)
+        try:
+            roh += " " + json.dumps(getattr(e, "error_details", None) or [])
+        except (TypeError, ValueError):
+            pass
+        klein = roh.lower()
+        if "uploadlimitexceeded" in klein or "quotaexceeded" in klein:
+            return "quota", None, stand.kurz("uploadLimitExceeded/quotaExceeded: " + msg, 300)
         if code == 429 or "ratelimitexceeded" in klein:
-            return "quota", None, msg
+            return "quota", None, stand.kurz("rateLimitExceeded: " + msg, 300)
         if code in (401, 403):
             # abgelaufener/widerrufener Token oder fehlende Freigabe: kein Inhalt-Urteil
             return "auth", None, msg
