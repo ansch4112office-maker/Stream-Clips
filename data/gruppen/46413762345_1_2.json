@@ -101,6 +101,16 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "46394892197",
+   "clip": "10_dramatische_bruchlandung_mit_dem_flugzeu",
+   "streamer": "timgioh",
+   "titel": "Dramatische Bruchlandung mit dem Flugzeug",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
   }
  ]
 }
