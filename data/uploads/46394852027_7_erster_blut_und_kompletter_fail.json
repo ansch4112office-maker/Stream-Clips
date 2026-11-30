@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-11-30T12:01:38+00:00",
+ "video_id": "hEUrOfGO5QY",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2944418839",
  "title": "Erster Verlust und kompletter Fail",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-11-30",
- "youtube_id": null,
+ "youtube_id": "hEUrOfGO5QY",
  "run_id": 46394852027,
  "clip": "7_erster_blut_und_kompletter_fail",
  "vod_id": "v2944418839"
