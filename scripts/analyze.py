@@ -10,11 +10,19 @@ Die Audiodatei wird in Stuecken (Standard: 15 Minuten) verarbeitet statt in eine
 Die Ausgabe enthaelt "transcript" (Segmente), "words" (jedes Wort mit Start und Ende in Sekunden)
 und "loud_moments".
 
+Laute Momente: Jedes 5-Sekunden-Fenster wird mit dem Median der Fenster aus den
+LOUD_BASE_MIN Minuten davor verglichen (nicht mit dem Median der ganzen Datei). Dadurch fallen
+auch laute Phasen in einem sonst lauten Stream auf. Am Dateianfang, solange es noch keinen
+Vorlauf gibt, gilt der Median der ersten LOUD_BASE_MIN Minuten (bei kuerzeren Dateien der ganzen
+Datei). Die Baseline ist nie kleiner als die Haelfte des Medians der ganzen Datei und laeuft
+ueber die 15-Minuten-Stuecke hinweg durch.
+
 Einstellungen ueber Umgebungsvariablen (alle optional):
   WHISPER_MODEL    Modellgroesse, Standard "tiny"
   CHUNK_SEC        Laenge eines Stuecks in Sekunden, Standard 900 (wird auf ein Vielfaches von 5 gerundet)
   WHISPER_THREADS  Rechenkerne fuer Whisper, Standard: alle Kerne minus einer (mindestens 1),
                    damit der GitHub-Runner selbst genug Luft hat
+  LOUD_BASE_MIN    Vorlauf fuer die Lautstaerke-Baseline in Minuten, Standard 10
 """
 import json
 import os
@@ -32,8 +40,10 @@ MODEL = os.environ.get("WHISPER_MODEL", "tiny")
 WIN_SEC = 5  # Fensterbreite fuer die Lautstaerke
 CHUNK_SEC = max(WIN_SEC, int(os.environ.get("CHUNK_SEC", "900")) // WIN_SEC * WIN_SEC)
 THREADS = int(os.environ.get("WHISPER_THREADS") or max(1, (os.cpu_count() or 2) - 1))
-LOUD_FACTOR = 1.6  # ab dem Wievielfachen der ueblichen Lautstaerke ein Fenster als laut gilt
+LOUD_FACTOR = 1.6  # ab dem Wievielfachen der Baseline ein Fenster als laut gilt
 MAX_LOUD = 150  # so viele laute Fenster werden hoechstens gespeichert
+LOUD_BASE_MIN = float(os.environ.get("LOUD_BASE_MIN", "10"))  # Vorlauf der Baseline in Minuten
+BASE_FLOOR = 0.5  # die Baseline sinkt nie unter diesen Anteil des Medians der ganzen Datei
 
 
 def log(*args):
@@ -119,15 +129,31 @@ for idx in range(n_chunks):
 
 w.close()
 
-# 3) laute Momente: Fenster, die deutlich lauter sind als der Median
+# 3) laute Momente: jedes Fenster wird mit seiner eigenen Umgebung verglichen, nicht mit dem
+# Median der ganzen Datei. Der rms-Verlauf sammelt sich ueber alle 15-Minuten-Stuecke in einer
+# Liste; die Baseline laeuft deshalb an den Stueckgrenzen weiter und faengt dort nicht neu an.
 rms_arr = np.array(rms)
-median = (float(np.median(rms_arr)) if rms_arr.size else 0.0) or 1.0
+whole_median = float(np.median(rms_arr)) if rms_arr.size else 0.0
+min_base = whole_median * BASE_FLOOR  # Untergrenze gegen fast stille Abschnitte
+base_windows = max(1, int(LOUD_BASE_MIN * 60 // WIN_SEC))  # Vorlauf in 5-Sekunden-Fenstern
 
-loud = [
-    {"start": i * WIN_SEC, "end": i * WIN_SEC + WIN_SEC, "factor": round(v / median, 2)}
-    for i, v in enumerate(rms)
-    if v / median >= LOUD_FACTOR
-]
+# Am Anfang gibt es noch keinen Vorlauf. Dort gilt fuer alle Fenster der Median der ersten
+# LOUD_BASE_MIN Minuten, bei kuerzeren Dateien der Median der ganzen Datei.
+head = rms_arr[:base_windows]
+head_base = float(np.median(head)) if head.size else 0.0
+
+
+def baseline_at(i):
+    """Median der Fenster aus den LOUD_BASE_MIN Minuten vor Fenster i; Fenster i zaehlt nicht mit."""
+    base = head_base if i < base_windows else float(np.median(rms_arr[i - base_windows : i]))
+    base = max(base, min_base)
+    return base if base > 0 else 1.0  # komplett stille Datei: keine Division durch 0
+
+loud = []
+for i, v in enumerate(rms):
+    factor = v / baseline_at(i)
+    if factor >= LOUD_FACTOR:
+        loud.append({"start": i * WIN_SEC, "end": i * WIN_SEC + WIN_SEC, "factor": round(factor, 2)})
 loud.sort(key=lambda x: x["factor"], reverse=True)
 
 with open(out_path, "w", encoding="utf-8") as f:
