@@ -101,6 +101,16 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "46394902734",
+   "clip": "1_zuschauer_highlight",
+   "streamer": "fregepaul",
+   "titel": "Unfall aus dem Nichts in GTA V",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
   }
  ]
 }
