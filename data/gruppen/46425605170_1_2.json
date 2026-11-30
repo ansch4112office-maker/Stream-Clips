@@ -1,0 +1,18 @@
+{
+ "workflow_run": "46425605170",
+ "attempt": 1,
+ "gruppe": "2",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46394835235",
+   "clip": "7_vollkommene_verwirrung_im_fight",
+   "streamer": "wichtiger",
+   "titel": "Vollkommene Verwirrung im Fight",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
