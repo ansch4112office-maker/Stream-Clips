@@ -1,0 +1,67 @@
+{
+ "workflow_run": "46413762345",
+ "attempt": 1,
+ "gruppe": "4",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46394852027",
+   "clip": "1_zuschauer_highlight",
+   "streamer": "papaplatte",
+   "titel": "Das heftigste Voting-Verbot aller Zeiten",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "Stand nicht gepusht, nicht hochgeladen"
+  },
+  {
+   "run_id": "46394871086",
+   "clip": "9_valorant_rage_wegen_der_map",
+   "streamer": "lacy",
+   "titel": "Valorant-Rage ueber die Map",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "fo3MFS3eBek",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-11-30T12:04:02+00:00",
+    "video_id": "fo3MFS3eBek",
+    "streamer": "lacy",
+    "vod_url": "https://www.twitch.tv/videos/2944697080",
+    "title": "Valorant-Rage ueber die Map",
+    "kind": "reaktion",
+    "laenge": 36.0,
+    "start_abs": 11374.0,
+    "end_abs": 11410.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 7.85,
+     "punkte_text": 3.5,
+     "punkte_clip": 2.6,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.75,
+     "abzug": 0.0,
+     "clips": 3,
+     "clip_creators": 3,
+     "views": 3,
+     "chat_factor": 0.0,
+     "loud_peak": 8.83,
+     "loud_windows": 2,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    }
+   }
+  }
+ ]
+}
