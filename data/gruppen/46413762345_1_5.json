@@ -150,6 +150,16 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "46395058314",
+   "clip": "4_rank_up_jubel_im_stream",
+   "streamer": "honeypuu",
+   "titel": "Rank Up Jubel im Stream",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
   }
  ]
 }
