@@ -1,0 +1,406 @@
+"""Gemeinsamer Zugriff auf den gemerkten Stand im Repo.
+
+pending-Dateien, Versuche pro VOD, Upload-Dateien, processed_vods.txt, uploads.jsonl und
+Git-Operationen mit pull --rebase. Alle Taeglich-/Veroeffentlichen-Skripte benutzen diese Helfer,
+damit Format, Ort und das Verhalten bei Konflikten ueberall gleich sind.
+
+Das Repo ist oeffentlich: hier landen nur Run-IDs, VOD-IDs, Titel, Zeitstempel und YouTube-IDs,
+keine Secrets.
+"""
+import glob
+import json
+import os
+import subprocess
+import time
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+BERLIN = ZoneInfo("Europe/Berlin")
+
+PENDING_DIR = "data/pending"
+UPLOADS_DIR = "data/uploads"
+AUSWAHL_DIR = "data/auswahl"
+GRUPPEN_DIR = "data/gruppen"
+VERSUCHE = "data/versuche.json"
+PROCESSED = "data/processed_vods.txt"
+UPLOADS_JSONL = "data/uploads.jsonl"
+
+# Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
+ROW_FIELDS = [
+    "uploaded_at", "video_id", "streamer", "vod_url", "title", "kind", "laenge",
+    "start_abs", "end_abs", "untertitel", "privacy", "score", "einzelnoten", "signale",
+]
+
+# Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in
+# abschluss.py und daily_publish.py; damit koennen die beiden Haelften nicht auseinanderlaufen.
+STATUS_LAEUFT = "laeuft"          # Upload-Datei: unterwegs, Ausgang unklar
+STATUS_FERTIG = "fertig"          # Upload-Datei: hochgeladen, video_id steht drin
+STATUS_HOCHGELADEN = "hochgeladen"  # Gruppen-Ergebnis: hochgeladen
+STATUS_ABGELEHNT = "abgelehnt"    # Gruppen-Ergebnis: YouTube hat den Inhalt abgelehnt
+STATUS_FEHLER = "fehler"          # Gruppen-Ergebnis: nicht hochgeladen, Lauf bleibt offen
+STATUS_UNKLAR = "unklar"          # Gruppen-Ergebnis/Clip: eventuell angekommen, nie wiederholen
+STATUS_GERENDERT = "gerendert"    # nur Testlauf
+
+ERLEDIGT = "erledigt"
+OFFEN = "offen"
+
+
+def iso_now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def berlin_today():
+    return datetime.now(BERLIN).date().isoformat()
+
+
+def berlin_date(value):
+    """Datum (Europe/Berlin) aus einem ISO-Zeitstempel; None, wenn er fehlt oder kaputt ist."""
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(BERLIN).date().isoformat()
+
+
+def repo():
+    return os.environ.get("GITHUB_REPOSITORY") or ""
+
+
+def sh(cmd, timeout=180):
+    """subprocess.run ohne Ausnahmen: fehlende Programme und Zeitueberschreitungen werden zu
+    einem Ergebnis mit Rueckgabecode, damit ein einzelner Fehler nie das ganze Skript abbricht."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]} nicht gefunden")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]}: Zeitueberschreitung")
+
+
+def gh(args, timeout=180):
+    return sh(["gh"] + list(args), timeout=timeout)
+
+
+def read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    ordner = os.path.dirname(path)
+    if ordner:
+        os.makedirs(ordner, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+def testlauf():
+    return os.environ.get("TESTLAUF", "").strip().lower() == "true"
+
+
+def summary(markdown):
+    """Schreibt in die Zusammenfassung des Workflow-Laufs (lokal einfach nichts)."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(markdown.rstrip() + "\n")
+    except OSError:
+        pass
+
+
+def _ohne_secret(text):
+    """Fehlermeldungen von Zugangsdaten befreien, bevor sie ins Log oder in die Zusammenfassung
+    gehen. Das Repo und die Logs sind oeffentlich. Sehr kurze Werte werden nicht ersetzt, sonst
+    wuerden normale Woerter zerstoert."""
+    text = str(text)
+    for name in ("YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "GEMINI_API_KEY", "GH_TOKEN"):
+        wert = os.environ.get(name)
+        if wert and len(wert) >= 8:
+            text = text.replace(wert, "***")
+    return text
+
+
+def kurz(text, laenge=300):
+    return _ohne_secret(text).strip()[:laenge]
+
+
+# ---------- pending: eine Datei pro gestartetem Lauf ----------
+
+def pending_files():
+    return sorted(glob.glob(os.path.join(PENDING_DIR, "*.json")))
+
+
+def load_pending():
+    out = []
+    for path in pending_files():
+        d = read_json(path, None)
+        if isinstance(d, dict) and d.get("run_id"):
+            d["_path"] = path
+            out.append(d)
+    return out
+
+
+def pending_vods():
+    return {str(p.get("vod_id")) for p in load_pending() if p.get("vod_id")}
+
+
+# ---------- Versuche pro VOD (bleiben erhalten, wenn eine pending-Datei entfernt wird) ----------
+
+def load_versuche():
+    d = read_json(VERSUCHE, {})
+    return d if isinstance(d, dict) else {}
+
+
+def save_versuche(d):
+    write_json(VERSUCHE, d)
+
+
+# ---------- data/processed_vods.txt ----------
+
+def processed_ids():
+    try:
+        with open(PROCESSED, encoding="utf-8") as f:
+            return {x for x in f.read().split() if x}
+    except OSError:
+        return set()
+
+
+def add_processed(vod_id):
+    """Traegt ein VOD ein. Gibt False zurueck, wenn es schon drin stand."""
+    vod_id = str(vod_id)
+    ids = processed_ids()
+    if not vod_id or vod_id in ids:
+        return False
+    ids.add(vod_id)
+    os.makedirs(os.path.dirname(PROCESSED), exist_ok=True)
+    with open(PROCESSED, "w", encoding="utf-8") as f:
+        f.write("\n".join(sorted(ids)) + "\n")
+    return True
+
+
+# ---------- data/uploads: eine Datei pro Upload(-Versuch) ----------
+
+def upload_files():
+    out = []
+    for path in sorted(glob.glob(os.path.join(UPLOADS_DIR, "*.json"))):
+        d = read_json(path, None)
+        if isinstance(d, dict):
+            d["_path"] = path
+            out.append(d)
+    return out
+
+
+def upload_key(d):
+    """Eindeutiger Schluessel eines Uploads: video_id, sonst Lauf + Clipname."""
+    if d.get("video_id"):
+        return f"video:{d['video_id']}"
+    return f"datei:{os.path.basename(d.get('_path', ''))}"
+
+
+def gruppen_clips():
+    """Alle Clip-Ergebnisse aus data/gruppen/ (aeltere Versuche werden von spaeteren ueberschrieben)."""
+    ergebnisse = []
+    for path in glob.glob(os.path.join(GRUPPEN_DIR, "*.json")):
+        g = read_json(path, None)
+        if isinstance(g, dict):
+            ergebnisse.append(g)
+    ergebnisse.sort(key=lambda g: (
+        str(g.get("workflow_run", "")),
+        int(g.get("attempt") or 1),
+        str(g.get("gruppe", "")),
+    ))
+    out = []
+    for g in ergebnisse:
+        out.extend(c for c in (g.get("clips") or []) if isinstance(c, dict))
+    return out
+
+
+def endgueltige_clip_keys():
+    """(run_id, clip) aller Clips, die hochgeladen oder endgueltig abgelehnt sind."""
+    keys = set()
+    for d in upload_files():
+        if d.get("status") == STATUS_FERTIG and d.get("run_id") and d.get("clip"):
+            keys.add((str(d["run_id"]), str(d["clip"])))
+    for c in gruppen_clips():
+        if c.get("status") in (STATUS_HOCHGELADEN, STATUS_ABGELEHNT) and c.get("run_id") and c.get("clip"):
+            keys.add((str(c["run_id"]), str(c["clip"])))
+    return keys
+
+
+def clip_zustand(upload, gruppe):
+    """Zustand eines gewaehlten Clips aus Upload-Datei und Gruppen-Ergebnis.
+
+    erledigt: hochgeladen oder endgueltig abgelehnt (blockiert den Lauf nicht)
+    unklar:   "laeuft" steht noch (blockiert nicht, wird aber gemeldet)
+    offen:    nie versucht oder mit Fehler abgebrochen (Lauf bleibt pending)
+    """
+    # Das Gruppen-Ergebnis zuerst: "fertig" und "hochgeladen" werden zwar zusammen committet,
+    # aber wenn nur das Ergebnis durchkam, ist der Clip trotzdem erledigt.
+    if isinstance(gruppe, dict) and gruppe.get("status") in (STATUS_HOCHGELADEN, STATUS_ABGELEHNT):
+        return ERLEDIGT
+    if isinstance(upload, dict):
+        if upload.get("status") == STATUS_FERTIG:
+            return ERLEDIGT
+        if upload.get("status") == STATUS_LAEUFT:
+            return STATUS_UNKLAR
+    return OFFEN
+
+
+def row_of(d):
+    """Die Zeile fuer data/uploads.jsonl aus einer Upload-Datei (nur die festen Felder)."""
+    return {name: d.get(name) for name in ROW_FIELDS}
+
+
+def jsonl_rows():
+    rows = []
+    try:
+        with open(UPLOADS_JSONL, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        pass
+    return rows
+
+
+def write_jsonl(rows):
+    os.makedirs(os.path.dirname(UPLOADS_JSONL) or ".", exist_ok=True)
+    with open(UPLOADS_JSONL, "w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+# ---------- Git: committen und pushen, bei Konflikt pull --rebase und erneut ----------
+
+def _git_config_once():
+    if sh(["git", "config", "user.name"]).stdout.strip():
+        return
+    sh(["git", "config", "user.name", "github-actions"])
+    sh(["git", "config", "user.email", "actions@github.com"])
+
+
+def _git_pfad_ok(path):
+    """True, wenn git den Pfad kennt: er existiert oder es gibt getrackte Dateien darunter.
+    Sonst wuerde `git add` mit einem pathspec-Fehler den ganzen Aufruf abbrechen."""
+    if os.path.exists(path):
+        return True
+    return bool(sh(["git", "ls-files", "--", path]).stdout.strip())
+
+
+def commit_push(paths, message, retries=6):
+    """Commits die genannten Pfade und pusht sie.
+
+    Wird der Push abgelehnt, wird mit pull --rebase der neueste main geholt und erneut versucht.
+    Es wird nie force-gepusht. Gibt True zurueck, wenn der Stand im Remote liegt.
+    """
+    _git_config_once()
+    paths = [p for p in paths if p and _git_pfad_ok(p)]
+    if not paths:
+        return True
+    add = sh(["git", "add", "-A", "--"] + paths)
+    if sh(["git", "diff", "--cached", "--quiet"]).returncode == 0:
+        if add.returncode != 0:
+            print("git add fehlgeschlagen:", kurz(add.stderr or add.stdout))
+            return False
+        return True
+    c = sh(["git", "commit", "-m", message])
+    if c.returncode != 0:
+        print("git commit fehlgeschlagen:", kurz(c.stderr or c.stdout))
+        return False
+    for versuch in range(retries):
+        # HEAD:main statt nur push: haengt nicht davon ab, ob der Branch einen Upstream hat.
+        if sh(["git", "push", "origin", "HEAD:main"], timeout=180).returncode == 0:
+            return True
+        pr = sh(["git", "pull", "--rebase", "--autostash", "origin", "main"], timeout=180)
+        if pr.returncode != 0:
+            sh(["git", "rebase", "--abort"])
+            print("pull --rebase fehlgeschlagen:", kurz(pr.stderr or pr.stdout))
+        time.sleep(2 * (versuch + 1))
+    print(f"git push nach {retries} Versuchen fehlgeschlagen: {message}")
+    return False
+
+
+# ---------- gh: Laeufe abfragen und starten ----------
+
+def list_runs(workflow, limit=100, event=None):
+    """Laeufe eines Workflows als Liste; None, wenn die Abfrage scheitert."""
+    args = [
+        "run", "list", "--workflow", workflow, "--limit", str(limit),
+        "--json", "databaseId,status,conclusion,displayTitle,createdAt,event",
+    ]
+    if event:
+        args += ["--event", event]
+    r = gh(args)
+    if r.returncode != 0:
+        print("gh run list fehlgeschlagen:", kurz(r.stderr or r.stdout))
+        return None
+    try:
+        data = json.loads(r.stdout or "[]")
+    except ValueError:
+        return None
+    return data if isinstance(data, list) else None
+
+
+def active_runs(workflow, limit=100):
+    """Laeufe, die noch laufen, warten oder in der Warteschlange stehen."""
+    runs = list_runs(workflow, limit=limit)
+    if runs is None:
+        return None
+    return [x for x in runs if (x.get("status") or "").lower() != "completed"]
+
+
+def start_workflow(workflow):
+    args = ["workflow", "run", workflow, "--ref", "main"]
+    if repo():
+        args += ["-R", repo()]
+    r = gh(args)
+    return r.returncode == 0, kurz(r.stderr or r.stdout)
+
+
+def run_state(run_id):
+    """Status und Ergebnis eines Laufs; None, wenn die Abfrage scheitert."""
+    r = gh(["run", "view", str(run_id), "--json", "status,conclusion"])
+    if r.returncode != 0:
+        return None
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def artifacts_of(run_id):
+    """dict Name -> abgelaufen (True/False); None, wenn die Abfrage scheitert."""
+    if not repo():
+        return None
+    r = gh([
+        "api", f"repos/{repo()}/actions/runs/{run_id}/artifacts", "--paginate",
+        "--jq", '.artifacts[] | "\\(.name)\\t\\(.expired)"',
+    ])
+    if r.returncode != 0:
+        print("Artefakt-Abfrage fehlgeschlagen:", kurz(r.stderr or r.stdout))
+        return None
+    out = {}
+    for line in r.stdout.splitlines():
+        if "\t" in line:
+            name, abgelaufen = line.split("\t", 1)
+            out[name] = abgelaufen.strip().lower() == "true"
+    return out
+

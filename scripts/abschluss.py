@@ -1,0 +1,219 @@
+"""Schreibt den Stand nach dem Veroeffentlichen fort und fasst den Lauf zusammen.
+
+Aufruf: python scripts/abschluss.py  (TESTLAUF=true fuer den Testlauf)
+
+Aufgaben (Job "abschluss", laeuft mit if: always()):
+  - data/uploads.jsonl aus den Dateien in data/uploads/ ergaenzen: nur der Job abschluss schreibt
+    dort hinein. Jede video_id steht hoechstens einmal, Zeilen die bei einem frueheren Abbruch
+    gefehlt haben werden nachgetragen.
+  - Laeufe, deren gewaehlte Clips alle fertig (oder endgueltig abgelehnt) sind, als erledigt
+    eintragen: VOD in data/processed_vods.txt, pending-Datei und Auswahl loeschen.
+    Clips mit unklarem Status blockieren den Lauf nicht, werden aber gemeldet.
+  - Zusammenfassung: hochgeladen mit Links, ohne Untertitel, noch pending, fehlgeschlagen, unklar.
+
+Im Testlauf wird nur zusammengefasst, nichts am Stand geaendert.
+"""
+import glob
+import os
+import sys
+
+import stand
+
+
+def gruppen_ergebnisse():
+    out = []
+    for path in glob.glob(os.path.join(stand.GRUPPEN_DIR, "*.json")):
+        g = stand.read_json(path, None)
+        if isinstance(g, dict):
+            out.append(g)
+    # spaetere Versuche (attempt) ueberschreiben fruehere Eintraege
+    out.sort(key=lambda g: (
+        str(g.get("workflow_run", "")),
+        int(g.get("attempt") or 1),
+        str(g.get("gruppe", "")),
+    ))
+    return out
+
+
+def status_map(gruppen):
+    m = {}
+    for g in gruppen:
+        for c in g.get("clips") or []:
+            if isinstance(c, dict) and c.get("run_id") and c.get("clip"):
+                m[(str(c["run_id"]), str(c["clip"]))] = c
+    return m
+
+
+def sammle_zeilen(gruppen):
+    """Alle fertigen Upload-Zeilen: aus data/uploads/ und - als Absicherung, falls der Push der
+    fertig-Datei scheiterte - aus dem Zeilen-Abbild im Gruppen-Ergebnis."""
+    zeilen = []
+    for d in stand.upload_files():
+        if d.get("status") == stand.STATUS_FERTIG and d.get("video_id"):
+            zeilen.append(stand.row_of(d))
+    for g in gruppen:
+        for c in g.get("clips") or []:
+            if c.get("status") == stand.STATUS_HOCHGELADEN and isinstance(c.get("zeile"), dict):
+                z = c["zeile"]
+                if z.get("video_id"):
+                    zeilen.append({name: z.get(name) for name in stand.ROW_FIELDS})
+    return zeilen
+
+
+def merge_uploads_jsonl(zeilen):
+    """Traegt fehlende Zeilen nach und entfernt doppelte video_ids. Gibt (neu, entfernt) zurueck."""
+    vorhanden = stand.jsonl_rows()
+    gesehen, neu = set(), []
+    for row in vorhanden:
+        vid = row.get("video_id")
+        if vid and vid in gesehen:
+            continue
+        if vid:
+            gesehen.add(vid)
+        neu.append(row)
+    entfernt = len(vorhanden) - len(neu)
+    dazu = 0
+    for row in zeilen:
+        vid = row.get("video_id")
+        if not vid or vid in gesehen:
+            continue
+        gesehen.add(vid)
+        neu.append(row)
+        dazu += 1
+    if dazu or entfernt:
+        stand.write_jsonl(neu)
+    return dazu, entfernt
+
+
+def main():
+    testlauf = stand.testlauf()
+    gruppen = gruppen_ergebnisse()
+    gruppen_by = status_map(gruppen)
+    uploads = {}
+    for d in stand.upload_files():
+        if d.get("run_id") and d.get("clip"):
+            uploads[(str(d["run_id"]), str(d["clip"]))] = d
+
+    aenderungen = []
+    versuche = stand.load_versuche()
+    versuche_geaendert = False
+
+    # 1. uploads.jsonl nachziehen (nur ausserhalb des Testlaufs).
+    dazu = entfernt = 0
+    if not testlauf:
+        dazu, entfernt = merge_uploads_jsonl(sammle_zeilen(gruppen))
+        if dazu or entfernt:
+            aenderungen.append(stand.UPLOADS_JSONL)
+
+    # 2. Laeufe abschliessen.
+    erledigt, offen, unklar = [], [], []
+    for p in stand.load_pending():
+        rid = str(p.get("run_id"))
+        name = f"{p.get('streamer') or '?'} (VOD {p.get('vod_id') or '?'}, Lauf {rid})"
+        sel = stand.read_json(os.path.join(stand.AUSWAHL_DIR, f"{rid}.json"), None)
+        if not isinstance(sel, dict):
+            offen.append((name, "noch nicht ausgewaehlt"))
+            continue
+        clips = [str(x) for x in (sel.get("clips") or [])]
+        blockierend, offene_unklare = [], []
+        for clip in clips:
+            zustand = stand.clip_zustand(uploads.get((rid, clip)), gruppen_by.get((rid, clip)))
+            if zustand == stand.ERLEDIGT:
+                continue
+            if zustand == stand.STATUS_UNKLAR:
+                offene_unklare.append(clip)
+                continue
+            blockierend.append(clip)
+        if blockierend:
+            offen.append((name, "offene Clips: " + ", ".join(blockierend)))
+            unklar.extend(f"{name}: {c}" for c in offene_unklare)
+            continue
+        unklar.extend(f"{name}: {c}" for c in offene_unklare)
+        if testlauf:
+            erledigt.append(name)
+            continue
+        vod_id = str(p.get("vod_id") or "")
+        if vod_id:
+            stand.add_processed(vod_id)
+            versuche.pop(vod_id, None)
+            versuche_geaendert = True
+        if os.path.exists(p["_path"]):
+            os.remove(p["_path"])
+        auswahl_datei = os.path.join(stand.AUSWAHL_DIR, f"{rid}.json")
+        if os.path.exists(auswahl_datei):
+            os.remove(auswahl_datei)
+        aenderungen += [stand.PROCESSED, p["_path"], auswahl_datei]
+        erledigt.append(name)
+
+    if aenderungen and not testlauf:
+        if versuche_geaendert:
+            stand.save_versuche(versuche)
+            aenderungen.append(stand.VERSUCHE)
+        if not stand.commit_push(aenderungen, "Stand nach dem Veroeffentlichen aktualisiert"):
+            print("WARNUNG: Stand konnte nicht gepusht werden.")
+
+    # 3. Zusammenfassung, nur was in diesem Workflow-Lauf passiert ist.
+    lauf_id = os.environ.get("GITHUB_RUN_ID", "")
+    eigene = [g for g in gruppen if not lauf_id or str(g.get("workflow_run", "")) == str(lauf_id)]
+    hochgeladen = []
+    fehlgeschlagen = []
+    for g in eigene:
+        for c in g.get("clips") or []:
+            if c.get("status") == stand.STATUS_HOCHGELADEN and c.get("video_id"):
+                hochgeladen.append(c)
+            elif c.get("status") in (stand.STATUS_FEHLER, stand.STATUS_ABGELEHNT):
+                fehlgeschlagen.append(c)
+
+    summ = ["## Veroeffentlichen", ""]
+    if testlauf:
+        summ.append("**Testlauf**: gesammelt, ausgewaehlt und gerendert, aber nichts hochgeladen "
+                    "und nichts am Stand geaendert.")
+        summ.append("")
+    if hochgeladen:
+        summ.append(f"### Hochgeladen ({len(hochgeladen)})")
+        for c in hochgeladen:
+            zusatz = "" if c.get("untertitel") else " - **ohne Untertitel**"
+            summ.append(f"- [{c.get('titel')}](https://youtu.be/{c.get('video_id')}) "
+                        f"({c.get('streamer')}){zusatz}")
+    else:
+        summ.append("### Hochgeladen")
+        summ.append("")
+        summ.append("Nichts.")
+    ohne = [c for c in hochgeladen if not c.get("untertitel")]
+    if ohne:
+        summ.append("")
+        summ.append(f"### Ohne Untertitel ({len(ohne)})")
+        summ.extend(f"- {c.get('streamer')}: \"{c.get('titel')}\" (Endfassung fehlgeschlagen)" for c in ohne)
+    if fehlgeschlagen:
+        summ.append("")
+        summ.append(f"### Fehlgeschlagen ({len(fehlgeschlagen)})")
+        for c in fehlgeschlagen:
+            summ.append(f"- {c.get('status')}: {c.get('streamer')} \"{c.get('titel')}\" - {stand.kurz(c.get('grund'), 200)}")
+    if unklar:
+        summ.append("")
+        summ.append(f"### Unklar, ob der Upload ankam ({len(unklar)})")
+        summ.append("Diese Clips werden nie automatisch erneut hochgeladen. Bitte auf YouTube pruefen:")
+        summ.extend(f"- {x}" for x in unklar)
+    summ.append("")
+    summ.append(f"### Noch pending ({len(offen)})")
+    if offen:
+        summ.extend(f"- {name}: {grund}" for name, grund in offen)
+    else:
+        summ.append("Keine.")
+    if erledigt:
+        summ.append("")
+        summ.append(f"### Erledigt ({len(erledigt)})")
+        summ.extend(f"- {x}" for x in erledigt)
+    if dazu or entfernt:
+        summ.append("")
+        summ.append(f"`data/uploads.jsonl`: {dazu} Zeile(n) nachgetragen, {entfernt} doppelte entfernt.")
+    if not eigene and not offen and not hochgeladen:
+        summ.append("")
+        summ.append("Nichts Neues.")
+    stand.summary("\n".join(summ))
+    print("\n".join(summ))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

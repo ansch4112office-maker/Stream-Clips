@@ -388,3 +388,30 @@ jobs:
           pattern: clip-*
           delete-merged: true
           retention-days: 7
+
+  # Letzter Job: Wenn dies der letzte Auto-Clips-Lauf ist und Taeglich nicht mehr laeuft/wartet,
+  # wird veroeffentlichen.yml gestartet. Nur dieser Job bekommt actions: write.
+  # Schlaegt eine Abfrage fehl, wird nichts gestartet und der Lauf bleibt gruen (der externe
+  # Wecker um 20 Uhr faengt das auf).
+  melden:
+    name: Naechsten Schritt starten
+    needs: [analyze, facecam, cut, sammeln]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write   # nur dieser Job darf veroeffentlichen.yml starten
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Pruefen, ob dieser Lauf der letzte ist
+        run: python scripts/melden.py

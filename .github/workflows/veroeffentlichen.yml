@@ -1,0 +1,154 @@
+name: Veroeffentlichen
+
+# Laedt die fertigen Clips der vorgemerkten Auto-Clips-Laeufe, waehlt die besten aus, baut die
+# Endfassung (Untertitel) und laedt sie auf YouTube.
+#
+# Start nur per workflow_dispatch: am Ende des letzten Auto-Clips-Laufs (Job "melden" in
+# auto_clips.yml), am Ende von Taeglich (daily.yml) oder durch den externen Wecker um 20 Uhr.
+# Nur Laeufe aus data/pending/ zaehlen; manuell gestartete Auto-Clips-Laeufe werden nie veroeffentlicht.
+#
+# testlauf = true: sammeln, auswaehlen und rendern, aber nichts hochladen und nichts am Stand aendern.
+
+on:
+  workflow_dispatch:
+    inputs:
+      testlauf:
+        description: "Nur sammeln, auswaehlen und rendern (nichts hochladen, nichts am Stand aendern)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write   # pending, processed_vods.txt, data/uploads/ und uploads.jsonl schreiben
+  actions: read     # Status und Artefakte der Auto-Clips-Laeufe lesen
+
+concurrency:
+  group: veroeffentlichen
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+  YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+  YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+  YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  FINAL_WHISPER_MODEL: ${{ vars.FINAL_WHISPER_MODEL || 'large-v3-turbo' }}
+  FINAL_WHISPER_LANG: ${{ vars.FINAL_WHISPER_LANG || '' }}
+  MAX_UPLOADS: "50"
+  MAX_PER_STREAMER: "3"
+  TESTLAUF: ${{ github.event.inputs.testlauf }}
+
+jobs:
+  auswahl:
+    name: Laeufe pruefen und Clips auswaehlen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      gruppen: ${{ steps.auswahl.outputs.gruppen }}
+      anzahl: ${{ steps.auswahl.outputs.anzahl }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main        # immer der neueste Stand, nicht der vom Ausloesen
+          fetch-depth: 0   # fuer pull --rebase beim Push
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Prueft jede pending-Datei ohne Warten, laedt fertige Clips und pflegt den Stand.
+      - name: Pending-Laeufe pruefen und Clips laden
+        run: python scripts/daily_collect.py
+
+      - name: Gewinner auswaehlen und auf Gruppen verteilen
+        id: auswahl
+        run: |
+          python scripts/daily_publish.py auswahl
+          if [ -s auswahl.json ]; then
+            # Immer mindestens eine Gruppe, damit die Matrix nie leer ist (leere Matrix = Fehler).
+            echo "gruppen=$(jq -c 'if (.gruppen|length) == 0 then [{"nr":1,"clips":[]}] else .gruppen end' auswahl.json)" >> "$GITHUB_OUTPUT"
+            echo "anzahl=$(jq -r '.anzahl' auswahl.json)" >> "$GITHUB_OUTPUT"
+          else
+            echo 'gruppen=[{"nr":1,"clips":[]}]' >> "$GITHUB_OUTPUT"
+            echo "anzahl=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Auswahl aufheben (zum Nachschauen)
+        if: ${{ steps.auswahl.outputs.anzahl != '0' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: auswahl
+          path: auswahl.json
+          retention-days: 7
+
+  rendern:
+    name: Clips ${{ matrix.gruppe.nr }}
+    needs: auswahl
+    if: ${{ needs.auswahl.result == 'success' && needs.auswahl.outputs.anzahl != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false       # eine kaputte Gruppe darf die anderen nicht stoppen
+      max-parallel: 5
+      matrix:
+        gruppe: ${{ fromJson(needs.auswahl.outputs.gruppen || '[{"nr":1,"clips":[]}]') }}
+    env:
+      GRUPPE_NR: ${{ matrix.gruppe.nr }}
+      GRUPPE_JSON: ${{ toJson(matrix.gruppe.clips) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tools installieren
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install google-api-python-client google-auth faster-whisper
+
+      # Das grosse Modell wird gemerkt, damit es nicht in jeder Gruppe neu geladen wird.
+      - name: Gemerktes Whisper-Modell laden
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ env.FINAL_WHISPER_MODEL }}-v1
+
+      - name: Clips der Laeufe laden
+        run: |
+          printf '%s' "$GRUPPE_JSON" > gruppe.json
+          for rid in $(jq -r '.[].run_id' gruppe.json | sort -u); do
+            mkdir -p "clips/$rid"
+            if ! gh run download "$rid" -n fertige-clips -D "clips/$rid"; then
+              echo "Lauf $rid: Download fehlgeschlagen (Artefakt fehlt oder ist abgelaufen)."
+            fi
+          done
+
+      # Baut pro Clip die Endfassung und laedt sofort hoch. Vor jedem Upload wird der Stand
+      # (data/uploads/, Status "laeuft") committet und gepusht; klappt das nicht, wird nicht geladen.
+      - name: Endfassung bauen und hochladen
+        run: python scripts/daily_publish.py gruppe gruppe.json
+
+
+  abschluss:
+    name: Zusammenfassung und Stand
+    needs: [auswahl, rendern]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Stand fortschreiben und zusammenfassen
+        run: python scripts/abschluss.py

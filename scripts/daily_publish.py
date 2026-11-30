@@ -1,55 +1,50 @@
-"""Waehlt aus allen Clips des Tages die besten aus, baut davon die Endfassung (beste Untertitel) und
-laedt sie auf YouTube hoch.
+"""Waehlt die besten Clips des Tages aus (Gemini, sonst Score) und laedt sie in Gruppen hoch.
 
-Aufruf: python scripts/daily_publish.py
+Aufruf:
+  python scripts/daily_publish.py auswahl
+  python scripts/daily_publish.py gruppe gruppe.json
 
-Erwartet die Clips in clips/<streamer>/ mit
-  NAME.mp4           Layout ohne Untertitel (nur zur Auswahl und als Rueckfall)
-  NAME.txt / NAME.json  Titel / Pruefung (review.json)
-  NAME_src.mp4       geschnittener 16:9-Clip, Quelle fuer die Endfassung
-  NAME_facecam.json  Facecam-Position
-Gemini schaut einmal ueber alle Kandidaten und waehlt die besten, das Skript achtet darauf, dass
-nicht alles vom selben Streamer kommt. Wenn Gemini ausfaellt, entscheidet der Score aus der Pruefung.
-Clips ohne bestandene Videopruefung (NAME.json fehlt, ist unlesbar oder enthaelt nicht
-"geprueft": true) werden gar nicht erst hochgeladen.
-Nur fuer die Gewinner laeuft danach finalize.py (Whisper large-v3-turbo, Untertitel, Layout). Klappt
-das nicht, wird der Clip ohne Untertitel hochgeladen.
-Nach jedem erfolgreichen Upload wird eine Zeile an data/uploads.jsonl angehaengt (Bewertungsdaten
-fuer spaetere Auswertungen). Das Repo ist oeffentlich, die Datei also auch.
+auswahl:
+  Liest collect.json (Job "auswahl", aus daily_collect.py) und sucht in clips/<run_id>/ nach
+  geprueften Clips. Wie bisher zaehlen nur Clips mit "geprueft": true in NAME.json; Titel kommen aus
+  NAME.json, sonst aus NAME.txt, sonst "Twitch Clip". Gemini waehlt die besten, faellt Gemini aus,
+  entscheidet der Score. Neu: es gilt nur das restliche Tageskontingent (MAX_UPLOADS insgesamt,
+  MAX_PER_STREAMER pro Streamer, Kalendertag Europe/Berlin, Uploads von heute zaehlen mit) und
+  schon hochgeladene Clips werden nie erneut gewaehlt. Die Gewinner werden reihum nach Rang auf
+  hoechstens 5 Gruppen verteilt (je hoechstens 10). Der Stand (data/auswahl/<run_id>.json mit den
+  gewaehlten Clips) wird committet und gepusht. Schon frueher aus einem Lauf gewaehlte, aber noch
+  nicht erledigte Clips bleiben in seiner Auswahl stehen, damit kein Gewinner verloren geht.
+
+gruppe:
+  Baut fuer jeden Clip die Endfassung (finalize.py, bei Fehler Rueckfall auf den Clip ohne
+  Untertitel) und laedt ihn sofort hoch. Vor jedem Upload wird data/uploads/<run_id>_<clip>.json
+  mit Status "laeuft" committet und gepusht; klappt der Push nicht, wird nicht hochgeladen. Nach
+  Erfolg Status "fertig" mit YouTube-ID. Klar abgelehnte Uploads werden gemeldet und die
+  laeuft-Datei entfernt; bei quotaExceeded/uploadLimitExceeded hoert die Gruppe auf. Ist unklar,
+  ob der Upload ankam, bleibt "laeuft" stehen: nie automatisch erneut hochladen.
+  Fehlende Zugangsdaten, fehlende YouTube-Bibliothek und 401/403 sind keine Ablehnung des Clips:
+  die Gruppe hoert auf und der Lauf bleibt pending.
+  data/uploads.jsonl schreibt nur der Job abschluss.
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
-
-Optional:
-  MAX_UPLOADS         hoechstens so viele Videos pro Tag, Standard 16
-  MAX_PER_STREAMER    hoechstens so viele davon pro Streamer, Standard 3
-  PRIVACY             public (Standard), unlisted oder private
+Optional: MAX_UPLOADS (Standard 16, im Workflow 50), MAX_PER_STREAMER (Standard 3),
+          PRIVACY (Standard public),
+          TESTLAUF ("true": nichts hochladen, nichts am Stand aendern), GRUPPE_NR (nur fuer den Namen)
 """
 import glob
 import json
 import os
 import subprocess
 import sys
-from datetime import datetime, timezone
 
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
-from googleapiclient.http import MediaFileUpload
+import stand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "16"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
-UPLOADS = "data/uploads.jsonl"
-
-# runs.json (daily_start.py) ordnet jedem Streamer sein VOD zu; dort heisst das Feld "vod".
-VODS = {}
-if os.path.exists("runs.json"):
-    try:
-        with open("runs.json", encoding="utf-8") as f:
-            VODS = {r["streamer"]: r.get("vod", "") for r in json.load(f)}
-    except (OSError, ValueError, KeyError, TypeError):
-        VODS = {}
+AUSWAHL_JSON = "auswahl.json"
+YT_PFLICHT = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
 
 def read_meta(base):
@@ -67,191 +62,531 @@ def read_meta(base):
     return meta, None
 
 
-cands, skipped = [], []
-for mp4 in sorted(glob.glob("clips/**/*.mp4", recursive=True)):
-    if mp4.endswith(("_src.mp4", "_final.mp4")):
-        continue
-    base = mp4[:-4]
-    # Ungepruefte Clips nicht hochladen: Bei einem Gemini-Ausfall setzt review_clips.py keep=true
-    # und geprueft=false, keep=true heisst dort also nur "nicht aussortiert". Ausserdem wird hier
-    # vor dem Vergeben der ids aussortiert, denn die ids muessen der Listenindex bleiben.
-    meta, grund = read_meta(base)
-    if grund:
-        print(f"uebersprungen ({grund}): {mp4}")
-        skipped.append(f"{mp4}: {grund}")
-        continue
-    streamer = mp4.split(os.sep)[1]
+def title_of(base, meta):
     title = meta.get("title", "")
     if not title and os.path.exists(base + ".txt"):
         with open(base + ".txt", encoding="utf-8") as f:
             title = f.read().strip()
-    cands.append({
-        "id": len(cands), "file": mp4, "streamer": streamer, "title": title or "Twitch Clip",
-        "kind": meta.get("kind", ""), "score": float(meta.get("score", 0)),
-        "reason": meta.get("reason", ""), "laenge": meta.get("laenge", 0),
-        "start_abs": meta.get("start_abs"), "end_abs": meta.get("end_abs"),
-        "einzelnoten": meta.get("einzelnoten") or {},
-        "signale": meta.get("signale") or {},
-        "vod_url": VODS.get(streamer),
-        "untertitel": False,
-    })
-
-if skipped:
-    print(f"{len(skipped)} Clips ohne Pruefung uebersprungen")
-    path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if path:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write("\n## Uebersprungen (keine Pruefung)\n\n" + "\n".join(f"- {x}" for x in skipped) + "\n")
-
-if not cands:
-    print("Keine geprueften Clips heute, nichts hochzuladen.")
-    sys.exit(0)
-print(f"{len(cands)} Kandidaten")
+    return title or "Twitch Clip"
 
 
-def limit(ids):
-    """Wendet MAX_UPLOADS und MAX_PER_STREAMER auf eine Rangliste (Liste von ids) an."""
-    out, count = [], {}
-    for i in ids:
-        c = cands[i]
-        if count.get(c["streamer"], 0) >= MAX_PER:
+# ---------- Auswahl ----------
+
+def candidates(laeufe):
+    """Alle geprueften Clips der brauchbaren Laeufe, ids = Listenindex."""
+    cands, skipped = [], []
+    for lauf in laeufe:
+        run_id = str(lauf.get("run_id") or "")
+        if not run_id:
             continue
-        count[c["streamer"]] = count.get(c["streamer"], 0) + 1
-        out.append(i)
-        if len(out) == MAX_UPLOADS:
+        ordner = os.path.join("clips", run_id)
+        for mp4 in sorted(glob.glob(os.path.join(ordner, "*.mp4"))):
+            if mp4.endswith(("_src.mp4", "_final.mp4")):
+                continue
+            base = mp4[:-4]
+            # Ungepruefte Clips nicht hochladen: Bei einem Gemini-Ausfall setzt review_clips.py
+            # keep=true und geprueft=false, keep=true heisst dort also nur "nicht aussortiert".
+            meta, grund = read_meta(base)
+            if grund:
+                print(f"uebersprungen ({grund}): {mp4}")
+                skipped.append(f"{mp4}: {grund}")
+                continue
+            vod_id = str(lauf.get("vod_id") or "")
+            vod_url = lauf.get("vod_url") or (
+                f"https://www.twitch.tv/videos/{vod_id}" if vod_id else ""
+            )
+            cands.append({
+                "id": len(cands),
+                "clip": os.path.basename(base),
+                "run_id": run_id,
+                "streamer": lauf.get("streamer") or "",
+                "vod_id": vod_id,
+                "vod_url": vod_url,
+                "title": title_of(base, meta),
+                "kind": meta.get("kind", ""),
+                "score": float(meta.get("score", 0) or 0),
+                "reason": meta.get("reason", ""),
+                "laenge": meta.get("laenge", 0),
+                "start_abs": meta.get("start_abs"),
+                "end_abs": meta.get("end_abs"),
+                "einzelnoten": meta.get("einzelnoten") or {},
+                "signale": meta.get("signale") or {},
+            })
+    return cands, skipped
+
+
+def already_handled():
+    """(run_id, clip) aller Clips, die nie wieder gewaehlt werden duerfen.
+
+    Jede Upload-Datei zaehlt, auch "laeuft": ein unklarer Upload wird nie wiederholt. Zusaetzlich
+    zaehlen Clips, die YouTube endgueltig abgelehnt hat (die Datei wurde dann entfernt).
+    """
+    keys = set()
+    for d in stand.upload_files():
+        if d.get("run_id") and d.get("clip"):
+            keys.add((str(d["run_id"]), str(d["clip"])))
+    for c in stand.gruppen_clips():
+        if c.get("status") == stand.STATUS_ABGELEHNT and c.get("run_id") and c.get("clip"):
+            keys.add((str(c["run_id"]), str(c["clip"])))
+    return keys
+
+
+def bisherige_auswahl(run_id):
+    d = stand.read_json(os.path.join(stand.AUSWAHL_DIR, f"{run_id}.json"), None)
+    if not isinstance(d, dict):
+        return []
+    return [str(x) for x in (d.get("clips") or [])]
+
+
+def quota_heute():
+    """(Uploads heute insgesamt, Uploads heute pro Streamer), Europe/Berlin.
+
+    Zaehlt data/uploads/ von heute, auch Status "laeuft". data/uploads.jsonl wird als Absicherung
+    mitgezaehlt, falls dort eine Zeile steht, deren Datei fehlt.
+    """
+    heute = stand.berlin_today()
+    gesehen, gesamt, pro = set(), 0, {}
+    dateien = stand.upload_files()
+    vids = {str(d["video_id"]) for d in dateien if d.get("video_id")}
+    for d in dateien:
+        if d.get("datum") != heute:
+            continue
+        key = stand.upload_key(d)
+        if key in gesehen:
+            continue
+        gesehen.add(key)
+        gesamt += 1
+        pro[d.get("streamer")] = pro.get(d.get("streamer"), 0) + 1
+    for row in stand.jsonl_rows():
+        vid = str(row.get("video_id") or "")
+        if not vid or vid in vids:
+            continue
+        if stand.berlin_date(row.get("uploaded_at")) != heute:
+            continue
+        key = f"video:{vid}"
+        if key in gesehen:
+            continue
+        gesehen.add(key)
+        gesamt += 1
+        pro[row.get("streamer")] = pro.get(row.get("streamer"), 0) + 1
+    return gesamt, pro
+
+
+def limit(ids, cands, frei, pro_streamer):
+    """Wendet das restliche Tageskontingent auf eine Rangliste (Liste von ids) an."""
+    out, gewaehlt = [], {}
+    for i in ids:
+        if len(out) >= frei:
             break
+        c = cands[i]
+        rest_streamer = MAX_PER - int(pro_streamer.get(c["streamer"], 0)) - int(gewaehlt.get(c["streamer"], 0))
+        if rest_streamer <= 0:
+            continue
+        gewaehlt[c["streamer"]] = gewaehlt.get(c["streamer"], 0) + 1
+        out.append(i)
     return out
 
 
-by_score = [c["id"] for c in sorted(cands, key=lambda c: c["score"], reverse=True)]
-ranked = by_score
-try:
-    from gemini import ask
+def gemini_ranking(cands, frei):
+    """Rangliste von Gemini, bei jedem Fehler die Score-Reihenfolge. Gleiche Logik wie bisher."""
+    by_score = [c["id"] for c in sorted(cands, key=lambda c: c["score"], reverse=True)]
+    if frei <= 0:
+        return by_score, "kein Kontingent mehr"
+    try:
+        from gemini import ask
 
-    def noten_text(c):
-        """Einzelnoten fuer die Endauswahl lesbar machen."""
-        n = c["einzelnoten"]
-        if not n:
-            return "keine Einzelnoten"
-        return (
-            f"Noten Hook {n.get('hook')}, Verstaendlich {n.get('verstaendlich')}, "
-            f"Pointe {n.get('pointe')}, Emotion {n.get('emotion')}"
+        def noten_text(c):
+            """Einzelnoten fuer die Endauswahl lesbar machen."""
+            n = c["einzelnoten"]
+            if not n:
+                return "keine Einzelnoten"
+            return (
+                f"Noten Hook {n.get('hook')}, Verstaendlich {n.get('verstaendlich')}, "
+                f"Pointe {n.get('pointe')}, Emotion {n.get('emotion')}"
+            )
+
+        listing = "\n".join(
+            f"{c['id']}: [{c['streamer']}] \"{c['title']}\" ({c['kind']}, {c['laenge']} s, "
+            f"Score {c['score']:.0f}, {noten_text(c)}) {c['reason']}"
+            for c in cands
         )
-
-    listing = "\n".join(
-        f"{c['id']}: [{c['streamer']}] \"{c['title']}\" ({c['kind']}, {c['laenge']} s, Score {c['score']:.0f}, {noten_text(c)}) {c['reason']}"
-        for c in cands
-    )
-    prompt = f"""Du bist Chefredakteur eines YouTube-Shorts-Kanals mit Twitch-Highlights.
-Unten stehen die Clips von heute. Waehle die {MAX_UPLOADS} besten, bei denen ein Fremder beim
+        prompt = f"""Du bist Chefredakteur eines YouTube-Shorts-Kanals mit Twitch-Highlights.
+Unten stehen die Clips von heute. Waehle die {frei} besten, bei denen ein Fremder beim
 Scrollen haengen bleibt (Action, laute Reaktion, klare Pointe). Achte auf Abwechslung: nicht alles vom
 selben Streamer, nicht dreimal dieselbe Art von Moment. Gib die ids in der Reihenfolge von
-bestem zu schwaechstem Clip zurueck, hoechstens {MAX_UPLOADS}.
+bestem zu schwaechstem Clip zurueck, hoechstens {frei}.
 
 {listing}
 """
-    schema = {
-        "type": "OBJECT",
-        "properties": {"picks": {"type": "ARRAY", "items": {"type": "INTEGER"}}},
-        "required": ["picks"],
-    }
-    ans = ask([{"text": prompt}], schema, temperature=0.2, attempts=2)
-    picks = [int(i) for i in ans.get("picks", []) if 0 <= int(i) < len(cands)]
-    if picks:
-        ranked = list(dict.fromkeys(picks)) + [i for i in by_score if i not in picks]
-except (Exception, SystemExit) as e:
-    print("Gemini-Auswahl fehlgeschlagen, nehme den Score:", str(e)[:200])
-
-chosen = limit(ranked)
-print("Auswahl:", [(cands[i]["streamer"], cands[i]["title"]) for i in chosen])
-
-# ---------- Endfassung nur fuer die Gewinner: bestes Whisper-Modell, Untertitel, Layout ----------
-for i in chosen:
-    c = cands[i]
-    base = c["file"][:-4]
-    src, face, final = base + "_src.mp4", base + "_facecam.json", base + "_final.mp4"
-    if not os.path.exists(src):
-        print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
-        continue
-    print("Endfassung:", c["title"])
-    r = subprocess.run([sys.executable, os.path.join(HERE, "finalize.py"), src, face, final])
-    if r.returncode == 0 and os.path.exists(final):
-        c["file"], c["untertitel"] = final, True
-    else:
-        print("Endfassung fehlgeschlagen, nehme den Clip ohne Untertitel:", c["title"])
-
-creds = Credentials(
-    None,
-    refresh_token=os.environ["YT_REFRESH_TOKEN"],
-    token_uri="https://oauth2.googleapis.com/token",
-    client_id=os.environ["YT_CLIENT_ID"],
-    client_secret=os.environ["YT_CLIENT_SECRET"],
-    scopes=["https://www.googleapis.com/auth/youtube.upload"],
-)
-yt = build("youtube", "v3", credentials=creds)
+        schema = {
+            "type": "OBJECT",
+            "properties": {"picks": {"type": "ARRAY", "items": {"type": "INTEGER"}}},
+            "required": ["picks"],
+        }
+        ans = ask([{"text": prompt}], schema, temperature=0.2, attempts=2)
+        picks = [int(i) for i in ans.get("picks", []) if 0 <= int(i) < len(cands)]
+        if picks:
+            return list(dict.fromkeys(picks)) + [i for i in by_score if i not in picks], "Gemini"
+    except (Exception, SystemExit) as e:
+        print("Gemini-Auswahl fehlgeschlagen, nehme den Score:", stand.kurz(e, 200))
+    return by_score, "Score"
 
 
-def append_upload(c, video_id):
-    """Eine Zeile pro Upload in data/uploads.jsonl. Fehlende Werte werden null, ein Fehler beim
-    Speichern darf weitere Uploads nicht stoppen."""
-    row = {
-        "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "video_id": video_id,
-        "streamer": c["streamer"],
-        "vod_url": c.get("vod_url"),
-        "title": c["title"],
-        "kind": c["kind"] or None,
-        "laenge": c["laenge"] or None,
-        "start_abs": c.get("start_abs"),
-        "end_abs": c.get("end_abs"),
-        "untertitel": c["untertitel"],
-        "privacy": PRIVACY,
-        "score": c["score"],
-        "einzelnoten": c["einzelnoten"] or None,
-        "signale": c["signale"] or None,
-    }
+def verteile(ids, cands):
+    """Gewinner reihum nach Rang auf hoechstens 5 Gruppen (je hoechstens 10)."""
+    if not ids:
+        return []
+    anzahl = min(5, max(1, -(-len(ids) // 10)))
+    gruppen = [[] for _ in range(anzahl)]
+    for rang, i in enumerate(ids):
+        c = cands[i]
+        gruppen[rang % anzahl].append({
+            "run_id": int(c["run_id"]),
+            "clip": c["clip"],
+            "streamer": c["streamer"],
+            "vod_id": c["vod_id"],
+            "vod_url": c["vod_url"],
+        })
+    return [{"nr": nr, "clips": clips} for nr, clips in enumerate(gruppen, 1)]
+
+
+def auswahl():
+    collect = stand.read_json("collect.json", {})
+    laeufe = collect.get("laeufe", []) if isinstance(collect, dict) else []
+    laeufe = [l for l in laeufe if isinstance(l, dict) and l.get("run_id")]
+
+    cands, skipped = candidates(laeufe)
+    vorher = len(cands)
+    handled = already_handled()
+    fertig = stand.endgueltige_clip_keys()
+    cands = [c for c in cands if (str(c["run_id"]), c["clip"]) not in handled]
+    for i, c in enumerate(cands):  # ids muessen der Listenindex bleiben
+        c["id"] = i
+    if vorher != len(cands):
+        print(f"{vorher - len(cands)} Clips waren schon dran und werden nicht erneut gewaehlt")
+
+    gesamt_heute, pro_heute = quota_heute()
+    frei = max(0, MAX_UPLOADS - gesamt_heute)
+
+    if not cands:
+        print("Keine geprueften Clips, nichts auszuwaehlen.")
+        stand.write_json(AUSWAHL_JSON, {"anzahl": 0, "gruppen": [], "gewaehlt": []})
+        stand.summary(
+            "## Auswahl\n\nKeine neuen geprueften Clips. Nichts zu veroeffentlichen.\n"
+            + (f"\n{len(skipped)} Clips ohne Pruefung uebersprungen.\n" if skipped else "")
+        )
+        return 0
+
+    ranking, quelle = gemini_ranking(cands, frei)
+    chosen = limit(ranking, cands, frei, pro_heute)
+    gruppen = verteile(chosen, cands)
+    print(f"Auswahl ({quelle}):", [(cands[i]["streamer"], cands[i]["title"]) for i in chosen])
+
+    stand.write_json(AUSWAHL_JSON, {
+        "anzahl": len(chosen),
+        "gruppen": gruppen,
+        "gewaehlt": [
+            {"run_id": int(cands[i]["run_id"]), "clip": cands[i]["clip"],
+             "streamer": cands[i]["streamer"], "title": cands[i]["title"]}
+            for i in chosen
+        ],
+        "kontingent": {"heute": gesamt_heute, "frei": frei, "quelle": quelle},
+    })
+
+    if not stand.testlauf():
+        per_run = {}
+        for i in chosen:
+            c = cands[i]
+            d = per_run.setdefault(str(c["run_id"]), {"streamer": c["streamer"], "vod_id": c["vod_id"], "clips": []})
+            if c["clip"] not in d["clips"]:
+                d["clips"].append(c["clip"])
+        # Frueher gewaehlte Clips, die noch nicht erledigt sind, bleiben in der Auswahl des Laufs.
+        # Sonst koennte ein Lauf als erledigt gelten, obwohl ein Gewinner nie hochgeladen wurde.
+        for run_id, d in per_run.items():
+            alt = [c for c in bisherige_auswahl(run_id) if (run_id, c) not in fertig]
+            d["clips"] = alt + [c for c in d["clips"] if c not in alt]
+        for run_id, d in per_run.items():
+            stand.write_json(
+                os.path.join(stand.AUSWAHL_DIR, f"{run_id}.json"),
+                {"run_id": int(run_id), "streamer": d["streamer"], "vod_id": d["vod_id"], "clips": d["clips"]},
+            )
+        if per_run and not stand.commit_push([stand.AUSWAHL_DIR], f"Auswahl gespeichert ({len(chosen)} Clips)"):
+            print("WARNUNG: Auswahl konnte nicht gepusht werden.")
+
+    summ = ["## Auswahl", ""]
+    summ.append(f"- Kontingent heute: {gesamt_heute} von {MAX_UPLOADS} verbraucht, {frei} frei")
+    summ.append(f"- Kandidaten: {len(cands)}" + (f" ({len(skipped)} ohne Pruefung uebersprungen)" if skipped else ""))
+    summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt")
+    if chosen:
+        summ.append("")
+        for i in chosen:
+            c = cands[i]
+            summ.append(f"- {c['streamer']}: \"{c['title']}\" (Score {c['score']:.0f}, Lauf {c['run_id']})")
+    if frei == 0:
+        summ.append("")
+        summ.append("Tageslimit erreicht: alle Laeufe bleiben pending.")
+    if skipped:
+        summ.append("")
+        summ.append("### Uebersprungen (keine Pruefung)")
+        summ.extend(f"- {x}" for x in skipped)
+    stand.summary("\n".join(summ))
+    return 0
+
+
+# ---------- Gruppe: Endfassung bauen und hochladen ----------
+
+def youtube_upload(datei, titel, streamer):
+    """Laedt hoch. Gibt (status, video_id, grund) zurueck:
+       hochgeladen | abgelehnt | quota | auth | unklar
+
+    Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
+    abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
+    abgelehnte Zugangsdaten; beides hoert die Gruppe auf und laesst den Lauf pending.
+    "unklar" heisst, es ist nicht sicher, ob der Upload ankam."""
+    fehlend = [n for n in YT_PFLICHT if not os.environ.get(n)]
+    if fehlend:
+        return "auth", None, "Zugangsdaten fehlen: " + ", ".join(fehlend)
     try:
-        os.makedirs(os.path.dirname(UPLOADS) or ".", exist_ok=True)
-        with open(UPLOADS, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError as e:  # darf weitere Uploads nicht stoppen
-        print("uploads.jsonl nicht geschrieben:", str(e)[:200])
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+    except Exception as e:  # noqa: BLE001
+        return "auth", None, "YouTube-Bibliothek fehlt: " + stand.kurz(e, 200)
 
-
-summary = ["## Hochgeladen", ""]
-for i in chosen:
-    c = cands[i]
-    st = c["streamer"]
-    tag = "".join(ch for ch in st if ch.isalnum())
+    tag = "".join(ch for ch in streamer if ch.isalnum())
     body = {
         "snippet": {
-            "title": c["title"][:100],
-            "description": f"{c['title']}\n\n#{tag} #Clips #Twitch #viral #Shorts\n\nQuelle: https://www.twitch.tv/{st}",
+            "title": titel[:100],
+            "description": f"{titel}\n\n#{tag} #Clips #Twitch #viral #Shorts\n\nQuelle: https://www.twitch.tv/{streamer}",
             "tags": [tag, "Clips", "Twitch", "viral", "Shorts"],
             "categoryId": "20",
         },
         "status": {"privacyStatus": PRIVACY, "selfDeclaredMadeForKids": False},
     }
     try:
+        creds = Credentials(
+            None,
+            refresh_token=os.environ["YT_REFRESH_TOKEN"],
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=os.environ["YT_CLIENT_ID"],
+            client_secret=os.environ["YT_CLIENT_SECRET"],
+            scopes=["https://www.googleapis.com/auth/youtube.upload"],
+        )
+        yt = build("youtube", "v3", credentials=creds)
         req = yt.videos().insert(
             part="snippet,status", body=body,
-            media_body=MediaFileUpload(c["file"], mimetype="video/mp4", resumable=True),
+            media_body=MediaFileUpload(datei, mimetype="video/mp4", resumable=True),
         )
         resp = None
         while resp is None:
             _, resp = req.next_chunk()
-        link = f"https://youtu.be/{resp['id']}"
-        append_upload(c, resp["id"])
-        print("hochgeladen:", c["title"], link)
-        summary.append(f"- [{c['title']}]({link}) ({st})" + ("" if c["untertitel"] else " - OHNE Untertitel (Endfassung fehlgeschlagen)"))
-    except HttpError as e:
-        msg = str(e)
-        print("Upload fehlgeschlagen:", c["title"], msg[:300])
-        summary.append(f"- FEHLER bei \"{c['title']}\": {msg[:150]}")
-        if "quotaExceeded" in msg or "uploadLimitExceeded" in msg:
-            break
+        return stand.STATUS_HOCHGELADEN, str(resp["id"]), ""
+    except Exception as e:  # noqa: BLE001 - jede Antwort muss eingeordnet werden
+        msg = stand.kurz(e, 300)
+        code = getattr(getattr(e, "resp", None), "status", None)
+        try:
+            code = int(code) if code is not None else None
+        except (TypeError, ValueError):
+            code = None
+        klein = msg.lower()
+        if "quotaexceeded" in klein or "uploadlimitexceeded" in klein:
+            return "quota", None, msg
+        if code == 429 or "ratelimitexceeded" in klein:
+            return "quota", None, msg
+        if code in (401, 403):
+            # abgelaufener/widerrufener Token oder fehlende Freigabe: kein Inhalt-Urteil
+            return "auth", None, msg
+        if code in (400, 422):
+            return stand.STATUS_ABGELEHNT, None, msg
+        return stand.STATUS_UNKLAR, None, msg
 
-path = os.environ.get("GITHUB_STEP_SUMMARY")
-if path:
-    with open(path, "a", encoding="utf-8") as f:
-        f.write("\n".join(summary) + "\n")
+
+def gruppe(datei):
+    eintraege = stand.read_json(datei, [])
+    if not isinstance(eintraege, list):
+        print(f"{datei} ist keine Liste, nichts zu tun.")
+        eintraege = []
+    lauf_test = stand.testlauf()
+    nr = os.environ.get("GRUPPE_NR", "?")
+    ergebnis = {
+        "workflow_run": os.environ.get("GITHUB_RUN_ID", "lokal"),
+        "attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "1") or 1),
+        "gruppe": nr,
+        "testlauf": lauf_test,
+        "clips": [],
+    }
+    ergebnis_pfad = os.path.join(
+        stand.GRUPPEN_DIR, f"{ergebnis['workflow_run']}_{ergebnis['attempt']}_{nr}.json"
+    )
+
+    def merken(res, mit_commit=True):
+        """Ergebnis anhaengen. Im Testlauf wird nichts geschrieben."""
+        ergebnis["clips"].append(res)
+        if lauf_test:
+            return
+        stand.write_json(ergebnis_pfad, ergebnis)
+        if mit_commit:
+            stand.commit_push([ergebnis_pfad], f"Ergebnis Gruppe {nr}: {res.get('clip', '?')}")
+
+    for e in eintraege:
+        if not isinstance(e, dict):
+            continue
+        run_id = str(e.get("run_id") or "")
+        clip = str(e.get("clip") or "")
+        streamer = e.get("streamer") or ""
+        vod_id = str(e.get("vod_id") or "")
+        vod_url = e.get("vod_url") or (f"https://www.twitch.tv/videos/{vod_id}" if vod_id else "")
+        if not run_id or not clip:
+            continue
+        base = os.path.join("clips", run_id, clip)
+        print(f"\n=== {streamer}: {clip} (Lauf {run_id}) ===")
+
+        def ergebnis_eintrag(status, titel, untertitel=False, video_id=None, grund=""):
+            return {"run_id": run_id, "clip": clip, "streamer": streamer, "titel": titel,
+                    "status": status, "untertitel": bool(untertitel), "video_id": video_id,
+                    "grund": grund}
+
+        meta, grund = read_meta(base)
+        if grund:
+            print(f"wird nicht hochgeladen ({grund}): {base}")
+            merken(ergebnis_eintrag(stand.STATUS_FEHLER, "", grund=grund))
+            continue
+        titel = title_of(base, meta)
+
+        up_pfad = os.path.join(stand.UPLOADS_DIR, f"{run_id}_{clip}.json")
+        vorhanden = stand.read_json(up_pfad, None)
+        if isinstance(vorhanden, dict):
+            if vorhanden.get("status") == stand.STATUS_FERTIG:
+                print(f"schon hochgeladen (YouTube {vorhanden.get('video_id')}), wird uebersprungen")
+                merken(ergebnis_eintrag(stand.STATUS_HOCHGELADEN, titel, vorhanden.get("untertitel"),
+                                        vorhanden.get("video_id"), "war schon fertig"))
+            else:
+                print("Stand sagt laeuft: unklarer Upload, wird nicht wiederholt")
+                merken(ergebnis_eintrag(stand.STATUS_UNKLAR, titel, vorhanden.get("untertitel"),
+                                        grund="laeuft-Datei war schon da"))
+            continue
+
+        datei, untertitel = base + ".mp4", False
+        src, face, final = base + "_src.mp4", base + "_facecam.json", base + "_final.mp4"
+        if not os.path.exists(src):
+            print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
+        else:
+            print("Endfassung:", titel)
+            r = subprocess.run([sys.executable, os.path.join(HERE, "finalize.py"), src, face, final])
+            if r.returncode == 0 and os.path.exists(final):
+                datei, untertitel = final, True
+            else:
+                print("Endfassung fehlgeschlagen, nehme den Clip ohne Untertitel:", titel)
+        if not os.path.exists(datei):
+            merken(ergebnis_eintrag(stand.STATUS_FEHLER, titel, untertitel, grund="Videodatei fehlt"))
+            continue
+
+        if lauf_test:
+            print(f"Testlauf: wuerde hochladen ({'mit' if untertitel else 'ohne'} Untertitel), tue es nicht")
+            merken(ergebnis_eintrag(stand.STATUS_GERENDERT, titel, untertitel, grund="Testlauf"))
+            continue
+
+        zeile = {
+            "uploaded_at": None,
+            "video_id": None,
+            "streamer": streamer,
+            "vod_url": vod_url,
+            "title": titel,
+            "kind": meta.get("kind") or None,
+            "laenge": meta.get("laenge") or None,
+            "start_abs": meta.get("start_abs"),
+            "end_abs": meta.get("end_abs"),
+            "untertitel": bool(untertitel),
+            "privacy": PRIVACY,
+            "score": float(meta.get("score", 0) or 0),
+            "einzelnoten": meta.get("einzelnoten") or None,
+            "signale": meta.get("signale") or None,
+        }
+        upload_datei = dict(zeile)
+        upload_datei.update({
+            "status": stand.STATUS_LAEUFT,
+            "datum": stand.berlin_today(),
+            "youtube_id": None,
+            "run_id": int(run_id),
+            "clip": clip,
+            "vod_id": vod_id,
+        })
+        stand.write_json(up_pfad, upload_datei)
+        if not stand.commit_push([up_pfad], f"Upload vormerken: {streamer} {clip}"):
+            print("Stand (laeuft) konnte nicht gepusht werden, es wird nicht hochgeladen.")
+            merken(ergebnis_eintrag(stand.STATUS_FEHLER, titel, untertitel,
+                                    grund="Stand nicht gepusht, nicht hochgeladen"), mit_commit=False)
+            continue
+
+        print(f"lade hoch: {titel} ({'mit' if untertitel else 'ohne'} Untertitel)")
+        status, video_id, fehler = youtube_upload(datei, titel, streamer)
+
+        if status == stand.STATUS_HOCHGELADEN:
+            upload_datei.update({
+                "status": stand.STATUS_FERTIG,
+                "uploaded_at": stand.iso_now(),
+                "video_id": video_id,
+                "youtube_id": video_id,
+                "datum": stand.berlin_today(),
+            })
+            stand.write_json(up_pfad, upload_datei)
+            link = f"https://youtu.be/{video_id}"
+            print("hochgeladen:", titel, link)
+            res = ergebnis_eintrag(stand.STATUS_HOCHGELADEN, titel, untertitel, video_id)
+            res["zeile"] = stand.row_of(upload_datei)
+            ergebnis["clips"].append(res)
+            stand.write_json(ergebnis_pfad, ergebnis)
+            if not stand.commit_push([up_pfad, ergebnis_pfad], f"Upload fertig: {streamer} {clip}"):
+                print("WARNUNG: Status fertig konnte nicht gepusht werden.")
+        elif status == stand.STATUS_ABGELEHNT:
+            print("Upload abgelehnt:", titel, fehler)
+            if os.path.exists(up_pfad):
+                os.remove(up_pfad)
+            ergebnis["clips"].append(ergebnis_eintrag(stand.STATUS_ABGELEHNT, titel, untertitel, grund=fehler))
+            stand.write_json(ergebnis_pfad, ergebnis)
+            stand.commit_push([up_pfad, ergebnis_pfad], f"Upload abgelehnt: {streamer} {clip}")
+        elif status in ("quota", "auth"):
+            print("Upload nicht moeglich, Gruppe hoert auf:", status, fehler)
+            if os.path.exists(up_pfad):
+                os.remove(up_pfad)
+            ergebnis["clips"].append(ergebnis_eintrag(stand.STATUS_FEHLER, titel, untertitel,
+                                                     grund=f"{status}: {fehler}"))
+            stand.write_json(ergebnis_pfad, ergebnis)
+            stand.commit_push([up_pfad, ergebnis_pfad], f"Upload gestoppt: {streamer} {clip}")
+            break
+        else:
+            print("Unklar, ob der Upload ankam. laeuft bleibt stehen, kein zweiter Versuch:", fehler)
+            merken(ergebnis_eintrag(stand.STATUS_UNKLAR, titel, untertitel, grund=fehler), mit_commit=False)
+            stand.commit_push([ergebnis_pfad], f"Upload unklar: {streamer} {clip}")
+
+    summ = [f"## Gruppe {nr}", ""]
+    if lauf_test:
+        summ.append("**Testlauf**: nichts hochgeladen, nichts am Stand geaendert.")
+        summ.append("")
+    for c in ergebnis["clips"]:
+        extra = ""
+        if c.get("status") == stand.STATUS_HOCHGELADEN:
+            extra = f" - https://youtu.be/{c['video_id']}"
+            if not c.get("untertitel"):
+                extra += " (ohne Untertitel)"
+        elif c.get("grund"):
+            extra = f" - {c['grund']}"
+        summ.append(f"- **{c.get('status')}** {c.get('streamer')}: \"{c.get('titel')}\"{extra}")
+    if not ergebnis["clips"]:
+        summ.append("Keine Clips in dieser Gruppe.")
+    stand.summary("\n".join(summ))
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] not in ("auswahl", "gruppe"):
+        print(__doc__)
+        return 2
+    if argv[0] == "auswahl":
+        return auswahl()
+    datei = argv[1] if len(argv) > 1 else "gruppe.json"
+    return gruppe(datei)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
