@@ -1,0 +1,57 @@
+{
+ "workflow_run": "46674586444",
+ "attempt": 1,
+ "gruppe": "2",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46395075925",
+   "clip": "2_zuschauer_highlight",
+   "streamer": "jynxzi",
+   "titel": "Vom sicheren Sieg zum Schach-Rage",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "Xe2-KC6b1hk",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-01T15:16:29+00:00",
+    "video_id": "Xe2-KC6b1hk",
+    "streamer": "jynxzi",
+    "vod_url": "https://www.twitch.tv/videos/2944459037",
+    "title": "Vom sicheren Sieg zum Schach-Rage",
+    "kind": "reaktion",
+    "laenge": 74.5,
+    "start_abs": 5710.5,
+    "end_abs": 5785.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 3.7,
+     "punkte_text": 0.0,
+     "punkte_clip": 3.7,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 10,
+     "clip_creators": 10,
+     "views": 121,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    }
+   }
+  }
+ ]
+}
