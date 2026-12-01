@@ -1,0 +1,18 @@
+{
+ "workflow_run": "46719982450",
+ "attempt": 1,
+ "gruppe": "2",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46703332934",
+   "clip": "8_verarscht_vom_eigenen_chef",
+   "streamer": "marco_scm",
+   "titel": "Verarscht vom eigenen Chef im Horror-Spiel",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
