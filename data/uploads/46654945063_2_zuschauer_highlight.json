@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-01T15:16:42+00:00",
+ "video_id": "oODhpAs7ZVc",
  "streamer": "fregepaul",
  "vod_url": "https://www.twitch.tv/videos/2945180122",
  "title": "Epischer Snowboard Sturz und heftiges Lachen",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-01",
- "youtube_id": null,
+ "youtube_id": "oODhpAs7ZVc",
  "run_id": 46654945063,
  "clip": "2_zuschauer_highlight",
  "vod_id": "v2945180122"
