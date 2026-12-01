@@ -101,6 +101,16 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "46394871086",
+   "clip": "7_nicka30_dreht_in_gta_6_komplett_durch",
+   "streamer": "lacy",
+   "titel": "Streamer dreht in GTA 6 komplett durch",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
   }
  ]
 }
