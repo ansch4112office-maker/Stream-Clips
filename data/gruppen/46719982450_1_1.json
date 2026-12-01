@@ -1,0 +1,18 @@
+{
+ "workflow_run": "46719982450",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46394934416",
+   "clip": "4_unfassbarer_geoguessr_treffer_in_suedafr",
+   "streamer": "dimeax",
+   "titel": "Unfassbarer GeoGuessr Treffer in Eswatini",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
