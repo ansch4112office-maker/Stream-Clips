@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-01T15:16:56+00:00",
+ "video_id": "6P9UFUnrx0g",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2944437642",
  "title": "Schradin fliegt ununterbrochen aus der Kurve",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "action",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-01",
- "youtube_id": null,
+ "youtube_id": "6P9UFUnrx0g",
  "run_id": 46394862068,
  "clip": "9_schradin_fliegt_ununterbrochen_von_der_r",
  "vod_id": "v2944437642"
