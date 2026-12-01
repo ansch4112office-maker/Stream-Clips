@@ -9,8 +9,9 @@ oben Facecam / unten Gameplay mit eingebrannten Untertiteln.
 Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_WHISPER_MODEL  Standard "large-v3-turbo". Faellt auf "large-v3" und "small" zurueck,
                        falls das Modell nicht geladen werden kann.
-  FINAL_WHISPER_LANG   Sprache des Clips, Standard "de". daily_publish.py setzt sie pro Clip aus
-                       NAME.json ("sprache"). Leer lassen = automatisch erkennen.
+  FINAL_WHISPER_LANG   Sprache des Clips. Fehlt die Variable, gilt "de"; ist sie leer, erkennt
+                       Whisper die Sprache selbst. daily_publish.py setzt sie pro Clip aus
+                       NAME.json ("sprache"), leer bei fehlend/leer/"unbekannt".
   WHISPER_THREADS      Rechenkerne, Standard: alle
 
 Endet mit Fehlercode, wenn etwas schiefgeht. daily_publish.py nimmt dann den Clip ohne Untertitel.

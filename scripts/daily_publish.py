@@ -16,8 +16,9 @@ auswahl:
   nicht erledigte Clips bleiben in seiner Auswahl stehen, damit kein Gewinner verloren geht.
 
 gruppe:
-  Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache",
-  sonst "de"; bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Jeder
+  Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache";
+  fehlt sie, ist sie leer oder "unbekannt", bleibt sie leer und Whisper erkennt die Sprache selbst;
+  bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Jeder
   YouTube-Titel bekommt am Ende die festen Hashtags " #Clip #Twitch #Viral #ViralClips" und bleibt
   insgesamt hoechstens 100 Zeichen lang; vorhandene Hashtags fliegen vorher raus. Beschreibung und
   das Feld "title" in uploads.jsonl bleiben ohne diese Hashtags. Vor jedem Upload wird
@@ -42,6 +43,7 @@ import subprocess
 import sys
 
 import stand
+from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "16"))
@@ -483,10 +485,11 @@ def gruppe(datei):
             continue
         titel = title_of(base, meta)
         # NAME.json ist review.json aus auto_clips.yml (plus signale); review_clips.py schreibt
-        # "sprache" hinein. Fehlt das Feld (aeltere Clips), wird "de" benutzt.
-        sprache = str(meta.get("sprache") or "").strip() or "de"
-        if not meta.get("sprache"):
-            print("Keine Sprache in NAME.json (aus review.json), nehme 'de'.")
+        # "sprache" hinein. Fehlt sie, ist sie leer oder "unbekannt", bleibt FINAL_WHISPER_LANG
+        # leer: finalize.py laesst Whisper dann die Sprache selbst erkennen (statt "de").
+        sprache = erkannter_code(meta.get("sprache"))
+        if not sprache:
+            print("Keine Sprache in NAME.json (aus review.json), Whisper erkennt sie selbst.")
 
         up_pfad = os.path.join(stand.UPLOADS_DIR, f"{run_id}_{clip}.json")
         vorhanden = stand.read_json(up_pfad, None)
@@ -506,7 +509,7 @@ def gruppe(datei):
         if not os.path.exists(src):
             print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
         else:
-            print(f"Endfassung: {titel} (Sprache {sprache})")
+            print(f"Endfassung: {titel} (Sprache {sprache or 'automatisch'})")
             env = dict(os.environ)
             env["FINAL_WHISPER_LANG"] = sprache
             r = subprocess.run(
