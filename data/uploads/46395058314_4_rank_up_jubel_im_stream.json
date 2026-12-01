@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-01T15:14:32+00:00",
+ "video_id": "PIQ8_4-hWwg",
  "streamer": "honeypuu",
  "vod_url": "https://www.twitch.tv/videos/2944324104",
  "title": "Rank Up Jubel im Stream",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-01",
- "youtube_id": null,
+ "youtube_id": "PIQ8_4-hWwg",
  "run_id": 46395058314,
  "clip": "4_rank_up_jubel_im_stream",
  "vod_id": "v2944324104"
