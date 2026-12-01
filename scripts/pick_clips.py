@@ -37,6 +37,7 @@ import re
 import sys
 
 from gemini import ask
+from sprachen import erkannter_code, titel_hinweis, titel_sprache
 
 src, dst = sys.argv[1], sys.argv[2]
 MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "15"))
@@ -60,9 +61,11 @@ with open(src, encoding="utf-8") as f:
     d = json.load(f)
 
 # Titel werden in der Sprache des VODs geschrieben, die analyze.py in latest.json erkannt hat.
-LANG = str(d.get("language") or "de").strip() or "de"
-SPRACHNAMEN = {"de": "Deutsch", "en": "Englisch", "fr": "Franzoesisch", "es": "Spanisch"}
-LANG_NAME = SPRACHNAMEN.get(LANG, LANG)
+# Ein Code ausserhalb von sprachen.SPRACHNAMEN gilt nicht als Deutsch: dann zaehlt die im
+# Transkript gesprochene Sprache (siehe sprachen.titel_hinweis).
+LANG_ERKANNT = erkannter_code(d.get("language"))
+TITEL_HINWEIS = titel_hinweis(LANG_ERKANNT)
+TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
 
 
 offset = d.get("offset_sec", 0)
@@ -261,7 +264,7 @@ N = MAX_CLIPS + 5  # etwas mehr nennen lassen, ein Teil faellt beim Nachrechnen 
 prompt = f"""Du bist strenger Editor fuer YouTube Shorts und TikToks aus Twitch-Streams und suchst Momente,
 bei denen fremde Zuschauer haengen bleiben. {intro}
 In eckigen Klammern stehen Start und Ende jeder Zeile in Sekunden im VOD, zum Beispiel [3605-3609].
-Die Sprache dieses VODs ist {LANG_NAME} ({LANG}). Titel werden in dieser Sprache geschrieben.
+{TITEL_HINWEIS}
 
 Markierungen an den Zeilen:
 - [LAUT x3.2]: dort war es deutlich lauter als sonst (x3.2 = dreimal so laut wie ueblich). Starker
@@ -305,10 +308,10 @@ Aufgabe:
   Damit wird ueberprueft, dass Zeit und Inhalt zusammenpassen. Schreib nur ab, was wirklich im
   Transkript steht, und nimm die Zeilen, die zu start und end gehoeren. Wird am Anfang oder Ende
   nichts gesprochen, lass das Feld leer.
-- title: Titel in {LANG_NAME} ({LANG}), hoechstens 8 Woerter, beschreibt genau das, was in diesem
+- title: Titel in {TITEL_SPRACHE}, hoechstens 8 Woerter, beschreibt genau das, was in diesem
   Zeitraum passiert. Auch wenn das Transkript in einer anderen Sprache ist: der Titel muss in
-  {LANG_NAME} sein. Kein Titel, der Vorwissen braucht, und keiner, der etwas verspricht, was nicht
-  kommt.
+  {TITEL_SPRACHE} sein. Kein Titel, der Vorwissen braucht, und keiner, der etwas verspricht, was
+  nicht kommt.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
   action = Geschehen im Spiel, reaktion = lautes Reagieren, witz = Pointe,
   story = der Streamer erzaehlt etwas, gespraech = ruhiges Reden.
@@ -603,7 +606,7 @@ for t in top_clips:
         continue
     # Reiner Zuschauer-Moment als Basis: hoechstens 60 s, nie braucht_ueberlaenge.
     meta = {
-        "title": "Zuschauer-Highlight" if LANG == "de" else "Stream Highlight",
+        "title": "Zuschauer-Highlight" if LANG_ERKANNT == "de" else "Stream Highlight",
         "kind": "unbekannt",
         "reason": (
             f"{int(t.get('clips', 0))} Zuschauer-Clips von "
