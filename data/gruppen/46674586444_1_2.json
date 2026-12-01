@@ -52,6 +52,16 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "46655177175",
+   "clip": "6_wird_nick_eh_30_zum_serial_killer",
+   "streamer": "clix",
+   "titel": "Wird Nick Eh 30 zum Serial Killer?",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
   }
  ]
 }
