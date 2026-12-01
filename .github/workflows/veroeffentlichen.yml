@@ -37,7 +37,7 @@ env:
   # FINAL_WHISPER_LANG wird hier absichtlich nicht gesetzt: daily_publish.py setzt sie pro Clip
   # aus NAME.json ("sprache", erkannt von analyze.py), damit keine feste Sprache die Erkennung
   # ueberschreibt.
-  MAX_UPLOADS: "50"
+  MAX_UPLOADS: "10"
   MAX_PER_STREAMER: "3"
   TESTLAUF: ${{ github.event.inputs.testlauf }}
 

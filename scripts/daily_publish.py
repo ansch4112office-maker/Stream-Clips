@@ -31,7 +31,7 @@ gruppe:
   data/uploads.jsonl schreibt nur der Job abschluss.
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
-Optional: MAX_UPLOADS (Standard 16, im Workflow 50), MAX_PER_STREAMER (Standard 3),
+Optional: MAX_UPLOADS (Standard 10, im Workflow 10), MAX_PER_STREAMER (Standard 3),
           PRIVACY (Standard public),
           TESTLAUF ("true": nichts hochladen, nichts am Stand aendern), GRUPPE_NR (nur fuer den Namen)
 """
@@ -46,7 +46,7 @@ import stand
 from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "16"))
+MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "10"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
 HASHTAGS = " #Clip #Twitch #Viral #ViralClips"

@@ -30,8 +30,8 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
-      # Gilt in veroeffentlichen.yml; hier nur zur Uebersicht, geaendert werden die Limits nicht.
-      MAX_UPLOADS: "50"
+      # Gilt in veroeffentlichen.yml; hier steht der Wert nur zur Uebersicht und aendert nichts.
+      MAX_UPLOADS: "10"
     steps:
       - uses: actions/checkout@v4
         with:
