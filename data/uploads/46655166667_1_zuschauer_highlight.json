@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-01T15:13:02+00:00",
+ "video_id": "icFV4J0N6JE",
  "streamer": "jynxzi",
  "vod_url": "https://www.twitch.tv/videos/2945503974",
  "title": "Streamer rastet voellig aus wegen One-in-a-Trillion",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-01",
- "youtube_id": null,
+ "youtube_id": "icFV4J0N6JE",
  "run_id": 46655166667,
  "clip": "1_zuschauer_highlight",
  "vod_id": "v2945503974"
