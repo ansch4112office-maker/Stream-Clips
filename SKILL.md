@@ -5,7 +5,7 @@ Streamername und Original-Link immer in die Beschreibung jedes Clips schreiben.
 Ablauf
 Nutzer schickt VOD-Link und Streamername.
 Nutzer startet in GitHub unter Actions den Workflow "Transkribieren" mit Link und Streamer. Ergebnis landet in data/latest.json.
-data/latest.json lesen. Enthalten sind loud_moments (Lautstaerke-Spitzen mit Faktor ueber dem Median) und transcript (Text mit Zeitstempeln).
+data/latest.json lesen. Enthalten sind loud_moments (laute Lautstaerke-Spitzen: jedes 5-Sekunden-Fenster im Vergleich zur Baseline der 10 Minuten davor, nicht zum Median des ganzen VODs, Faktor mindestens 1.6) und transcript (Text mit Zeitstempeln).
 5 bis 10 Clips auswaehlen, jeweils 20 bis 45 Sekunden. Gute Kandidaten:
 laute Reaktion plus passender Text im Transkript (Lachen, Schreien, "was?!")
 klare Pointe oder Wendung in wenigen Saetzen

@@ -21,7 +21,9 @@ ueber Umgebungsvariablen, weil der Workflow sie aus der Matrix hat:
 Der Titel wird in der Sprache aus latest.json ("language") verlangt, hoechstens 8 Woerter. Ist
 die Sprache dort nicht zugeordnet, gilt die im Transkript gesprochene Sprache, nie
 stillschweigend Deutsch.
-Schreibt review.json (mit "sprache" = Sprachcode des VODs) und (nur wenn der Clip behalten wird)
+Schreibt review.json (mit "sprache" = Sprachcode aus latest.json; fehlt er, ist er leer oder
+"unbekannt", bleibt das Feld leer und Whisper erkennt die Sprache selbst) und (nur wenn der Clip
+behalten wird)
 trimmed.mp4. Ist Gemini nicht erreichbar, wird der Clip mit den urspruenglichen Zeiten behalten und
 in review.json als "geprueft": false markiert. Das Skript bricht deswegen nicht ab.
 """
@@ -32,7 +34,7 @@ import sys
 import tempfile
 
 from gemini import ask, video_part
-from sprachen import erkannter_code, sprachcode, titel_hinweis, titel_sprache
+from sprachen import erkannter_code, titel_hinweis, titel_sprache
 
 raw, latest, out_json, out_mp4 = sys.argv[1:5]
 
@@ -80,10 +82,11 @@ dur = probe_duration(raw)
 # Transkript-Ausschnitt mit Zeiten relativ zum Video (0 = Anfang von raw.mp4)
 with open(latest, encoding="utf-8") as f:
     d = json.load(f)
-# LANG geht als "sprache" nach review.json und von dort als FINAL_WHISPER_LANG an finalize.py.
-# Fuer die Titel zaehlt LANG_ERKANNT: ein unbekannter Code wird nicht als Deutsch behandelt.
+# "sprache" geht nach review.json und von dort als FINAL_WHISPER_LANG an finalize.py. Ist in
+# latest.json keine Sprache erkannt (Feld fehlt, leer oder "unbekannt"), bleibt der Wert leer und
+# finalize.py laesst Whisper die Sprache selbst erkennen; "de" wird hier nie als Standard gesetzt.
+# Fuer die Titel zaehlt derselbe Code: ein unbekannter Code wird nicht als Deutsch behandelt.
 LANG_ERKANNT = erkannter_code(d.get("language"))
-LANG = sprachcode(d.get("language"))
 TITEL_HINWEIS = titel_hinweis(LANG_ERKANNT)
 TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
 lines, seg_starts = [], []
@@ -230,7 +233,7 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     s, e = plan
 
 result = {
-    "sprache": LANG,
+    "sprache": LANG_ERKANNT,
     "keep": keep,
     "geprueft": checked,
     "score": score,
