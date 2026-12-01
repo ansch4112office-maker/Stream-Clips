@@ -1,0 +1,57 @@
+{
+ "workflow_run": "46674586444",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "46654911730",
+   "clip": "7_vollster_erschrecker_im_jumpscare",
+   "streamer": "zarbex",
+   "titel": "Brutaler Jumpscare im Bett im Stream",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "enkx2ftO-oM",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-01T15:12:24+00:00",
+    "video_id": "enkx2ftO-oM",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2945328702",
+    "title": "Brutaler Jumpscare im Bett im Stream",
+    "kind": "reaktion",
+    "laenge": 15.0,
+    "start_abs": 8786.02,
+    "end_abs": 8801.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 10,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 6.63,
+     "punkte_text": 4.0,
+     "punkte_clip": 2.63,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 3,
+     "clip_creators": 3,
+     "views": 4,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    }
+   }
+  }
+ ]
+}
