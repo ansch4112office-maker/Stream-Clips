@@ -52,6 +52,55 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "46394902734",
+   "clip": "4_zuschauer_highlight",
+   "streamer": "fregepaul",
+   "titel": "Schockierende Antworten im Stream",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "FwySTWr7sk8",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-01T15:17:08+00:00",
+    "video_id": "FwySTWr7sk8",
+    "streamer": "fregepaul",
+    "vod_url": "https://www.twitch.tv/videos/2944499284",
+    "title": "Schockierende Antworten im Stream",
+    "kind": "reaktion",
+    "laenge": 25.0,
+    "start_abs": 6149.0,
+    "end_abs": 6174.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 2.6,
+     "punkte_text": 0.0,
+     "punkte_clip": 1.43,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.17,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 1,
+     "views": 18,
+     "chat_factor": 0.0,
+     "loud_peak": 2.83,
+     "loud_windows": 4,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    }
+   }
   }
  ]
 }
