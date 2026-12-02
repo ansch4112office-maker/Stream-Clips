@@ -9,6 +9,10 @@ Aufgaben (Job "abschluss", laeuft mit if: always()):
   - Laeufe, deren gewaehlte Clips alle fertig (oder endgueltig abgelehnt) sind, als erledigt
     eintragen: VOD in data/processed_vods.txt, pending-Datei und Auswahl loeschen.
     Clips mit unklarem Status blockieren den Lauf nicht, werden aber gemeldet.
+  - Verfallene Laeufe endgueltig schliessen: Laeufe, die aelter als stand.VERFALL_TAGE Berliner
+    Kalendertage sind (heute und gestern zaehlen) oder kein Datum haben, werden nicht mehr
+    veroeffentlicht. VOD in data/processed_vods.txt, pending-Datei loeschen, Auswahl nach
+    data/verworfen/ verschieben, Eintrag in data/versuche.json entfernen.
   - Zusammenfassung: hochgeladen mit Links, ohne Untertitel, noch pending, fehlgeschlagen, unklar.
 
 Im Testlauf wird nur zusammengefasst, nichts am Stand geaendert.
@@ -105,12 +109,37 @@ def main():
         if dazu or entfernt:
             aenderungen.append(stand.UPLOADS_JSONL)
 
-    # 2. Laeufe abschliessen.
-    erledigt, offen, unklar = [], [], []
+    # 2. Laeufe abschliessen; zuerst die Verfallsregel.
+    erledigt, offen, unklar, verfallen = [], [], [], []
+    grenze = stand.verfallsgrenze()
     for p in stand.load_pending():
         rid = str(p.get("run_id"))
         name = f"{p.get('streamer') or '?'} (VOD {p.get('vod_id') or '?'}, Lauf {rid})"
-        sel = stand.read_json(os.path.join(stand.AUSWAHL_DIR, f"{rid}.json"), None)
+        auswahl_datei = os.path.join(stand.AUSWAHL_DIR, f"{rid}.json")
+        sel = stand.read_json(auswahl_datei, None)
+        datum = stand.lauf_datum(rid)
+        if datum is None or datum < grenze:
+            anzahl = len(sel.get("clips") or []) if isinstance(sel, dict) else 0
+            grund = f"Lauf vom {datum}" if datum else "ohne Datum"
+            if testlauf:
+                verfallen.append(f"{name}: {grund}, {anzahl} Clip(s) - Testlauf, nichts geaendert")
+                continue
+            vod_id = str(p.get("vod_id") or "")
+            if vod_id:
+                stand.add_processed(vod_id)
+                versuche.pop(vod_id, None)
+                versuche_geaendert = True
+            if os.path.exists(p["_path"]):
+                os.remove(p["_path"])
+            aenderungen += [stand.PROCESSED, p["_path"]]
+            if os.path.exists(auswahl_datei):
+                os.makedirs(stand.VERWORFEN_DIR, exist_ok=True)
+                ziel = os.path.join(stand.VERWORFEN_DIR, f"{rid}.json")
+                os.replace(auswahl_datei, ziel)
+                aenderungen.append(ziel)
+            verfallen.append(f"{name}: {grund}, {anzahl} Clip(s) verworfen")
+            print(f"verfallen: {name} ({grund}), {anzahl} Clip(s) verworfen")
+            continue
         if not isinstance(sel, dict):
             offen.append((name, "noch nicht ausgewaehlt"))
             continue
@@ -139,7 +168,6 @@ def main():
             versuche_geaendert = True
         if os.path.exists(p["_path"]):
             os.remove(p["_path"])
-        auswahl_datei = os.path.join(stand.AUSWAHL_DIR, f"{rid}.json")
         if os.path.exists(auswahl_datei):
             os.remove(auswahl_datei)
         aenderungen += [stand.PROCESSED, p["_path"], auswahl_datei]
@@ -194,6 +222,13 @@ def main():
         summ.append(f"### Unklar, ob der Upload ankam ({len(unklar)})")
         summ.append("Diese Clips werden nie automatisch erneut hochgeladen. Bitte auf YouTube pruefen:")
         summ.extend(f"- {x}" for x in unklar)
+    if verfallen:
+        summ.append("")
+        summ.append(f"### Verfallen ({len(verfallen)})")
+        summ.append(f"Aelter als {stand.VERFALL_TAGE} Kalendertage: endgueltig geschlossen, "
+                    "diese Clips werden nicht mehr veroeffentlicht (Auswahl in `"
+                    f"{stand.VERWORFEN_DIR}/`).")
+        summ.extend(f"- {x}" for x in verfallen)
     summ.append("")
     summ.append(f"### Noch pending ({len(offen)})")
     if offen:
@@ -207,7 +242,7 @@ def main():
     if dazu or entfernt:
         summ.append("")
         summ.append(f"`data/uploads.jsonl`: {dazu} Zeile(n) nachgetragen, {entfernt} doppelte entfernt.")
-    if not eigene and not offen and not hochgeladen:
+    if not eigene and not offen and not hochgeladen and not verfallen:
         summ.append("")
         summ.append("Nichts Neues.")
     stand.summary("\n".join(summ))

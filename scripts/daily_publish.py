@@ -12,8 +12,11 @@ auswahl:
   MAX_PER_STREAMER pro Streamer, Kalendertag Europe/Berlin, Uploads von heute zaehlen mit) und
   schon hochgeladene Clips werden nie erneut gewaehlt. Die Gewinner werden reihum nach Rang auf
   hoechstens 5 Gruppen verteilt (je hoechstens 10). Der Stand (data/auswahl/<run_id>.json mit den
-  gewaehlten Clips) wird committet und gepusht. Schon frueher aus einem Lauf gewaehlte, aber noch
-  nicht erledigte Clips bleiben in seiner Auswahl stehen, damit kein Gewinner verloren geht.
+  gewaehlten Clips und "erstellt", dem Tag des Laufs in Europe/Berlin) wird committet und gepusht.
+  Schon frueher aus einem Lauf gewaehlte, aber noch nicht erledigte Clips bleiben in seiner Auswahl
+  stehen, damit kein Gewinner verloren geht. Laeufe, die aelter als VERFALL_TAGE Berliner
+  Kalendertage sind (heute und gestern zaehlen), sind keine Kandidaten mehr; abschluss.py schliesst
+  sie endgueltig.
 
 gruppe:
   Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache";
@@ -278,6 +281,14 @@ def auswahl():
     laeufe = collect.get("laeufe", []) if isinstance(collect, dict) else []
     laeufe = [l for l in laeufe if isinstance(l, dict) and l.get("run_id")]
 
+    # Verfallsregel: nur Laeufe von heute und gestern (Europe/Berlin). Aeltere Laeufe, Laeufe ohne
+    # Datum und Laeufe, deren pending-Datei fehlt, liefern keine Kandidaten mehr.
+    verfallen = sorted(str(l["run_id"]) for l in laeufe if stand.abgelaufen(str(l["run_id"])))
+    laeufe = [l for l in laeufe if str(l["run_id"]) not in verfallen]
+    if verfallen:
+        print(f"{len(verfallen)} Laeufe sind aelter als {stand.VERFALL_TAGE} Kalendertage und "
+              f"fallen weg: {', '.join(verfallen)}")
+
     cands, skipped = candidates(laeufe)
     vorher = len(cands)
     handled = already_handled()
@@ -331,7 +342,10 @@ def auswahl():
         for run_id, d in per_run.items():
             stand.write_json(
                 os.path.join(stand.AUSWAHL_DIR, f"{run_id}.json"),
-                {"run_id": int(run_id), "streamer": d["streamer"], "vod_id": d["vod_id"], "clips": d["clips"]},
+                {"run_id": int(run_id), "streamer": d["streamer"], "vod_id": d["vod_id"],
+                 # Tag des Laufs (Europe/Berlin); einmal geschrieben bleibt er stehen.
+                 "erstellt": stand.lauf_datum(run_id) or stand.berlin_today(),
+                 "clips": d["clips"]},
             )
         if per_run and not stand.commit_push([stand.AUSWAHL_DIR], f"Auswahl gespeichert ({len(chosen)} Clips)"):
             print("WARNUNG: Auswahl konnte nicht gepusht werden.")
@@ -339,6 +353,8 @@ def auswahl():
     summ = ["## Auswahl", ""]
     summ.append(f"- Kontingent heute: {gesamt_heute} von {MAX_UPLOADS} verbraucht, {frei} frei")
     summ.append(f"- Kandidaten: {len(cands)}" + (f" ({len(skipped)} ohne Pruefung uebersprungen)" if skipped else ""))
+    if verfallen:
+        summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
     summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt")
     if chosen:
         summ.append("")

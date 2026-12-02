@@ -12,7 +12,7 @@ import json
 import os
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -20,6 +20,7 @@ BERLIN = ZoneInfo("Europe/Berlin")
 PENDING_DIR = "data/pending"
 UPLOADS_DIR = "data/uploads"
 AUSWAHL_DIR = "data/auswahl"
+VERWORFEN_DIR = "data/verworfen"
 GRUPPEN_DIR = "data/gruppen"
 VERSUCHE = "data/versuche.json"
 PROCESSED = "data/processed_vods.txt"
@@ -40,6 +41,10 @@ STATUS_ABGELEHNT = "abgelehnt"    # Gruppen-Ergebnis: YouTube hat den Inhalt abg
 STATUS_FEHLER = "fehler"          # Gruppen-Ergebnis: nicht hochgeladen, Lauf bleibt offen
 STATUS_UNKLAR = "unklar"          # Gruppen-Ergebnis/Clip: eventuell angekommen, nie wiederholen
 STATUS_GERENDERT = "gerendert"    # nur Testlauf
+
+# Clips von Laeufen, die aelter als VERFALL_TAGE Berliner Kalendertage sind, werden nicht mehr
+# veroeffentlicht (heute und gestern zaehlen mit). abgelaufene Laeufe schliesst abschluss.py.
+VERFALL_TAGE = 2
 
 ERLEDIGT = "erledigt"
 OFFEN = "offen"
@@ -64,6 +69,46 @@ def berlin_date(value):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(BERLIN).date().isoformat()
+
+
+def tag(value):
+    """Tag (YYYY-MM-DD) aus einem reinen Datum oder einem Zeitstempel; None wenn unbrauchbar.
+
+    Ein reines Datum wird nicht umgerechnet (es steht schon fuer einen Berliner Tag), ein
+    Zeitstempel wird nach Europe/Berlin umgesetzt.
+    """
+    s = str(value or "").strip()
+    if len(s) == 10 and s[4] == "-" and s[7] == "-" and s.replace("-", "").isdigit():
+        return s
+    return berlin_date(s)
+
+
+def verfallsgrenze():
+    """Aeltester Tag, der noch zaehlt: heute und gestern (Europe/Berlin)."""
+    return (datetime.now(BERLIN).date() - timedelta(days=VERFALL_TAGE - 1)).isoformat()
+
+
+def lauf_datum(run_id):
+    """Tag (Europe/Berlin), an dem ein Lauf entstanden ist.
+
+    Zuerst "erstellt" aus data/auswahl/<run_id>.json, sonst started_at aus
+    data/pending/<run_id>.json. None, wenn beides fehlt oder unlesbar ist.
+    """
+    auswahl = read_json(os.path.join(AUSWAHL_DIR, f"{run_id}.json"), None)
+    if isinstance(auswahl, dict) and auswahl.get("erstellt"):
+        datum = tag(auswahl.get("erstellt"))
+        if datum:
+            return datum
+    pending = read_json(os.path.join(PENDING_DIR, f"{run_id}.json"), None)
+    if isinstance(pending, dict):
+        return tag(pending.get("started_at"))
+    return None
+
+
+def abgelaufen(run_id):
+    """True, wenn ein Lauf keine Kandidaten mehr liefert: aelter als heute und gestern oder ohne Datum."""
+    datum = lauf_datum(run_id)
+    return datum is None or datum < verfallsgrenze()
 
 
 def repo():
