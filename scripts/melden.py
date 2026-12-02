@@ -8,8 +8,7 @@ Geprueft wird:
   2. Laeuft oder wartet "Taeglich" noch?
 Nur wenn beides nein ist, wird `gh workflow run veroeffentlichen.yml --ref main` gestartet.
 
-Schlaegt eine Abfrage fehl, wird nichts gestartet und der Lauf bleibt gruen: der externe Wecker
-um 20 Uhr faengt das auf.
+Schlaegt eine Abfrage fehl, wird nichts gestartet und der Lauf bleibt gruen.
 
 Bekannt und akzeptiert: Zwei fast gleichzeitig endende Laeufe koennen sich gegenseitig sehen und
 dann meldet keiner. Dafuer wird bewusst nichts Zusaetzliches gebaut.

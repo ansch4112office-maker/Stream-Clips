@@ -392,8 +392,7 @@ jobs:
 
   # Letzter Job: Wenn dies der letzte Auto-Clips-Lauf ist und Taeglich nicht mehr laeuft/wartet,
   # wird veroeffentlichen.yml gestartet. Nur dieser Job bekommt actions: write.
-  # Schlaegt eine Abfrage fehl, wird nichts gestartet und der Lauf bleibt gruen (der externe
-  # Wecker um 20 Uhr faengt das auf).
+  # Schlaegt eine Abfrage fehl, wird nichts gestartet; der Lauf bleibt gruen.
   melden:
     name: Naechsten Schritt starten
     needs: [analyze, facecam, cut, sammeln]

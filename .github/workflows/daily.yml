@@ -6,7 +6,7 @@ name: Taeglich
 # sondern in veroeffentlichen.yml.
 #
 # veroeffentlichen.yml wird gestartet vom Job "melden" in auto_clips.yml, sobald der letzte
-# Auto-Clips-Lauf fertig ist; als Absicherung vom externen Wecker um 20 Uhr. Gibt es am Ende
+# Auto-Clips-Lauf fertig ist; sonst von Hand per workflow_dispatch. Gibt es am Ende
 # dieses Laufs pending-Laeufe und laeuft kein Auto-Clips-Lauf mehr, startet dieser Workflow
 # veroeffentlichen.yml selbst (letzter Schritt in daily_start.py).
 # Cron laeuft in UTC: 01:17 UTC = 02:17 Uhr deutscher Winterzeit (im Sommer 03:17 Uhr).

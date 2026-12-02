@@ -4,7 +4,7 @@ name: Veroeffentlichen
 # Endfassung (Untertitel) und laedt sie auf YouTube.
 #
 # Start nur per workflow_dispatch: am Ende des letzten Auto-Clips-Laufs (Job "melden" in
-# auto_clips.yml), am Ende von Taeglich (daily.yml) oder durch den externen Wecker um 20 Uhr.
+# auto_clips.yml), am Ende von Taeglich (daily.yml) oder von Hand per workflow_dispatch.
 # Nur Laeufe aus data/pending/ zaehlen; manuell gestartete Auto-Clips-Laeufe werden nie veroeffentlicht.
 #
 # testlauf = true: sammeln, auswaehlen und rendern, aber nichts hochladen und nichts am Stand aendern.
