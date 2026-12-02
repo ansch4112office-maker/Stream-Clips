@@ -22,7 +22,7 @@ on:
     - cron: "17 1 * * *"
     - cron: "43 1 * * *"
     - cron: "32 2 * * *"
-    - corn: "15 5 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
 
 permissions:
