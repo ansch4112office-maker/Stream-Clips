@@ -20,8 +20,9 @@ name: Taeglich
 on:
   schedule:
     - cron: "17 1 * * *"
-    - cron: "43 3 * * *"
-    - cron: "37 5 * * *"
+    - cron: "43 1 * * *"
+    - cron: "32 2 * * *"
+    - corn: "15 5 * * *"
   workflow_dispatch:
 
 permissions:
