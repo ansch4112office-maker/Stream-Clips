@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-04T05:41:48+00:00",
+ "video_id": "Yv2kf7Jfask",
  "streamer": "clix",
  "vod_url": "https://www.twitch.tv/videos/2947446390",
  "title": "Streamer meets a monkey on Christmas",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-04",
- "youtube_id": null,
+ "youtube_id": "Yv2kf7Jfask",
  "run_id": 47248265003,
  "clip": "4_stream_highlight",
  "vod_id": "v2947446390"
