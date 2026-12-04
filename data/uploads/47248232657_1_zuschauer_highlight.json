@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-04T05:38:01+00:00",
+ "video_id": "atc2Y7URoKk",
  "streamer": "krokoboss",
  "vod_url": "https://www.twitch.tv/videos/2947345562",
  "title": "Jumpscare von riesigem Monster in Subnautica",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-04",
- "youtube_id": null,
+ "youtube_id": "atc2Y7URoKk",
  "run_id": 47248232657,
  "clip": "1_zuschauer_highlight",
  "vod_id": "v2947345562"
