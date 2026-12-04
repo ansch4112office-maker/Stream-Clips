@@ -1,0 +1,235 @@
+"""Holt die YouTube-Zahlen aller oeffentlichen Videos des Kanals und wertet sie aus.
+
+Aufruf: python scripts/views.py
+
+Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag) und data/views_bericht.md.
+Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen.
+
+Secret: YT_API_KEY (API-Key mit aktivierter "YouTube Data API v3").
+Optional: MIN_ALTER_STUNDEN (Standard 72): juengere Videos zaehlen in der Auswertung noch nicht.
+"""
+import json
+import os
+import statistics
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+import stand
+
+API = "https://www.googleapis.com/youtube/v3/"
+VIEWS_JSONL = "data/views.jsonl"
+BERICHT = "data/views_bericht.md"
+MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN", "72"))
+MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
+MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
+
+
+def api(pfad, **params):
+    params["key"] = os.environ["YT_API_KEY"]
+    url = API + pfad + "?" + urllib.parse.urlencode(params)
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        # Nie die URL ausgeben: darin steht der Key, und die Logs sind oeffentlich.
+        text = e.read().decode("utf-8", "replace").replace(params["key"], "***")
+        raise SystemExit(f"YouTube-API {pfad}: HTTP {e.code}: {text[:400]}")
+
+
+def stapel(liste, n=50):
+    for i in range(0, len(liste), n):
+        yield liste[i:i + n]
+
+
+def video_infos(ids):
+    out = {}
+    for teil in stapel(ids):
+        for v in api("videos", part="snippet,statistics", id=",".join(teil)).get("items", []):
+            s = v.get("statistics", {})
+            out[v["id"]] = {
+                "video_id": v["id"],
+                "kanal": v["snippet"]["channelId"],
+                "titel": v["snippet"]["title"],
+                "veroeffentlicht": v["snippet"]["publishedAt"],
+                "views": int(s.get("viewCount", 0)),
+                "likes": int(s.get("likeCount", 0)),
+                "kommentare": int(s.get("commentCount", 0)),
+            }
+    return out
+
+
+def kanal_videos(kanal):
+    """Alle oeffentlichen Video-IDs des Kanals, auch die, die nicht in uploads.jsonl stehen."""
+    items = api("channels", part="contentDetails", id=kanal).get("items", [])
+    if not items:
+        return []
+    liste = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    ids, seite = [], ""
+    while True:
+        d = api("playlistItems", part="contentDetails", playlistId=liste, maxResults=50, pageToken=seite)
+        ids += [x["contentDetails"]["videoId"] for x in d.get("items", [])]
+        seite = d.get("nextPageToken", "")
+        if not seite:
+            return ids
+
+
+def zeit(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def raenge(werte):
+    order = sorted(range(len(werte)), key=lambda i: werte[i])
+    r = [0.0] * len(werte)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and werte[order[j + 1]] == werte[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[order[k]] = (i + j) / 2
+        i = j + 1
+    return r
+
+
+def spearman(paare):
+    if len(paare) < 10:
+        return None
+    a, b = raenge([p[0] for p in paare]), raenge([p[1] for p in paare])
+    if len(set(a)) < 2 or len(set(b)) < 2:
+        return None
+    return statistics.correlation(a, b)
+
+
+def faktoren(videos):
+    """views im Vergleich zum Median desselben Upload-Tags (bei < 4 Videos: Gesamtmedian).
+    So werden alte und neue Videos fair verglichen."""
+    gesamt = statistics.median(v["views"] for v in videos)
+    tage = {}
+    for v in videos:
+        tage.setdefault(stand.berlin_date(v["veroeffentlicht"]), []).append(v["views"])
+    for v in videos:
+        t = tage[stand.berlin_date(v["veroeffentlicht"])]
+        basis = statistics.median(t) if len(t) >= 4 else gesamt
+        v["faktor"] = (v["views"] + 1) / (basis + 1)
+
+
+def laenge_gruppe(x):
+    if x is None:
+        return None
+    return "bis 20 s" if x <= 20 else "21-35 s" if x <= 35 else "36-60 s" if x <= 60 else "ueber 60 s"
+
+
+def uhrzeit_gruppe(s):
+    h = zeit(s).astimezone(stand.BERLIN).hour
+    return "00-11 Uhr" if h < 12 else "12-15 Uhr" if h < 16 else "16-19 Uhr" if h < 20 else "20-23 Uhr"
+
+
+def gruppen_tabelle(titel, videos, schluessel):
+    g = {}
+    for v in videos:
+        k = schluessel(v)
+        if k is not None:
+            g.setdefault(str(k), []).append(v)
+    zeilen = [(statistics.median(x["faktor"] for x in l), statistics.median(x["views"] for x in l), k, len(l))
+              for k, l in g.items() if len(l) >= MIN_GRUPPE]
+    if not zeilen:
+        return []
+    out = ["", f"## {titel}", "", "| Gruppe | Videos | Median Views | Faktor |", "|---|---|---|---|"]
+    out += [f"| {k} | {n} | {m:.0f} | {f:.2f} |" for f, m, k, n in sorted(zeilen, reverse=True)]
+    return out
+
+
+def bericht(videos, zu_jung):
+    out = [f"# Views-Auswertung vom {stand.berlin_today()}", "",
+           f"{len(videos)} Videos ausgewertet, {zu_jung} sind juenger als {MIN_ALTER:.0f} h und fehlen noch."]
+    if not videos:
+        return "\n".join(out) + "\n"
+    faktoren(videos)
+    if len(videos) < MIN_GESAMT:
+        out.append(f"**Unter {MIN_GESAMT} Videos: nur ein erster Eindruck, noch nichts an der Gewichtung aendern.**")
+    out += ["", f"Median: {statistics.median(v['views'] for v in videos):.0f} Views. "
+            "Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut."]
+    sortiert = sorted(videos, key=lambda v: v["views"], reverse=True)
+    n = min(10, len(sortiert) // 2)
+    for name, liste in (("Beste Videos", sortiert[:n]), ("Schwaechste Videos", sortiert[::-1][:n])):
+        out += ["", f"## {name}", ""]
+        out += [f"- {v['views']} Views, {v['likes']} Likes: [{v['titel']}](https://youtu.be/{v['video_id']})"
+                f" ({v.get('streamer') or 'unbekannt'})" for v in liste]
+    out += gruppen_tabelle("Streamer", videos, lambda v: v.get("streamer"))
+    out += gruppen_tabelle("Art", videos, lambda v: v.get("kind"))
+    out += gruppen_tabelle("Laenge", videos, lambda v: laenge_gruppe(v.get("laenge")))
+    out += gruppen_tabelle("Veroeffentlicht um", videos, lambda v: uhrzeit_gruppe(v["veroeffentlicht"]))
+
+    merkmale = {}
+    for v in videos:
+        werte = {"score": v.get("score")}
+        werte.update({f"Note {k}": x for k, x in (v.get("einzelnoten") or {}).items()})
+        s = v.get("signale") or {}
+        for k in ("punkte", "punkte_text", "punkte_clip", "punkte_chat", "punkte_laut",
+                  "clips", "views", "chat_factor", "loud_peak"):
+            werte["Zuschauer-Clip-Views" if k == "views" else k] = s.get(k)
+        for k, x in werte.items():
+            if isinstance(x, (int, float)):
+                merkmale.setdefault(k, []).append((x, v["faktor"]))
+    korr = [(spearman(p), k, len(p)) for k, p in merkmale.items()]
+    korr = sorted((x for x in korr if x[0] is not None), reverse=True)
+    if korr:
+        out += ["", "## Welche Bewertung sagt die Views voraus?", "",
+                "Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.", "",
+                "| Merkmal | Zusammenhang | Videos |", "|---|---|---|"]
+        out += [f"| {k} | {r:+.2f} | {n} |" for r, k, n in korr]
+    return "\n".join(out) + "\n"
+
+
+def main():
+    if not os.environ.get("YT_API_KEY"):
+        print("YT_API_KEY fehlt.")
+        return 1
+    rows = {r["video_id"]: r for r in stand.jsonl_rows() if r.get("video_id")}
+    if not rows:
+        print("Keine Uploads in data/uploads.jsonl.")
+        return 0
+    infos = video_infos(list(rows))
+    if not infos:
+        print("YouTube kennt keines der Videos.")
+        return 1
+    kanaele = [v["kanal"] for v in infos.values()]
+    kanal = max(set(kanaele), key=kanaele.count)
+    rest = [i for i in kanal_videos(kanal) if i not in infos]
+    infos.update(video_infos(rest))
+
+    jetzt = datetime.now(timezone.utc)
+    heute = stand.berlin_today()
+    alt = []
+    if os.path.exists(VIEWS_JSONL):
+        with open(VIEWS_JSONL, encoding="utf-8") as f:
+            alt = [json.loads(z) for z in f if z.strip()]
+    alt = [z for z in alt if z.get("datum") != heute]
+    neu = [{"datum": heute, **{k: v[k] for k in ("video_id", "views", "likes", "kommentare")}}
+           for v in infos.values()]
+    os.makedirs("data", exist_ok=True)
+    with open(VIEWS_JSONL, "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(z) + "\n" for z in alt + neu)
+
+    videos, zu_jung = [], 0
+    for vid, v in infos.items():
+        if (jetzt - zeit(v["veroeffentlicht"])).total_seconds() < MIN_ALTER * 3600:
+            zu_jung += 1
+            continue
+        r = rows.get(vid, {})
+        videos.append({**v, **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten", "signale")}})
+    text = bericht(videos, zu_jung)
+    with open(BERICHT, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(text)
+    stand.summary(text)
+    if os.environ.get("GITHUB_ACTIONS") and not stand.commit_push([VIEWS_JSONL, BERICHT], "Views-Auswertung"):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
