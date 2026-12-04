@@ -199,6 +199,55 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "47248242890",
+   "clip": "1_zuschauer_highlight",
+   "streamer": "honeypuu",
+   "titel": "Der epische Herold-Fail an der Wand",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "RQf9-EN1Cr0",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-04T05:43:07+00:00",
+    "video_id": "RQf9-EN1Cr0",
+    "streamer": "honeypuu",
+    "vod_url": "https://www.twitch.tv/videos/2948151014",
+    "title": "Der epische Herold-Fail an der Wand",
+    "kind": "reaktion",
+    "laenge": 47.0,
+    "start_abs": 11869.0,
+    "end_abs": 11916.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 3.59,
+     "punkte_text": 0.0,
+     "punkte_clip": 1.6,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.99,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 62,
+     "chat_factor": 0.0,
+     "loud_peak": 4.48,
+     "loud_windows": 5,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    }
+   }
   }
  ]
 }
