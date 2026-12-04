@@ -346,6 +346,55 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "47248136834",
+   "clip": "7_der_epische_doppel_spartakick",
+   "streamer": "montanablack88",
+   "titel": "Der epische Doppel-Spartakick",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "CZ3aKDInEbM",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-04T05:45:46+00:00",
+    "video_id": "CZ3aKDInEbM",
+    "streamer": "montanablack88",
+    "vod_url": "https://www.twitch.tv/videos/2947835902",
+    "title": "Der epische Doppel-Spartakick",
+    "kind": "action",
+    "laenge": 15.5,
+    "start_abs": 16169.0,
+    "end_abs": 16184.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 5.88,
+     "punkte_text": 4.0,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.88,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 7.82,
+     "loud_windows": 3,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    }
+   }
   }
  ]
 }

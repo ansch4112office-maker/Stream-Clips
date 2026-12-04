@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-04T05:45:46+00:00",
+ "video_id": "CZ3aKDInEbM",
  "streamer": "montanablack88",
  "vod_url": "https://www.twitch.tv/videos/2947835902",
  "title": "Der epische Doppel-Spartakick",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "action",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-04",
- "youtube_id": null,
+ "youtube_id": "CZ3aKDInEbM",
  "run_id": 47248136834,
  "clip": "7_der_epische_doppel_spartakick",
  "vod_id": "v2947835902"
