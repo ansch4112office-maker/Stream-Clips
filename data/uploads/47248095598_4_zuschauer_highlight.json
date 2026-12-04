@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-04T05:46:46+00:00",
+ "video_id": "VNT4yCKSgVA",
  "streamer": "marco_scm",
  "vod_url": "https://www.twitch.tv/videos/2948048640",
  "title": "Sauerkrautsaft-Prank geht schief",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-04",
- "youtube_id": null,
+ "youtube_id": "VNT4yCKSgVA",
  "run_id": 47248095598,
  "clip": "4_zuschauer_highlight",
  "vod_id": "v2948048640"
