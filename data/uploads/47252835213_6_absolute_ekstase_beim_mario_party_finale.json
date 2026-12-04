@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-04T05:48:09+00:00",
+ "video_id": "PiZRnmK_Gw8",
  "streamer": "bastighg",
  "vod_url": "https://www.twitch.tv/videos/2947216257",
  "title": "Absolute Ekstase beim Mario Party Finale",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-04",
- "youtube_id": null,
+ "youtube_id": "PiZRnmK_Gw8",
  "run_id": 47252835213,
  "clip": "6_absolute_ekstase_beim_mario_party_finale",
  "vod_id": "v2947216257"
