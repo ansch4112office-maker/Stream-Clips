@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-04T05:43:28+00:00",
+ "video_id": "a4fb-psWRrA",
  "streamer": "wichtiger",
  "vod_url": "https://www.twitch.tv/videos/2948140184",
  "title": "Siegestaumel nach knappem Erfolg",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-04",
- "youtube_id": null,
+ "youtube_id": "a4fb-psWRrA",
  "run_id": 47248057171,
  "clip": "10_siegestaumel_nach_knappem_erfolg",
  "vod_id": "v2948140184"
