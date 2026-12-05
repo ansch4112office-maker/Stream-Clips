@@ -43,6 +43,16 @@
    "untertitel": true,
    "video_id": null,
    "grund": "('invalid_grant: Token has been expired or revoked.', {'error': 'invalid_grant', 'error_description': 'Token has been expired or revoked.'})"
+  },
+  {
+   "run_id": "47502069295",
+   "clip": "6_viewer_clutches_1v1_to_win_iphone",
+   "streamer": "clix",
+   "titel": "Viewer Wins iPhone 1v1 Against Clix",
+   "status": "unklar",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "('invalid_grant: Token has been expired or revoked.', {'error': 'invalid_grant', 'error_description': 'Token has been expired or revoked.'})"
   }
  ]
 }
