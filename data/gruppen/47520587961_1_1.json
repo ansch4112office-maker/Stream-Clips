@@ -1,0 +1,18 @@
+{
+ "workflow_run": "47520587961",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "47502063408",
+   "clip": "11_twitch_chat_wins_20k_on_roulette",
+   "streamer": "jynxzi",
+   "titel": "Twitch Chat Wins 20K On Roulette",
+   "status": "unklar",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "('invalid_grant: Token has been expired or revoked.', {'error': 'invalid_grant', 'error_description': 'Token has been expired or revoked.'})"
+  }
+ ]
+}
