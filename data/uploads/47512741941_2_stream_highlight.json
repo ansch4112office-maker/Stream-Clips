@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-06T11:07:47+00:00",
+ "video_id": "h8Z1b67YxAU",
  "streamer": "lacy",
  "vod_url": "https://www.twitch.tv/videos/2948245361",
  "title": "Streamer accidentally exposes himself on camera",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-06",
- "youtube_id": null,
+ "youtube_id": "h8Z1b67YxAU",
  "run_id": 47512741941,
  "clip": "2_stream_highlight",
  "vod_id": "v2948245361"
