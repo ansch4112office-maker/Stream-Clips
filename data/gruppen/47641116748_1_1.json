@@ -248,6 +248,55 @@
      "garantiert": true
     }
    }
+  },
+  {
+   "run_id": "47501975800",
+   "clip": "6_cleanster_stunt_auf_der_motorradflucht",
+   "streamer": "montanablack88",
+   "titel": "Erst Mega-Stunt, dann Karma-Crash",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "wI0oK_CdT1E",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-06T11:11:59+00:00",
+    "video_id": "wI0oK_CdT1E",
+    "streamer": "montanablack88",
+    "vod_url": "https://www.twitch.tv/videos/2948741977",
+    "title": "Erst Mega-Stunt, dann Karma-Crash",
+    "kind": "action",
+    "laenge": 39.5,
+    "start_abs": 16544.0,
+    "end_abs": 16583.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 10.93,
+     "punkte_text": 4.0,
+     "punkte_clip": 1.68,
+     "punkte_chat": 3.5,
+     "punkte_laut": 1.75,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 105,
+     "chat_factor": 14.29,
+     "loud_peak": 7.03,
+     "loud_windows": 2,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    }
+   }
   }
  ]
 }

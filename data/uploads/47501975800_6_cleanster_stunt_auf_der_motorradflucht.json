@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-06T11:11:59+00:00",
+ "video_id": "wI0oK_CdT1E",
  "streamer": "montanablack88",
  "vod_url": "https://www.twitch.tv/videos/2948741977",
  "title": "Erst Mega-Stunt, dann Karma-Crash",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "action",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-06",
- "youtube_id": null,
+ "youtube_id": "wI0oK_CdT1E",
  "run_id": 47501975800,
  "clip": "6_cleanster_stunt_auf_der_motorradflucht",
  "vod_id": "v2948741977"
