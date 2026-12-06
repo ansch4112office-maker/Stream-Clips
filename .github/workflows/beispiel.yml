@@ -1,0 +1,74 @@
+name: Beispiel
+run-name: Beispiel ${{ github.event.inputs.streamer }} ${{ github.event.inputs.start }}
+
+# Eine selbst ausgesuchte VOD-Stelle analysieren und als Vorbild fuer die Clip-Auswahl merken.
+
+on:
+  workflow_dispatch:
+    inputs:
+      vod_url:
+        description: "Link zum VOD"
+        required: true
+      streamer:
+        description: "Name des Streamers"
+        required: true
+      start:
+        description: "Start der Stelle, HH:MM:SS"
+        required: true
+      end:
+        description: "Ende der Stelle, HH:MM:SS (hoechstens 3 Minuten)"
+        required: true
+      warum:
+        description: "Optional: Was findest du daran gut oder witzig?"
+        required: false
+      views:
+        description: "Optional: Views, falls schon gepostet"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beispiel-${{ github.run_id }}
+
+jobs:
+  beispiel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VOD_URL: ${{ github.event.inputs.vod_url }}
+      STREAMER: ${{ github.event.inputs.streamer }}
+      START: ${{ github.event.inputs.start }}
+      END: ${{ github.event.inputs.end }}
+      WARUM: ${{ github.event.inputs.warum }}
+      VIEWS: ${{ github.event.inputs.views }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Tools installieren
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install yt-dlp
+      - name: Stelle laden (mit etwas Kontext)
+        run: |
+          sek() { IFS=: read -r h m s <<< "$1"; echo $((10#$h*3600 + 10#$m*60 + 10#$s)); }
+          hms() { printf '%02d:%02d:%02d' $(($1/3600)) $(($1%3600/60)) $(($1%60)); }
+          for t in "$START" "$END"; do
+            [[ "$t" =~ ^[0-9]{1,2}:[0-9]{2}:[0-9]{2}$ ]] || { echo "Zeit bitte als HH:MM:SS"; exit 1; }
+          done
+          a=$(sek "$START"); b=$(sek "$END")
+          if [ $((b - a)) -lt 5 ] || [ $((b - a)) -gt 180 ]; then echo "Stelle muss 5 bis 180 s lang sein"; exit 1; fi
+          von=$((a > 30 ? a - 30 : 0))
+          echo "VORLAUF_SEC=$((a - von))" >> "$GITHUB_ENV"
+          yt-dlp --download-sections "*$(hms $von)-$(hms $((b + 10)))" --force-keyframes-at-cuts \
+            -f "best[height<=720]/best" -o raw.mp4 "$VOD_URL"
+      - name: Analysieren und merken
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python scripts/beispiel.py raw.mp4

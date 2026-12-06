@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 
+from beispiele import hinweis
 from gemini import ask, video_part
 from sprachen import erkannter_code, titel_hinweis, titel_sprache
 
@@ -89,6 +90,9 @@ with open(latest, encoding="utf-8") as f:
 LANG_ERKANNT = erkannter_code(d.get("language"))
 TITEL_HINWEIS = titel_hinweis(LANG_ERKANNT)
 TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
+
+# Eigene Beispiel-Clips als Hinweis fuer den Prompt; leer, wenn data/beispiele.jsonl fehlt.
+VORBILDER = hinweis()
 lines, seg_starts = [], []
 for x in d["transcript"]:
     rs, re_ = x["start"] - SEG_START, x["end"] - SEG_START
@@ -144,7 +148,7 @@ machen. Setze start_langweilig nur auf true, wenn du echten Leerlauf entfernt ha
 Transkript (Zeiten in Sekunden im Video):
 {transcript}
 
-Entscheide:
+{VORBILDER}Entscheide:
 - keep: true nur, wenn im Video ein Moment ist, bei dem ein Fremder beim Scrollen haengen bleibt:
   echte Action im Bild, laute Reaktion, Lachen, Schreck, Chaos, eine klare Pointe. false, wenn der
   Streamer nur erzaehlt oder redet, wenn nichts Auffaelliges passiert, wenn der Moment nur mit

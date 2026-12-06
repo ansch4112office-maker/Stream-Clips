@@ -36,6 +36,7 @@ import os
 import re
 import sys
 
+from beispiele import hinweis
 from gemini import ask
 from sprachen import erkannter_code, titel_hinweis, titel_sprache
 
@@ -66,6 +67,9 @@ with open(src, encoding="utf-8") as f:
 LANG_ERKANNT = erkannter_code(d.get("language"))
 TITEL_HINWEIS = titel_hinweis(LANG_ERKANNT)
 TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
+
+# Eigene Beispiel-Clips als Hinweis fuer den Prompt; leer, wenn data/beispiele.jsonl fehlt.
+VORBILDER = hinweis()
 
 
 offset = d.get("offset_sec", 0)
@@ -293,7 +297,7 @@ Schlecht, auch wenn es inhaltlich interessant klingt:
 - Der Streamer erzaehlt, erklaert, redet ueber Themen, Smalltalk, Meinungen, Chat vorlesen
 - lange ruhige Saetze ohne Reaktion, nichts passiert im Spiel
 - Momente, die nur mit Vorwissen oder Kontext aus dem Stream funktionieren
-
+{VORBILDER}
 Aufgabe:
 - Nenne bis zu {N} Kandidaten, die staerksten, nicht die ersten. Verteile sie ueber den ganzen
   Ausschnitt, wenn es an mehreren Stellen gute Momente gibt.
