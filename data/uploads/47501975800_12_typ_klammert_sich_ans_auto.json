@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-06T11:13:52+00:00",
+ "video_id": "GgkulkwB1zo",
  "streamer": "montanablack88",
  "vod_url": "https://www.twitch.tv/videos/2948741977",
  "title": "Typ klammert sich an fahrendes Auto",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "action",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-06",
- "youtube_id": null,
+ "youtube_id": "GgkulkwB1zo",
  "run_id": 47501975800,
  "clip": "12_typ_klammert_sich_ans_auto",
  "vod_id": "v2948741977"

@@ -297,6 +297,55 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "47501975800",
+   "clip": "12_typ_klammert_sich_ans_auto",
+   "streamer": "montanablack88",
+   "titel": "Typ klammert sich an fahrendes Auto",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "GgkulkwB1zo",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-06T11:13:52+00:00",
+    "video_id": "GgkulkwB1zo",
+    "streamer": "montanablack88",
+    "vod_url": "https://www.twitch.tv/videos/2948741977",
+    "title": "Typ klammert sich an fahrendes Auto",
+    "kind": "action",
+    "laenge": 43.0,
+    "start_abs": 13088.0,
+    "end_abs": 13131.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 8,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 5.38,
+     "punkte_text": 3.5,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.88,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 8.28,
+     "loud_windows": 3,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    }
+   }
   }
  ]
 }
