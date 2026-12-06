@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-06T11:08:43+00:00",
+ "video_id": "9L4hSTNw0m8",
  "streamer": "fregepaul",
  "vod_url": "https://www.twitch.tv/videos/2949791909",
  "title": "Vom Auto ueberfahren",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-06",
- "youtube_id": null,
+ "youtube_id": "9L4hSTNw0m8",
  "run_id": 47530589925,
  "clip": "3_zuschauer_highlight",
  "vod_id": "v2949791909"
