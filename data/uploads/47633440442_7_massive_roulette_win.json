@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-06T11:03:14+00:00",
+ "video_id": "-5MVbqwg-7s",
  "streamer": "jynxzi",
  "vod_url": "https://www.twitch.tv/videos/2949384961",
  "title": "Massive Roulette Win",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-06",
- "youtube_id": null,
+ "youtube_id": "-5MVbqwg-7s",
  "run_id": 47633440442,
  "clip": "7_massive_roulette_win",
  "vod_id": "v2949384961"
