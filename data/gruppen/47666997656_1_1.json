@@ -1,0 +1,18 @@
+{
+ "workflow_run": "47666997656",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "47538697886",
+   "clip": "3_zuschauer_highlight",
+   "streamer": "zarbex",
+   "titel": "Weihnachtskugel aus Zuckerglas zerbricht direkt",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
