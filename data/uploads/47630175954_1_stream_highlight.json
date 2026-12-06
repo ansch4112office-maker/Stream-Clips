@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-06T11:10:14+00:00",
+ "video_id": "_32_nRSUuag",
  "streamer": "clix",
  "vod_url": "https://www.twitch.tv/videos/2949876699",
  "title": "Streamer Loses His Mind Over Rare Fortnite Chest",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-06",
- "youtube_id": null,
+ "youtube_id": "_32_nRSUuag",
  "run_id": 47630175954,
  "clip": "1_stream_highlight",
  "vod_id": "v2949876699"
