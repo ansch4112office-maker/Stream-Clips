@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T11:53:55+00:00",
+ "video_id": "LXYhMdUZ4WE",
  "streamer": "eliasn97",
  "vod_url": "https://www.twitch.tv/videos/2951051816",
  "title": "Absolute Ekstase nach dem spaeten Tor",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "LXYhMdUZ4WE",
  "run_id": 47793975610,
  "clip": "6_absolute_ekstase_nach_dem_elfmeter",
  "vod_id": "v2951051816"
