@@ -395,6 +395,55 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "47794045604",
+   "clip": "6_unkontrollierter_lachanfall",
+   "streamer": "amar",
+   "titel": "Unkontrollierter Lachanfall nach Niederlage",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "GSJEs8FTQqM",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-07T12:06:35+00:00",
+    "video_id": "GSJEs8FTQqM",
+    "streamer": "amar",
+    "vod_url": "https://www.twitch.tv/videos/2951165405",
+    "title": "Unkontrollierter Lachanfall nach Niederlage",
+    "kind": "reaktion",
+    "laenge": 47.6,
+    "start_abs": 11288.0,
+    "end_abs": 11335.6,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 7,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 5.62,
+     "punkte_text": 4.0,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.62,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 9.0,
+     "loud_windows": 1,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    }
+   }
   }
  ]
 }
