@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T12:01:31+00:00",
+ "video_id": "QQzaZNkE7hA",
  "streamer": "jynxzi",
  "vod_url": "https://www.twitch.tv/videos/2950537378",
  "title": "Giant Chip Tower Bet Goes Wrong",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "QQzaZNkE7hA",
  "run_id": 47630170591,
  "clip": "10_giant_leaning_tower_of_chips_on_red",
  "vod_id": "v2950537378"
