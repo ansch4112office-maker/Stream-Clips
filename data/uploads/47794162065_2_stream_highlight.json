@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T12:08:02+00:00",
+ "video_id": "boUZ0JBSxrY",
  "streamer": "clix",
  "vod_url": "https://www.twitch.tv/videos/2951198971",
  "title": "Streamer Surprises Fan With Rent Money",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "unbekannt",
   "garantiert": true
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "boUZ0JBSxrY",
  "run_id": 47794162065,
  "clip": "2_stream_highlight",
  "vod_id": "v2951198971"
