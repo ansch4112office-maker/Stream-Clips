@@ -248,6 +248,55 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "47630181594",
+   "clip": "6_streamer_accidentally_shows_nsfw_on_stre",
+   "streamer": "ohnepixel",
+   "titel": "Streamer Accidentally Shows NSFW On Stream",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "lPQ4ihICHeE",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-07T12:02:08+00:00",
+    "video_id": "lPQ4ihICHeE",
+    "streamer": "ohnepixel",
+    "vod_url": "https://www.twitch.tv/videos/2949940903",
+    "title": "Streamer Accidentally Shows NSFW On Stream",
+    "kind": "reaktion",
+    "laenge": 23.0,
+    "start_abs": 17640.0,
+    "end_abs": 17663.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 8.94,
+     "punkte_text": 4.0,
+     "punkte_clip": 3.84,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.1,
+     "abzug": 0.0,
+     "clips": 6,
+     "clip_creators": 6,
+     "views": 333,
+     "chat_factor": 0.0,
+     "loud_peak": 3.45,
+     "loud_windows": 1,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    }
+   }
   }
  ]
 }

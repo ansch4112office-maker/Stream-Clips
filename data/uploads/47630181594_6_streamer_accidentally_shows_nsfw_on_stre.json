@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T12:02:08+00:00",
+ "video_id": "lPQ4ihICHeE",
  "streamer": "ohnepixel",
  "vod_url": "https://www.twitch.tv/videos/2949940903",
  "title": "Streamer Accidentally Shows NSFW On Stream",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "lPQ4ihICHeE",
  "run_id": 47630181594,
  "clip": "6_streamer_accidentally_shows_nsfw_on_stre",
  "vod_id": "v2949940903"
