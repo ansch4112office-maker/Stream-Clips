@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T11:57:50+00:00",
+ "video_id": "eNVSsavfQTo",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2951107651",
  "title": "Wutanfall wegen ChatGPT",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "eNVSsavfQTo",
  "run_id": 47793913385,
  "clip": "6_wutanfall_wegen_technischer_probleme",
  "vod_id": "v2951107651"

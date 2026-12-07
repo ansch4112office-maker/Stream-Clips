@@ -150,6 +150,55 @@
      "garantiert": false
     }
    }
+  },
+  {
+   "run_id": "47793913385",
+   "clip": "6_wutanfall_wegen_technischer_probleme",
+   "streamer": "trymacs",
+   "titel": "Wutanfall wegen ChatGPT",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "eNVSsavfQTo",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-07T11:57:50+00:00",
+    "video_id": "eNVSsavfQTo",
+    "streamer": "trymacs",
+    "vod_url": "https://www.twitch.tv/videos/2951107651",
+    "title": "Wutanfall wegen ChatGPT",
+    "kind": "reaktion",
+    "laenge": 33.3,
+    "start_abs": 28711.6,
+    "end_abs": 28744.9,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 12.95,
+     "punkte_text": 4.0,
+     "punkte_clip": 3.45,
+     "punkte_chat": 3.5,
+     "punkte_laut": 2.0,
+     "abzug": 0.0,
+     "clips": 5,
+     "clip_creators": 5,
+     "views": 21,
+     "chat_factor": 9.7,
+     "loud_peak": 9.97,
+     "loud_windows": 5,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    }
+   }
   }
  ]
 }
