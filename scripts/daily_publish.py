@@ -11,7 +11,10 @@ auswahl:
   entscheidet der Score. Neu: es gilt nur das restliche Tageskontingent (MAX_UPLOADS insgesamt,
   MAX_PER_STREAMER pro Streamer, Kalendertag Europe/Berlin, Uploads von heute zaehlen mit) und
   schon hochgeladene Clips werden nie erneut gewaehlt. Die Gewinner werden reihum nach Rang auf
-  hoechstens 5 Gruppen verteilt (je hoechstens 10). Der Stand (data/auswahl/<run_id>.json mit den
+  hoechstens 5 Gruppen verteilt (je hoechstens 10). Die Upload-Zeit wird hier EINMAL fuer alle
+  Gewinner vergeben (nach Rang, siehe SLOT_STUNDEN) und steht als "publish_at" in jedem
+  Gruppen-Eintrag; die parallelen Gruppen laden damit nur hoch und vergeben nichts selbst.
+  Der Stand (data/auswahl/<run_id>.json mit den
   gewaehlten Clips und "erstellt", dem Tag des Laufs in Europe/Berlin) wird committet und gepusht.
   Schon frueher aus einem Lauf gewaehlte, aber noch nicht erledigte Clips bleiben in seiner Auswahl
   stehen, damit kein Gewinner verloren geht. Laeufe, die aelter als VERFALL_TAGE Berliner
@@ -31,11 +34,21 @@ gruppe:
   ob der Upload ankam, bleibt "laeuft" stehen: nie automatisch erneut hochladen.
   Fehlende Zugangsdaten, fehlende YouTube-Bibliothek und 401/403 sind keine Ablehnung des Clips:
   die Gruppe hoert auf und der Lauf bleibt pending.
+  Liegt das publish_at des Eintrags beim Upload mindestens 10 Minuten in der Zukunft (und ist
+  PRIVACY "public"), wird der Clip privat hochgeladen und von YouTube zur Slot-Zeit
+  veroeffentlicht (status.publishAt); sonst wie bisher sofort mit PRIVACY. Der Hook-Text aus
+  NAME.json ("hook_text", aus review.json) geht als FINAL_HOOK_TEXT an finalize.py.
   data/uploads.jsonl schreibt nur der Job abschluss.
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
 Optional: MAX_UPLOADS (Standard 10, im Workflow 10), MAX_PER_STREAMER (Standard 3),
           PRIVACY (Standard public),
+          SLOT_STUNDEN (Standard "14,16,18,20", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
+          Gewinner, je Slot hoechstens 3 Clips mit 12 Minuten Versatz. Ein Slot, der weniger als
+          20 Minuten in der Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als
+          vorbei (dann der naechste, notfalls am Folgetag).
+          VARIANTE (Standard "v1-titel-hook"): Kennung der Titel-/Hook-Fassung, landet in der
+          Upload-Datei und in der Zeile fuer data/uploads.jsonl.
           TESTLAUF ("true": nichts hochladen, nichts am Stand aendern), GRUPPE_NR (nur fuer den Namen)
 """
 import glob
@@ -44,6 +57,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 
 import stand
 from sprachen import erkannter_code
@@ -52,6 +66,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "10"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
+VARIANTE = os.environ.get("VARIANTE", "v1-titel-hook").strip() or "v1-titel-hook"
+SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18,20")
+SLOT_PRO_STUNDE = 3      # hoechstens so viele Clips je Slot
+SLOT_VERSATZ_MIN = 12   # jeder weitere Clip im selben Slot rueckt so viele Minuten weiter
+SLOT_VORLAUF_MIN = 20   # ein Slot muss so weit in der Zukunft liegen, sonst ist er vorbei
+PUBLISH_VORLAUF_MIN = 10  # weniger Vorlauf beim Upload = sofort oeffentlich statt geplant
 HASHTAGS = " #Clip #Twitch #Viral #ViralClips"
 YT_TITLE_MAX = 100  # laenger darf ein YouTube-Titel nicht sein
 AUSWAHL_JSON = "auswahl.json"
@@ -94,6 +114,87 @@ def youtube_titel(titel):
         schnitt = text.rfind(" ", 0, frei + 1)
         text = (text[:schnitt] if schnitt > 0 else text[:frei]).rstrip(" ,;:-")
     return text + HASHTAGS if text else HASHTAGS.strip()
+
+
+# ---------- Upload-Slots ueber den Tag ----------
+
+def slot_stunden():
+    """Stunden der Slots aus SLOT_STUNDEN (Europe/Berlin); unbrauchbare Werte fallen weg."""
+    out = []
+    for teil in str(SLOT_STUNDEN).split(","):
+        teil = teil.strip()
+        try:
+            stunde = int(teil)
+        except ValueError:
+            continue
+        if 0 <= stunde <= 23 and stunde not in out:
+            out.append(stunde)
+    return sorted(out) or [14, 16, 18, 20]
+
+
+def belegte_slots(jetzt):
+    """(Tag, Stunde) aller Slots, die laut data/uploads/ schon in der Zukunft belegt sind.
+
+    Belegt heisst: eine Upload-Datei mit Status "laeuft" oder "fertig" hat dort schon ein
+    publish_at in der Zukunft. Solche Slots werden uebersprungen, damit ein spaeterer Auswahl-Lauf
+    am selben Tag nicht dieselben Zeiten vergibt.
+    """
+    belegt = set()
+    for d in stand.upload_files():
+        if d.get("status") not in (stand.STATUS_LAEUFT, stand.STATUS_FERTIG):
+            continue
+        zeit = stand.parse_iso(d.get("publish_at"))
+        if not zeit or zeit <= jetzt:
+            continue
+        berlin = zeit.astimezone(stand.BERLIN)
+        belegt.add((berlin.date().isoformat(), berlin.hour))
+    return belegt
+
+
+def slot_zeiten(anzahl, jetzt=None):
+    """publish_at (UTC, ISO 8601) fuer `anzahl` Clips, in der Reihenfolge der Gewinner.
+
+    Jeder Clip bekommt den fruehesten freien Slot. Je Slot hoechstens SLOT_PRO_STUNDE Clips,
+    jeder weitere rueckt um SLOT_VERSATZ_MIN Minuten weiter (14:00, 14:12, 14:24). Ein Slot, der
+    weniger als SLOT_VORLAUF_MIN Minuten in der Zukunft liegt oder schon belegt ist, gilt als
+    vorbei; dann geht es zum naechsten Slot, notfalls in die Folgetage. Die Umrechnung von
+    Europe/Berlin nach UTC macht zoneinfo, damit Sommer- und Winterzeit stimmen.
+    """
+    jetzt = jetzt or datetime.now(timezone.utc)
+    if anzahl <= 0:
+        return []
+    stunden = slot_stunden()
+    belegt = belegte_slots(jetzt)
+    fruehstens = jetzt + timedelta(minutes=SLOT_VORLAUF_MIN)
+    zeiten, tag = [], jetzt.astimezone(stand.BERLIN).date()
+    for _ in range(30):  # genug Tage im Voraus, auch fuer viele Clips
+        for stunde in stunden:
+            basis = datetime(tag.year, tag.month, tag.day, stunde, tzinfo=stand.BERLIN)
+            if basis < fruehstens or (tag.isoformat(), stunde) in belegt:
+                continue
+            for versatz in range(SLOT_PRO_STUNDE):
+                if len(zeiten) >= anzahl:
+                    return zeiten
+                zeiten.append(stand.iso_utc(basis + timedelta(minutes=SLOT_VERSATZ_MIN * versatz)))
+        tag += timedelta(days=1)
+    return zeiten
+
+
+def planbare_zeit(publish_at, jetzt=None):
+    """Zeit fuer status.publishAt, wenn geplant werden darf, sonst None.
+
+    Geplant wird nur bei PRIVACY "public": dann laedt der Clip privat hoch und YouTube
+    veroeffentlicht ihn zur Slot-Zeit. Ist PRIVACY etwas anderes (Testzwecke), fehlt publish_at
+    oder liegt der Termin beim Upload weniger als PUBLISH_VORLAUF_MIN Minuten in der Zukunft,
+    wird wie bisher sofort mit PRIVACY hochgeladen (public = sofort).
+    """
+    if PRIVACY != "public":
+        return None
+    zeit = stand.parse_iso(publish_at)
+    jetzt = jetzt or datetime.now(timezone.utc)
+    if not zeit or zeit - jetzt < timedelta(minutes=PUBLISH_VORLAUF_MIN):
+        return None
+    return stand.iso_utc(zeit)
 
 
 # ---------- Auswahl ----------
@@ -258,10 +359,17 @@ bestem zu schwaechstem Clip zurueck, hoechstens {frei}.
     return by_score, "Score"
 
 
-def verteile(ids, cands):
-    """Gewinner reihum nach Rang auf hoechstens 5 Gruppen (je hoechstens 10)."""
+def verteile(ids, cands, zeiten=None):
+    """Gewinner reihum nach Rang auf hoechstens 5 Gruppen (je hoechstens 10).
+
+    Die Upload-Zeit wird hier EINMAL fuer alle Gewinner vergeben (nach Rang, fruehester freier
+    Slot zuerst), damit die parallelen Gruppen keine Zeit doppelt belegen. Sie steht als
+    publish_at in jedem Eintrag.
+    """
     if not ids:
         return []
+    if zeiten is None:
+        zeiten = slot_zeiten(len(ids))
     anzahl = min(5, max(1, -(-len(ids) // 10)))
     gruppen = [[] for _ in range(anzahl)]
     for rang, i in enumerate(ids):
@@ -272,6 +380,7 @@ def verteile(ids, cands):
             "streamer": c["streamer"],
             "vod_id": c["vod_id"],
             "vod_url": c["vod_url"],
+            "publish_at": zeiten[rang] if rang < len(zeiten) else None,
         })
     return [{"nr": nr, "clips": clips} for nr, clips in enumerate(gruppen, 1)]
 
@@ -313,8 +422,10 @@ def auswahl():
 
     ranking, quelle = gemini_ranking(cands, frei)
     chosen = limit(ranking, cands, frei, pro_heute)
-    gruppen = verteile(chosen, cands)
+    slots = slot_zeiten(len(chosen))  # einmal hier, nicht in den Gruppen-Jobs
+    gruppen = verteile(chosen, cands, slots)
     print(f"Auswahl ({quelle}):", [(cands[i]["streamer"], cands[i]["title"]) for i in chosen])
+    print("Upload-Slots:", [(cands[i]["clip"], slots[nr]) for nr, i in enumerate(chosen)])
 
     stand.write_json(AUSWAHL_JSON, {
         "anzahl": len(chosen),
@@ -356,11 +467,17 @@ def auswahl():
     if verfallen:
         summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
     summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt")
+    summ.append(f"- Upload-Slots: {', '.join(str(h) for h in slot_stunden())} Uhr (Europe/Berlin), "
+                f"je {SLOT_PRO_STUNDE} Clips, +{SLOT_VERSATZ_MIN} Minuten Versatz")
     if chosen:
         summ.append("")
-        for i in chosen:
+        for nr, i in enumerate(chosen):
             c = cands[i]
-            summ.append(f"- {c['streamer']}: \"{c['title']}\" (Score {c['score']:.0f}, Lauf {c['run_id']})")
+            faellig = stand.parse_iso(slots[nr]) if nr < len(slots) else None
+            wann = f", geplant {faellig.astimezone(stand.BERLIN):%d.%m. %H:%M}" if faellig else ""
+            summ.append(
+                f"- {c['streamer']}: \"{c['title']}\" (Score {c['score']:.0f}, Lauf {c['run_id']}){wann}"
+            )
     if frei == 0:
         summ.append("")
         summ.append("Tageslimit erreicht: alle Laeufe bleiben pending.")
@@ -374,9 +491,12 @@ def auswahl():
 
 # ---------- Gruppe: Endfassung bauen und hochladen ----------
 
-def youtube_upload(datei, titel, streamer):
+def youtube_upload(datei, titel, streamer, publish_at=""):
     """Laedt hoch. Gibt (status, video_id, grund) zurueck:
        hochgeladen | abgelehnt | quota | auth | unklar
+
+    publish_at ist die Slot-Zeit aus auswahl.json. Liegt sie weit genug in der Zukunft, wird der
+    Clip privat hochgeladen und von YouTube zur Slot-Zeit veroeffentlicht; sonst gilt PRIVACY.
 
     Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
     abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
@@ -393,6 +513,11 @@ def youtube_upload(datei, titel, streamer):
         return "auth", None, "YouTube-Bibliothek fehlt: " + stand.kurz(e, 200)
 
     tag = "".join(ch for ch in streamer if ch.isalnum())
+    geplant = planbare_zeit(publish_at)
+    status = {"privacyStatus": PRIVACY, "selfDeclaredMadeForKids": False}
+    if geplant:
+        # Geplant: privat hochladen, YouTube veroeffentlicht zur Slot-Zeit.
+        status.update({"privacyStatus": "private", "publishAt": geplant})
     body = {
         "snippet": {
             "title": youtube_titel(titel),
@@ -400,7 +525,7 @@ def youtube_upload(datei, titel, streamer):
             "tags": [tag, "Clips", "Twitch", "viral", "Shorts"],
             "categoryId": "20",
         },
-        "status": {"privacyStatus": PRIVACY, "selfDeclaredMadeForKids": False},
+        "status": status,
     }
     try:
         creds = Credentials(
@@ -484,6 +609,7 @@ def gruppe(datei):
         streamer = e.get("streamer") or ""
         vod_id = str(e.get("vod_id") or "")
         vod_url = e.get("vod_url") or (f"https://www.twitch.tv/videos/{vod_id}" if vod_id else "")
+        publish_at = str(e.get("publish_at") or "")  # Slot-Zeit aus auswahl.json
         if not run_id or not clip:
             continue
         base = os.path.join("clips", run_id, clip)
@@ -528,6 +654,9 @@ def gruppe(datei):
             print(f"Endfassung: {titel} (Sprache {sprache or 'automatisch'})")
             env = dict(os.environ)
             env["FINAL_WHISPER_LANG"] = sprache
+            # Hook-Text aus NAME.json (= review.json): die ersten 2 Sekunden bekommen ihn als
+            # eigene ASS-Zeile. Fehlt er, bleibt die Variable leer und subtitles.py macht nichts.
+            env["FINAL_HOOK_TEXT"] = str(meta.get("hook_text") or "").strip()
             r = subprocess.run(
                 [sys.executable, os.path.join(HERE, "finalize.py"), src, face, final], env=env
             )
@@ -544,6 +673,9 @@ def gruppe(datei):
             merken(ergebnis_eintrag(stand.STATUS_GERENDERT, titel, untertitel, grund="Testlauf"))
             continue
 
+        # Slot-Zeit: nur bei PRIVACY "public" und mindestens 10 Minuten Vorlauf wird geplant,
+        # sonst geht der Clip wie bisher sofort oeffentlich raus (publish_at bleibt dann leer).
+        geplant = planbare_zeit(publish_at)
         zeile = {
             "uploaded_at": None,
             "video_id": None,
@@ -559,6 +691,8 @@ def gruppe(datei):
             "score": float(meta.get("score", 0) or 0),
             "einzelnoten": meta.get("einzelnoten") or None,
             "signale": meta.get("signale") or None,
+            "publish_at": geplant,
+            "variante": VARIANTE,
         }
         upload_datei = dict(zeile)
         upload_datei.update({
@@ -576,8 +710,9 @@ def gruppe(datei):
                                     grund="Stand nicht gepusht, nicht hochgeladen"), mit_commit=False)
             continue
 
-        print(f"lade hoch: {titel} ({'mit' if untertitel else 'ohne'} Untertitel)")
-        status, video_id, fehler = youtube_upload(datei, titel, streamer)
+        ziel = f", geplant fuer {geplant}" if geplant else ""
+        print(f"lade hoch: {titel} ({'mit' if untertitel else 'ohne'} Untertitel){ziel}")
+        status, video_id, fehler = youtube_upload(datei, titel, streamer, publish_at)
 
         if status == stand.STATUS_HOCHGELADEN:
             upload_datei.update({

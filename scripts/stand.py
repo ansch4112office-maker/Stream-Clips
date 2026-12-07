@@ -27,9 +27,13 @@ PROCESSED = "data/processed_vods.txt"
 UPLOADS_JSONL = "data/uploads.jsonl"
 
 # Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
+# Neue Felder kommen hinten dazu: publish_at = geplante Veroeffentlichung (UTC) oder leer,
+# variante = Kennung der Titel-/Hook-Fassung. Aeltere Zeilen haben diese Felder nicht; Leser
+# behandeln das als "ohne (alt)" bzw. "nicht geplant".
 ROW_FIELDS = [
     "uploaded_at", "video_id", "streamer", "vod_url", "title", "kind", "laenge",
     "start_abs", "end_abs", "untertitel", "privacy", "score", "einzelnoten", "signale",
+    "publish_at", "variante",
 ]
 
 # Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in
@@ -52,6 +56,27 @@ OFFEN = "offen"
 
 def iso_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def parse_iso(value):
+    """ISO-Zeitstempel als datetime in UTC; None, wenn er fehlt oder unbrauchbar ist.
+
+    Zeitzonenlose Werte gelten als UTC. "Z" und "+00:00" werden beide akzeptiert.
+    """
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def iso_utc(dt):
+    """UTC-Zeitstempel im Format, das YouTube fuer status.publishAt erwartet ("...Z")."""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def berlin_today():
