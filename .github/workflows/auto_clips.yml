@@ -285,6 +285,7 @@ jobs:
         clip: ${{ fromJson(needs.analyze.outputs.clips) }}
     env:
       VOD_URL: ${{ github.event.inputs.vod_url }}
+      STREAMER: ${{ github.event.inputs.streamer }}
       CLIP_NAME: ${{ matrix.clip.name }}
     steps:
       - uses: actions/checkout@v4
@@ -319,6 +320,8 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          # Name des Streamers fuer den Titel; fehlt er, wird der Titel ohne Namen geschrieben.
+          CLIP_STREAMER: ${{ env.STREAMER }}
           SEG_START_SEC: ${{ matrix.clip.seg_start_sec }}
           CLIP_START_SEC: ${{ matrix.clip.start_sec }}
           CLIP_END_SEC: ${{ matrix.clip.end_sec }}

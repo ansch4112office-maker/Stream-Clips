@@ -14,18 +14,22 @@ ueber Umgebungsvariablen, weil der Workflow sie aus der Matrix hat:
   CLIP_END_SEC     vorgeschlagenes Ende im VOD
   CLIP_TITLE       vorgeschlagener Titel
   CLIP_KIND        vorgeschlagene Art
+  CLIP_STREAMER    Name des Streamers fuer den Titel (optional; fehlt er, entsteht der Titel ohne
+                   Namen und das Skript bricht nicht ab)
   REVIEW_MIN       Mindestpunktzahl fuer "behalten", Standard 7
   REVIEW_MIN_HOOK  Mindestnote fuer den Hook, Standard 5
   REVIEW_MIN_VERSTAENDLICH  Mindestnote fuer Verstaendlichkeit ohne Vorwissen, Standard 5
 
-Der Titel wird in der Sprache aus latest.json ("language") verlangt, hoechstens 8 Woerter. Ist
+Der Titel wird in der Sprache aus latest.json ("language") verlangt: der Name des Streamers
+(CLIP_STREAMER) vorne, danach der konkrete Anlass, hoechstens 9 Woerter und 60 Zeichen. Ist
 die Sprache dort nicht zugeordnet, gilt die im Transkript gesprochene Sprache, nie
 stillschweigend Deutsch.
 Schreibt review.json (mit "sprache" = Sprachcode aus latest.json; fehlt er, ist er leer oder
 "unbekannt", bleibt das Feld leer und Whisper erkennt die Sprache selbst) und (nur wenn der Clip
 behalten wird)
-trimmed.mp4. Ist Gemini nicht erreichbar, wird der Clip mit den urspruenglichen Zeiten behalten und
-in review.json als "geprueft": false markiert. Das Skript bricht deswegen nicht ab.
+trimmed.mp4. Ebenso steht in review.json der Hook-Satz ("hook_text", hoechstens 6 Woerter fuer die
+ersten 2 Sekunden); ist Gemini nicht erreichbar, bleibt er leer. Das Skript bricht deswegen nicht
+ab.
 """
 import json
 import os
@@ -44,6 +48,15 @@ CLIP_START = float(os.environ["CLIP_START_SEC"])
 CLIP_END = float(os.environ["CLIP_END_SEC"])
 TITLE = os.environ.get("CLIP_TITLE", "clip")
 KIND = os.environ.get("CLIP_KIND", "")
+# Name des Streamers fuer den Titel (aus dem Job-Env von auto_clips.yml). Fehlt er, wird der Titel
+# ohne Namen geschrieben; das ist kein Grund abzubrechen.
+STREAMER = os.environ.get("CLIP_STREAMER", "").strip()
+STREAMER_HINWEIS = (
+    f'Der Name des Streamers gehoert in den Titel, am besten vorne und in ueblicher Schreibweise '
+    f'("{STREAMER}: ..."). Er heisst "{STREAMER}".'
+    if STREAMER else
+    "Der Name des Streamers ist nicht bekannt. Nenne im Titel keinen Namen."
+)
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
 MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
@@ -164,10 +177,19 @@ Transkript (Zeiten in Sekunden im Video):
   mitten im Satz ist eine schwache Pointe. emotion = wie stark die Reaktion in Bild und Ton ist
   (Lachen, Schreien, Schreck). Sei streng: 8 bis 10 nur, wenn es wirklich knallt.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
-- title: Titel in {TITEL_SPRACHE}, hoechstens 8 Woerter. Er beschreibt genau das, was du in dem
-  von dir gewaehlten Zeitraum siehst und hoerst. Wenn der vorgeschlagene Titel nicht passt oder in
-  einer anderen Sprache ist, schreib einen neuen in {TITEL_SPRACHE}. Kein Titel, der etwas
-  verspricht, was nicht kommt.
+- title: Titel in {TITEL_SPRACHE}, hoechstens 9 Woerter und hoechstens 60 Zeichen (kuerzer ist
+  besser, damit mit den Hashtags nichts abgeschnitten wird). Regeln:
+  - {STREAMER_HINWEIS}
+  - Danach der konkrete Anlass aus dem von dir gewaehlten Zeitraum: Spiel, Event oder die genaue
+    Handlung, aber nur wenn er aus Bild, Ton oder Transkript erkennbar ist. Keine erfundenen
+    Namen, Spiele oder Events.
+  - Keine reinen Adjektive wie "Epischer", "Unfassbarer", "Absoluter".
+  - Er beschreibt genau das, was du in dem von dir gewaehlten Zeitraum siehst und hoerst. Wenn der
+    vorgeschlagene Titel nicht passt oder in einer anderen Sprache ist, schreib einen neuen in
+    {TITEL_SPRACHE}. Kein Titel, der etwas verspricht, was nicht kommt.
+- hook_text: ein kurzer Satz in {TITEL_SPRACHE}, hoechstens 6 Woerter, der in den ersten
+  2 Sekunden neugierig macht. Er verraet nicht, was passiert, und verspricht nichts, was nicht
+  kommt. Er steht spaeter als Text oben im Bild (Grossbuchstaben, zwei Zeilen).
 - start, end: Sekunden im Video. Der Clip ist {MIN_LEN:.0f} bis {MAX_LEN:.0f} Sekunden lang (nur bei
   braucht_ueberlaenge bis {HARD_MAX_LEN:.0f}). Starte so, dass der Aufbau drin ist, den ein Fremder
   fuer die Pointe braucht; "so wenig wie moeglich" heisst nie, diesen Aufbau zu streichen. Ende kurz
@@ -186,6 +208,7 @@ schema = {
         "score": {"type": "INTEGER"},
         "kind": {"type": "STRING"},
         "title": {"type": "STRING"},
+        "hook_text": {"type": "STRING"},
         "start": {"type": "NUMBER"},
         "end": {"type": "NUMBER"},
         "start_langweilig": {"type": "BOOLEAN"},
@@ -197,7 +220,7 @@ schema = {
         "reason": {"type": "STRING"},
     },
     "required": [
-        "keep", "score", "kind", "title", "start", "end", "start_langweilig",
+        "keep", "score", "kind", "title", "hook_text", "start", "end", "start_langweilig",
         "braucht_ueberlaenge", "hook", "verstaendlich", "pointe", "emotion", "reason",
     ],
 }
@@ -205,12 +228,14 @@ schema = {
 checked = True
 slow_start = False
 noten = {}
+hook_text = ""
 try:
     # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
     ans = ask([{"text": prompt}, video_part(preview)], schema, temperature=0.2, attempts=2)
     score = float(ans["score"])
     kind = str(ans.get("kind", KIND)).strip().lower()
     title = str(ans.get("title") or TITLE).strip() or TITLE
+    hook_text = str(ans.get("hook_text") or "").strip()
     reason = str(ans.get("reason", ""))
     slow_start = bool(ans.get("start_langweilig"))
     noten = {
@@ -233,8 +258,10 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
         msg = msg.replace(key, "***")
     print(msg[:300])
     checked = False
-    keep, score, kind, title, reason = True, 0.0, KIND, TITLE, "Gemini nicht erreichbar, Zeiten und Titel der ersten Auswahl"
+    kept_msg = "Gemini nicht erreichbar, Zeiten und Titel der ersten Auswahl"
+    keep, score, kind, title, reason = True, 0.0, KIND, TITLE, kept_msg
     s, e = plan
+    hook_text = ""  # ohne Gemini kein Hook; review.json bleibt trotzdem vollstaendig
 
 result = {
     "sprache": LANG_ERKANNT,
@@ -244,6 +271,7 @@ result = {
     "kind": kind,
     "einzelnoten": noten,
     "title": title,
+    "hook_text": hook_text,
     "title_vorher": TITLE,
     "reason": reason,
     "start_langweilig": slow_start,
