@@ -27,6 +27,8 @@ Optional (Umgebungsvariablen):
   EXTRA_AFTER_SEC   Puffer NACH jedem Kandidaten, Standard 8
   MAX_ZONES         so viele Zonen gehen hoechstens an Gemini, Standard 40
   CHAT_MIN_RATIO    ab diesem Anstieg gilt eine Chat-Spitze als Beleg fuer Action, Standard 3
+  STREAMER          Name des Streamers fuer die Titel (im Job "analyze" gesetzt). Fehlt er, werden
+                    die Titel ohne Namen geschrieben; die Auswahl bleibt davon unberuehrt.
 """
 import bisect
 import difflib
@@ -70,6 +72,16 @@ TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
 
 # Eigene Beispiel-Clips als Hinweis fuer den Prompt; leer, wenn data/beispiele.jsonl fehlt.
 VORBILDER = hinweis()
+
+# Name des Streamers fuer den Titel (Umgebungsvariable STREAMER, im Workflow gesetzt). Fehlt er,
+# bleiben die Titel ohne Namen; abgebrochen wird deswegen nicht.
+STREAMER = os.environ.get("STREAMER", "").strip()
+STREAMER_HINWEIS = (
+    f'Der Name des Streamers gehoert in den Titel, am besten vorne und in ueblicher Schreibweise '
+    f'("{STREAMER}: ..."). Er heisst "{STREAMER}".'
+    if STREAMER else
+    "Der Name des Streamers ist nicht bekannt. Nenne im Titel keinen Namen."
+)
 
 
 offset = d.get("offset_sec", 0)
@@ -312,10 +324,16 @@ Aufgabe:
   Damit wird ueberprueft, dass Zeit und Inhalt zusammenpassen. Schreib nur ab, was wirklich im
   Transkript steht, und nimm die Zeilen, die zu start und end gehoeren. Wird am Anfang oder Ende
   nichts gesprochen, lass das Feld leer.
-- title: Titel in {TITEL_SPRACHE}, hoechstens 8 Woerter, beschreibt genau das, was in diesem
-  Zeitraum passiert. Auch wenn das Transkript in einer anderen Sprache ist: der Titel muss in
-  {TITEL_SPRACHE} sein. Kein Titel, der Vorwissen braucht, und keiner, der etwas verspricht, was
-  nicht kommt.
+- title: Titel in {TITEL_SPRACHE}. Auch wenn das Transkript in einer anderen Sprache ist: der
+  Titel muss in {TITEL_SPRACHE} sein. Regeln:
+  - {STREAMER_HINWEIS}
+  - Danach der konkrete Anlass: Spiel, Event oder die genaue Handlung, aber nur wenn er aus Bild,
+    Ton oder Transkript erkennbar ist. Keine erfundenen Namen, Spiele oder Events.
+  - Keine reinen Adjektive wie "Epischer", "Unfassbarer", "Absoluter".
+  - Hoechstens 9 Woerter und hoechstens 60 Zeichen (kuerzer ist besser, damit mit den Hashtags
+    nichts abgeschnitten wird).
+  - Der Titel beschreibt genau das, was in diesem Zeitraum passiert. Kein Titel, der Vorwissen
+    braucht, und keiner, der etwas verspricht, was nicht kommt.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
   action = Geschehen im Spiel, reaktion = lautes Reagieren, witz = Pointe,
   story = der Streamer erzaehlt etwas, gespraech = ruhiges Reden.
@@ -609,8 +627,12 @@ for t in top_clips:
     if te - ts < MIN_LEN:
         continue
     # Reiner Zuschauer-Moment als Basis: hoechstens 60 s, nie braucht_ueberlaenge.
+    basis_titel = "Zuschauer-Highlight" if LANG_ERKANNT == "de" else "Stream Highlight"
+    # Der Streamer-Name kommt davor, wenn er bekannt ist. Passt der Name nicht mehr in die
+    # 60 Zeichen, bleibt der allgemeine Titel stehen (abgeschnitten wird nie).
+    mit_streamer = f"{STREAMER}: {basis_titel}" if STREAMER else ""
     meta = {
-        "title": "Zuschauer-Highlight" if LANG_ERKANNT == "de" else "Stream Highlight",
+        "title": mit_streamer if 0 < len(mit_streamer) <= 60 else basis_titel,
         "kind": "unbekannt",
         "reason": (
             f"{int(t.get('clips', 0))} Zuschauer-Clips von "

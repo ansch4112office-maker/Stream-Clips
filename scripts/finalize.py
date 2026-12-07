@@ -12,6 +12,8 @@ Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_WHISPER_LANG   Sprache des Clips. Fehlt die Variable, gilt "de"; ist sie leer, erkennt
                        Whisper die Sprache selbst. daily_publish.py setzt sie pro Clip aus
                        NAME.json ("sprache"), leer bei fehlend/leer/"unbekannt".
+  FINAL_HOOK_TEXT      Hook-Satz fuer die ersten 2 Sekunden. daily_publish.py setzt ihn pro Clip
+                       aus NAME.json ("hook_text"); leer heisst: kein Hook im Bild.
   WHISPER_THREADS      Rechenkerne, Standard: alle
 
 Endet mit Fehlercode, wenn etwas schiefgeht. daily_publish.py nimmt dann den Clip ohne Untertitel.
@@ -72,6 +74,11 @@ print(f"Transkript: {len(words)} Woerter, Sprache {info.language}")
 with open(words_json, "w", encoding="utf-8") as f:
     json.dump({"duration": round(dur, 2), "words": words}, f, ensure_ascii=False)
 
-subprocess.run([sys.executable, os.path.join(HERE, "subtitles.py"), words_json, ass], check=True)
+# Der Hook-Text geht als Umgebungsvariable an subtitles.py, das Argument-Interface bleibt gleich.
+sub_env = dict(os.environ)
+sub_env["FINAL_HOOK_TEXT"] = os.environ.get("FINAL_HOOK_TEXT", "") or ""
+subprocess.run(
+    [sys.executable, os.path.join(HERE, "subtitles.py"), words_json, ass], check=True, env=sub_env
+)
 subprocess.run([sys.executable, os.path.join(HERE, "to_split.py"), src, dst, face_json, ass], check=True)
 print("fertig:", dst)
