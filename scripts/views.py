@@ -5,8 +5,16 @@ Aufruf: python scripts/views.py
 Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag) und data/views_bericht.md.
 Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen.
 
+Als Veroeffentlichungszeit gilt publish_at aus data/uploads.jsonl, sonst snippet.publishedAt.
+Laut YouTube-Doku ist publishedAt die Zeit, zu der das Video veroeffentlicht wurde; bei einem
+privat hochgeladenen Video liefert sie dem Kanalinhaber aber die Upload-Zeit (etwa waehrend der
+Wartezeit auf einen geplanten Termin). Deshalb rechnen MIN_ALTER_STUNDEN und die Uhrzeit-Gruppe
+mit der geplanten Slot-Zeit, damit "Uhrzeit" und "Alter" die Veroeffentlichung meinen und nicht
+den Upload.
+
 Secret: YT_API_KEY (API-Key mit aktivierter "YouTube Data API v3").
-Optional: MIN_ALTER_STUNDEN (Standard 72): juengere Videos zaehlen in der Auswertung noch nicht.
+Optional: MIN_ALTER_STUNDEN (Standard 72): juengere Videos (seit der Veroeffentlichung) zaehlen in
+der Auswertung noch nicht.
 """
 import json
 import os
@@ -25,6 +33,7 @@ BERICHT = "data/views_bericht.md"
 MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN", "72"))
 MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
 MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
+OHNE_VARIANTE = "ohne (alt)"  # Uploads von vor dem Feld "variante"
 
 
 def api(pfad, **params):
@@ -80,6 +89,18 @@ def zeit(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+def veroeffentlichungszeit(published_at, row):
+    """Zeitpunkt der Veroeffentlichung als ISO-Text (UTC).
+
+    snippet.publishedAt ist laut YouTube-Doku die Zeit, zu der das Video veroeffentlicht wurde.
+    Fuer privat hochgeladene Videos liefert sie dem Kanalinhaber aber die Upload-Zeit, und vor dem
+    geplanten Termin ebenso. Steht in data/uploads.jsonl ein publish_at, gilt dieses: es ist die
+    Zeit, zu der YouTube das Video veroeffentlicht.
+    """
+    geplant = stand.parse_iso((row or {}).get("publish_at"))
+    return stand.iso_utc(geplant or zeit(published_at))
+
+
 def raenge(werte):
     order = sorted(range(len(werte)), key=lambda i: werte[i])
     r = [0.0] * len(werte)
@@ -123,8 +144,17 @@ def laenge_gruppe(x):
 
 
 def uhrzeit_gruppe(s):
+    """Slot-Gruppe der Veroeffentlichung (Europe/Berlin), passend zu den Upload-Slots."""
     h = zeit(s).astimezone(stand.BERLIN).hour
-    return "00-11 Uhr" if h < 12 else "12-15 Uhr" if h < 16 else "16-19 Uhr" if h < 20 else "20-23 Uhr"
+    if h in (14, 15):
+        return "14-15 Uhr"
+    if h in (16, 17):
+        return "16-17 Uhr"
+    if h in (18, 19):
+        return "18-19 Uhr"
+    if h in (20, 21):
+        return "20-21 Uhr"
+    return "andere"
 
 
 def gruppen_tabelle(titel, videos, schluessel):
@@ -162,6 +192,7 @@ def bericht(videos, zu_jung):
     out += gruppen_tabelle("Art", videos, lambda v: v.get("kind"))
     out += gruppen_tabelle("Laenge", videos, lambda v: laenge_gruppe(v.get("laenge")))
     out += gruppen_tabelle("Veroeffentlicht um", videos, lambda v: uhrzeit_gruppe(v["veroeffentlicht"]))
+    out += gruppen_tabelle("Variante", videos, lambda v: v.get("variante") or OHNE_VARIANTE)
 
     merkmale = {}
     for v in videos:
@@ -216,11 +247,19 @@ def main():
 
     videos, zu_jung = [], 0
     for vid, v in infos.items():
-        if (jetzt - zeit(v["veroeffentlicht"])).total_seconds() < MIN_ALTER * 3600:
+        r = rows.get(vid, {})
+        # Bezieht sich auf die Veroeffentlichung, nicht auf den Upload (siehe
+        # veroeffentlichungszeit): ein geplanter Clip ist erst ab seiner Slot-Zeit alt genug.
+        veroeffentlicht = veroeffentlichungszeit(v["veroeffentlicht"], r)
+        if (jetzt - zeit(veroeffentlicht)).total_seconds() < MIN_ALTER * 3600:
             zu_jung += 1
             continue
-        r = rows.get(vid, {})
-        videos.append({**v, **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten", "signale")}})
+        videos.append({
+            **v,
+            "veroeffentlicht": veroeffentlicht,
+            "variante": r.get("variante") or OHNE_VARIANTE,
+            **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten", "signale")},
+        })
     text = bericht(videos, zu_jung)
     with open(BERICHT, "w", encoding="utf-8") as f:
         f.write(text)
