@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T12:04:49+00:00",
+ "video_id": "HyuBVKreS3A",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2951091969",
  "title": "Roboter-Chaos live im Stream",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "reaktion",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "HyuBVKreS3A",
  "run_id": 47793932804,
  "clip": "7_roboter_chaos_live_im_stream",
  "vod_id": "v2951091969"
