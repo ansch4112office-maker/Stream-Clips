@@ -39,6 +39,13 @@ env:
   # ueberschreibt.
   MAX_UPLOADS: "10"
   MAX_PER_STREAMER: "3"
+  # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
+  # im Job "auswahl" (pro Slot hoechstens 3 Clips, weitere im Abstand von 12 Minuten), damit die
+  # parallelen Gruppen keine Zeit doppelt belegen.
+  SLOT_STUNDEN: "14,16,18,20"
+  # Kennung der Titel-/Hook-Fassung: landet in jeder Upload-Datei und in uploads.jsonl, damit
+  # views.py die neue Fassung gegen die alten Uploads ("ohne (alt)") vergleichen kann.
+  VARIANTE: ${{ vars.VARIANTE || 'v1-titel-hook' }}
   TESTLAUF: ${{ github.event.inputs.testlauf }}
 
 jobs:
