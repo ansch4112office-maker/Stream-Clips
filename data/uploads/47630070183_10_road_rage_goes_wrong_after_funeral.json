@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-07T11:57:01+00:00",
+ "video_id": "J76kL0Ud-LM",
  "streamer": "lacy",
  "vod_url": "https://www.twitch.tv/videos/2950170688",
  "title": "Road Rage Escalates After Funeral",
@@ -36,9 +36,9 @@
   "kind_erste_runde": "action",
   "garantiert": false
  },
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-07",
- "youtube_id": null,
+ "youtube_id": "J76kL0Ud-LM",
  "run_id": 47630070183,
  "clip": "10_road_rage_goes_wrong_after_funeral",
  "vod_id": "v2950170688"
