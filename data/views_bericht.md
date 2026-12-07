@@ -1,6 +1,6 @@
-# Views-Auswertung vom 2026-12-04
+# Views-Auswertung vom 2026-12-07
 
-100 Videos ausgewertet, 10 sind juenger als 72 h und fehlen noch.
+110 Videos ausgewertet, 20 sind juenger als 72 h und fehlen noch.
 
 Median: 1 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
 
@@ -14,7 +14,7 @@ Median: 1 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 - 310 Views, 2 Likes: [Gib mir dein Urus!!! #clips #viral #urus](https://youtu.be/jkQJyQPG8S4) (unbekannt)
 - 198 Views, 0 Likes: [Noreax fliegt in explodierenden TnT Golem #craftattack14 #minecraft #twitch #twitchclips #noty](https://youtu.be/tXEgPj7JH3g) (unbekannt)
 - 127 Views, 1 Likes: [Hugo macht double Kill bei Craftattack 14 Manhunt  #minecraft #twitch #twitchclips #craftattack14](https://youtu.be/Vrp-Ki_9dfw) (unbekannt)
-- 87 Views, 0 Likes: [Unfassbarer Sieg im Minecraft World Cup](https://youtu.be/3mxpv5yKqEo) (wichtiger)
+- 89 Views, 0 Likes: [Unfassbarer Sieg im Minecraft World Cup](https://youtu.be/3mxpv5yKqEo) (wichtiger)
 - 29 Views, 0 Likes: [Trymacs geht crashout auf Willy #craftattack14 #minecraft #twitch #twitchclips](https://youtu.be/bUpnPRLfrd8) (unbekannt)
 
 ## Schwaechste Videos
@@ -30,27 +30,35 @@ Median: 1 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 - 0 Views, 0 Likes: [Mit dem Auto vor der Polizei flüchten](https://youtu.be/5S1uH0QzFUQ) (unbekannt)
 - 0 Views, 0 Likes: [Vorfreude auf GTA 6 Exzesse](https://youtu.be/SPuh5zij9VU) (unbekannt)
 
+## Streamer
+
+| Gruppe | Videos | Median Views | Faktor |
+|---|---|---|---|
+| jynxzi | 5 | 1 | 1.00 |
+
 ## Art
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| reaktion | 15 | 1 | 0.80 |
+| action | 6 | 2 | 1.30 |
+| reaktion | 23 | 1 | 1.00 |
 
 ## Laenge
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 36-60 s | 7 | 2 | 1.20 |
-| 21-35 s | 7 | 1 | 0.80 |
+| bis 20 s | 6 | 4 | 1.80 |
+| 36-60 s | 11 | 2 | 1.20 |
+| 21-35 s | 10 | 1 | 0.80 |
 
 ## Veroeffentlicht um
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 00-11 Uhr | 17 | 2 | 1.50 |
-| 20-23 Uhr | 6 | 67 | 1.25 |
+| 20-23 Uhr | 6 | 67 | 1.28 |
 | 16-19 Uhr | 24 | 2 | 1.00 |
 | 12-15 Uhr | 53 | 1 | 1.00 |
+| 00-11 Uhr | 27 | 1 | 1.00 |
 
 ## Welche Bewertung sagt die Views voraus?
 
@@ -58,17 +66,17 @@ Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.
 
 | Merkmal | Zusammenhang | Videos |
 |---|---|---|
-| punkte_chat | +0.46 | 20 |
-| chat_factor | +0.43 | 20 |
-| Zuschauer-Clip-Views | +0.27 | 20 |
-| punkte | +0.26 | 20 |
-| Note hook | +0.22 | 20 |
-| Note emotion | +0.16 | 20 |
-| Note pointe | +0.14 | 20 |
-| punkte_clip | +0.12 | 20 |
-| clips | -0.01 | 20 |
-| punkte_laut | -0.02 | 20 |
-| loud_peak | -0.06 | 20 |
-| score | -0.10 | 20 |
-| punkte_text | -0.11 | 20 |
-| Note verstaendlich | -0.36 | 20 |
+| punkte_chat | +0.33 | 30 |
+| Zuschauer-Clip-Views | +0.30 | 30 |
+| chat_factor | +0.30 | 30 |
+| punkte_clip | +0.13 | 30 |
+| Note pointe | +0.11 | 30 |
+| punkte | +0.05 | 30 |
+| clips | +0.05 | 30 |
+| Note emotion | -0.04 | 30 |
+| Note hook | -0.07 | 30 |
+| Note verstaendlich | -0.07 | 30 |
+| score | -0.14 | 30 |
+| punkte_laut | -0.22 | 30 |
+| loud_peak | -0.25 | 30 |
+| punkte_text | -0.25 | 30 |
