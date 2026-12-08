@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:17:40+00:00",
+ "video_id": "nuaG6eu7XLg",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2952063392",
  "title": "papaplatte: TikTok-Mutter",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-08T19:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "nuaG6eu7XLg",
  "run_id": 48053821771,
  "clip": "3_papaplatte_zuschauer_highlight",
  "vod_id": "v2952063392"
