@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:20:17+00:00",
+ "video_id": "jkdQEZu7F3s",
  "streamer": "montanablack88",
  "vod_url": "https://www.twitch.tv/videos/2951813746",
  "title": "Vollkommener Schockmoment vor dem Posten",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-08T19:24:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "jkdQEZu7F3s",
  "run_id": 47874856277,
  "clip": "14_vollkommener_schockmoment_vor_dem_posten",
  "vod_id": "v2951813746"
