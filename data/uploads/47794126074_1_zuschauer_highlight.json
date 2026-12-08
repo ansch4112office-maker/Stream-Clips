@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:16:37+00:00",
+ "video_id": "xoai1OEY074",
  "streamer": "honeypuu",
  "vod_url": "https://www.twitch.tv/videos/2950897393",
  "title": "Streamerin bekommt heftigen Lachanfall",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-08T17:24:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "xoai1OEY074",
  "run_id": 47794126074,
  "clip": "1_zuschauer_highlight",
  "vod_id": "v2950897393"
