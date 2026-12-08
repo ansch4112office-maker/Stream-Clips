@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:20:56+00:00",
+ "video_id": "ldJ4eg-v-Ys",
  "streamer": "xrohat",
  "vod_url": "https://www.twitch.tv/videos/2952094203",
  "title": "xrohat: Ikea Riegel Gag",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T13:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "ldJ4eg-v-Ys",
  "run_id": 48059116179,
  "clip": "1_xrohat_zuschauer_highlight",
  "vod_id": "v2952094203"
