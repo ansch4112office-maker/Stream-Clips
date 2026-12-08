@@ -1,0 +1,59 @@
+{
+ "workflow_run": "48089107758",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "48053794841",
+   "clip": "9_letshugotv_lautstarker_ausbruch_vor_freu",
+   "streamer": "letshugotv",
+   "titel": "letshugotv: Erster Kuss im Blind Date",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "ClSbyYGtUqo",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-08T15:14:07+00:00",
+    "video_id": "ClSbyYGtUqo",
+    "streamer": "letshugotv",
+    "vod_url": "https://www.twitch.tv/videos/2952053350",
+    "title": "letshugotv: Erster Kuss im Blind Date",
+    "kind": "reaktion",
+    "laenge": 15.0,
+    "start_abs": 7324.8,
+    "end_abs": 7339.8,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 10,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 7.36,
+     "punkte_text": 3.5,
+     "punkte_clip": 0.0,
+     "punkte_chat": 1.85,
+     "punkte_laut": 2.0,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 4.71,
+     "loud_peak": 5.07,
+     "loud_windows": 5,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-08T17:00:00Z",
+    "variante": "v1-titel-hook"
+   }
+  }
+ ]
+}

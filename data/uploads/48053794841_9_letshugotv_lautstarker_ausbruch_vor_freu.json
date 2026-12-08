@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:14:07+00:00",
+ "video_id": "ClSbyYGtUqo",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2952053350",
  "title": "letshugotv: Erster Kuss im Blind Date",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-08T17:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "ClSbyYGtUqo",
  "run_id": 48053794841,
  "clip": "9_letshugotv_lautstarker_ausbruch_vor_freu",
  "vod_id": "v2952053350"
