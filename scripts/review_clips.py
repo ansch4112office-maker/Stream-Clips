@@ -27,10 +27,15 @@ stillschweigend Deutsch.
 Schreibt review.json (mit "sprache" = Sprachcode aus latest.json; fehlt er, ist er leer oder
 "unbekannt", bleibt das Feld leer und Whisper erkennt die Sprache selbst) und (nur wenn der Clip
 behalten wird)
-trimmed.mp4. Ebenso steht in review.json der Hook-Satz ("hook_text", hoechstens 6 Woerter fuer die
-ersten 2 Sekunden); ist Gemini nicht erreichbar, bleibt er leer. Das Skript bricht deswegen nicht
-ab.
+trimmed.mp4. Ebenso stehen in review.json der Hook-Satz ("hook_text", hoechstens 5 bis 6 Woerter)
+und der Start des Hoehepunkts fuer das Intro: "intro_start" = Sekunden im geschnittenen Clip,
+"intro_start_abs" = Sekunden im VOD, "intro_quelle" = gemini|laut|zu_kurz. Liefert Gemini keinen
+Hoehepunkt, wird die lauteste 2-s-Stelle des Clips genommen. Ist Gemini nicht erreichbar, bleibt
+"hook_text" leer (dann nimmt das Intro den Titel). Das Skript bricht deswegen nicht ab.
 """
+from array import array
+from itertools import accumulate
+
 import json
 import os
 import subprocess
@@ -62,6 +67,7 @@ MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
 MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 60.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
+INTRO_LEN = 2.0  # so lang ist das Intro vor jedem fertigen Clip
 
 
 def probe_duration(path):
@@ -70,6 +76,50 @@ def probe_duration(path):
         check=True, capture_output=True, text=True,
     ).stdout
     return float(json.loads(out)["format"]["duration"])
+
+
+def lauteste_2s(path, s, e, fenster=INTRO_LEN):
+    """Start der lautesten fenster-Sekunden-Stelle in [s, e) - Rueckfall fuer das Intro.
+
+    Liest den Ton als rohe 16-bit-Werte (kein numpy noetig) und sucht das Fenster mit der meisten
+    Energie in Schritten von 50 ms.
+    """
+    sr = 8000
+    laenge = max(0.0, e - s)
+    if laenge < fenster:
+        return 0.0
+    roh = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", f"{s:.2f}", "-i", path, "-t", f"{laenge:.2f}",
+         "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    werte = array("h")
+    werte.frombytes(roh[: len(roh) // 2 * 2])
+    n = int(fenster * sr)
+    if len(werte) < n:
+        return 0.0
+    quadrate = list(accumulate((float(x) * x for x in werte), initial=0.0))
+    schritt = max(1, sr // 20)
+    bester, bester_i = -1.0, 0
+    for i in range(0, len(werte) - n + 1, schritt):
+        energie = quadrate[i + n] - quadrate[i]
+        if energie > bester:
+            bester, bester_i = energie, i
+    return round(min(bester_i / sr, laenge - fenster), 2)
+
+
+def intro_punkt(peak, s, e, path):
+    """(Start des Intros im geschnittenen Clip, Quelle). Ohne Hoehepunkt die lauteste Stelle."""
+    laenge = max(0.0, e - s)
+    if laenge < INTRO_LEN:
+        return 0.0, "zu_kurz"
+    if peak is not None:
+        return round(min(max(0.0, peak - s), laenge - INTRO_LEN), 2), "gemini"
+    try:
+        return lauteste_2s(path, s, e), "laut"
+    except (Exception, subprocess.SubprocessError) as ex:  # noqa: BLE001
+        print("Lautstaerke fuer das Intro nicht messbar:", str(ex)[:200])
+        return 0.0, "zu_kurz"
 
 
 def fit_length(s, e, dur, erlaubt, seg_starts):
@@ -187,9 +237,13 @@ Transkript (Zeiten in Sekunden im Video):
   - Er beschreibt genau das, was du in dem von dir gewaehlten Zeitraum siehst und hoerst. Wenn der
     vorgeschlagene Titel nicht passt oder in einer anderen Sprache ist, schreib einen neuen in
     {TITEL_SPRACHE}. Kein Titel, der etwas verspricht, was nicht kommt.
-- hook_text: ein kurzer Satz in {TITEL_SPRACHE}, hoechstens 6 Woerter, der in den ersten
-  2 Sekunden neugierig macht. Er verraet nicht, was passiert, und verspricht nichts, was nicht
-  kommt. Er steht spaeter als Text oben im Bild (Grossbuchstaben, zwei Zeilen).
+- hook_text: ein kurzer Satz in {TITEL_SPRACHE} (der Sprache des VODs), hoechstens 5 bis 6
+  Woerter. Er macht neugierig, verraet aber nicht, wie der Moment ausgeht, und verspricht nichts,
+  was nicht kommt. Er steht spaeter in einem weissen Kasten im Intro (Grossbuchstaben, hoechstens
+  zwei Zeilen).
+- peak_start: Sekunde im Video, in der der Hoehepunkt beginnt (der Ausraster, der Schreck, das
+  Lachen, der Treffer). Die Stelle muss in 2 Sekunden etwas zeigen, ohne die Aufloesung zu
+  verraten. Nicht der Anfang der Vorgeschichte und nicht das Ende der Pointe.
 - start, end: Sekunden im Video. Der Clip ist {MIN_LEN:.0f} bis {MAX_LEN:.0f} Sekunden lang (nur bei
   braucht_ueberlaenge bis {HARD_MAX_LEN:.0f}). Starte so, dass der Aufbau drin ist, den ein Fremder
   fuer die Pointe braucht; "so wenig wie moeglich" heisst nie, diesen Aufbau zu streichen. Ende kurz
@@ -209,6 +263,7 @@ schema = {
         "kind": {"type": "STRING"},
         "title": {"type": "STRING"},
         "hook_text": {"type": "STRING"},
+        "peak_start": {"type": "NUMBER"},
         "start": {"type": "NUMBER"},
         "end": {"type": "NUMBER"},
         "start_langweilig": {"type": "BOOLEAN"},
@@ -220,7 +275,8 @@ schema = {
         "reason": {"type": "STRING"},
     },
     "required": [
-        "keep", "score", "kind", "title", "hook_text", "start", "end", "start_langweilig",
+        "keep", "score", "kind", "title", "hook_text", "peak_start", "start", "end",
+        "start_langweilig",
         "braucht_ueberlaenge", "hook", "verstaendlich", "pointe", "emotion", "reason",
     ],
 }
@@ -229,6 +285,7 @@ checked = True
 slow_start = False
 noten = {}
 hook_text = ""
+peak = None
 try:
     # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
     ans = ask([{"text": prompt}, video_part(preview)], schema, temperature=0.2, attempts=2)
@@ -236,6 +293,10 @@ try:
     kind = str(ans.get("kind", KIND)).strip().lower()
     title = str(ans.get("title") or TITLE).strip() or TITLE
     hook_text = str(ans.get("hook_text") or "").strip()
+    try:
+        peak = float(ans["peak_start"])
+    except (KeyError, TypeError, ValueError):
+        peak = None  # dann nimmt intro_punkt die lauteste 2-s-Stelle
     reason = str(ans.get("reason", ""))
     slow_start = bool(ans.get("start_langweilig"))
     noten = {
@@ -261,7 +322,10 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     kept_msg = "Gemini nicht erreichbar, Zeiten und Titel der ersten Auswahl"
     keep, score, kind, title, reason = True, 0.0, KIND, TITLE, kept_msg
     s, e = plan
-    hook_text = ""  # ohne Gemini kein Hook; review.json bleibt trotzdem vollstaendig
+    hook_text = ""  # ohne Gemini kein Hook; intro.py nimmt dann den Titel
+    peak = None     # ohne Gemini die lauteste 2-s-Stelle fuer das Intro
+
+intro_start, intro_quelle = intro_punkt(peak, s, e, raw)
 
 result = {
     "sprache": LANG_ERKANNT,
@@ -276,6 +340,9 @@ result = {
     "reason": reason,
     "start_langweilig": slow_start,
     "start_verschoben": round(s - plan_s, 1),  # positiv = Anfang wurde gekuerzt
+    "intro_start": intro_start,
+    "intro_start_abs": round(SEG_START + s + intro_start, 2),
+    "intro_quelle": intro_quelle,
     "start_rel": round(s, 2),
     "end_rel": round(e, 2),
     "start_abs": round(SEG_START + s, 2),

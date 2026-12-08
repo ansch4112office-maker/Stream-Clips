@@ -6,10 +6,11 @@ run-name: Auto-Clips ${{ github.event.inputs.streamer }}
 # Ein Klick: VOD rein, Kandidaten raus.
 # Ablauf: Transkript (Whisper tiny, nur zur Orientierung) + laute Stellen -> Chat-Replay und
 # Zuschauer-Clips (Chat-Spitzen) -> Gemini waehlt Kandidaten aus den staerksten Zonen ->
-# Facecam wird einmal pro Streamer gefunden und gemerkt ->
+# die Facecam-Position des Streamers wird einmal gemerkt (nur noch als Backup) ->
 # jeder Kandidat wird geschnitten, von Gemini als Video geprueft (behalten oder aussortieren,
-# Titel und Laenge korrigieren, langweiligen Anfang kuerzen) und bekommt das Layout oben Facecam /
-# unten Gameplay, noch OHNE Untertitel -> alles in einem Download.
+# Titel und Laenge korrigieren, langweiligen Anfang kuerzen) -> fuer jeden BEHALTENEN Clip wird
+# die Facecam neu gesucht (YuNet lokal, dann hoechstens zwei Gemini-Aufrufe) und der Clip bekommt
+# das Layout oben Facecam (672 px) / unten Gameplay, noch OHNE Untertitel -> alles in einem Download.
 # Die Untertitel (Whisper large-v3-turbo) entstehen erst in daily.yml, nur fuer die Gewinner.
 # Gibt es keine guten Clips, steht das in der Zusammenfassung des Laufs.
 
@@ -164,7 +165,7 @@ jobs:
           retention-days: 7
 
   facecam:
-    name: Facecam finden
+    name: Facecam merken (Backup)
     needs: analyze
     if: ${{ needs.analyze.outputs.clips != '' && needs.analyze.outputs.clips != '[]' }}
     runs-on: ubuntu-latest
@@ -182,8 +183,9 @@ jobs:
       - name: Streamer-Kennung
         run: echo "SLUG=$(echo "$STREAMER" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_')" >> "$GITHUB_ENV"
 
-      # Die Position der Facecam bleibt pro Streamer meist gleich. Sie wird deshalb einmal erkannt
-      # und im Cache gemerkt. Mit "facecam_neu" wird der Cache ignoriert.
+      # Diese Position ist nur noch der Backup-Plan: im cut-Job wird die Facecam fuer jeden Clip
+      # neu gesucht, und detect_facecam.py nimmt die gemerkte Position nur, wenn an dieser Stelle
+      # im aktuellen Clip wirklich ein Gesicht ist. Mit "facecam_neu" wird der Cache ignoriert.
       - name: Gemerkte Facecam laden
         if: ${{ github.event.inputs.facecam_neu != 'true' }}
         uses: actions/cache/restore@v4
@@ -297,7 +299,12 @@ jobs:
       - name: Tools installieren
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install yt-dlp
+          # OpenCV 5 hat keinen CascadeClassifier mehr, deshalb Version 4; YuNet kommt mit OpenCV
+          pip install yt-dlp numpy "opencv-python-headless<5"
+          # Schrift aus dem Repo zusaetzlich in den Schrift-Cache (geladen wird sie per fontsdir)
+          mkdir -p ~/.local/share/fonts
+          cp assets/fonts/*.ttf ~/.local/share/fonts/
+          command -v fc-cache >/dev/null && fc-cache -f || true
 
       - uses: actions/download-artifact@v4
         with:
@@ -330,7 +337,27 @@ jobs:
         run: |
           python scripts/review_clips.py raw.mp4 auswahl/data/latest.json review.json trimmed.mp4
           echo "keep=$(jq -r .keep review.json)" >> "$GITHUB_OUTPUT"
-          jq -r --arg n "$CLIP_NAME" '"**" + $n + "** (" + .title + "): " + (if .keep then "behalten, " + (.laenge|tostring) + " s" else "aussortiert" end) + " | Score " + (.score|tostring) + (if .start_langweilig then " | Anfang gekuerzt um " + (.start_verschoben|tostring) + " s" else "" end) + (if .geprueft then "" else " | NICHT geprueft, Gemini nicht erreichbar" end) + " | " + .reason + "\n"' review.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r --arg n "$CLIP_NAME" '"**" + $n + "** (" + .title + "): " + (if .keep then "behalten, " + (.laenge|tostring) + " s" else "aussortiert" end) + " | Score " + (.score|tostring) + (if .keep and (.intro_start != null) then " | Intro ab " + (.intro_start|tostring) + " s (" + (.intro_quelle // "?") + ")" else "" end) + (if .start_langweilig then " | Anfang gekuerzt um " + (.start_verschoben|tostring) + " s" else "" end) + (if .geprueft then "" else " | NICHT geprueft, Gemini nicht erreichbar" end) + " | " + .reason + "\n"' review.json >> "$GITHUB_STEP_SUMMARY"
+
+      # Die Facecam wird fuer JEDEN behaltenen Clip neu gesucht, weil der Streamer sein Layout
+      # wechseln kann. Erst lokale Gesichtserkennung (YuNet, Haar nur als Rueckfall), dann ein
+      # Gemini-Aufruf, nur bei unbrauchbarem Ergebnis ein zweiter. face/facecam.json aus dem
+      # Facecam-Job ist nur noch Backup.
+      - name: Facecam fuer diesen Clip suchen
+        id: face
+        if: steps.review.outputs.keep == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          FACECAM_RAND: ${{ vars.FACECAM_RAND || '0.3' }}
+        run: |
+          python scripts/detect_facecam.py --clip trimmed.mp4 clip_facecam.json \
+            debug_clip_facecam.jpg face/facecam.json || true
+          if [ ! -s clip_facecam.json ]; then
+            echo '{"found": false, "reason": "Erkennung nicht gelaufen"}' > clip_facecam.json
+          fi
+          cat clip_facecam.json
+          jq -r '"Facecam: " + (if .found then "gefunden (" + (.method // "?") + ", y " + ((.box[1]*100)|floor|tostring) + " bis " + ((.box[3]*100)|floor|tostring) + " %)" else "keine (" + (.reason // "ohne Angabe") + ")" end)' clip_facecam.json >> "$GITHUB_STEP_SUMMARY" || true
 
       # Hier noch ohne Untertitel: Die bekommen nur die Gewinner in daily.yml, mit dem besten
       # Whisper-Modell. Dafuer wandert der geschnittene 16:9-Clip (_src) mit ins Artefakt.
@@ -338,7 +365,7 @@ jobs:
         if: steps.review.outputs.keep == 'true'
         run: |
           mkdir -p fertig
-          python scripts/to_split.py trimmed.mp4 "fertig/$CLIP_NAME.mp4" face/facecam.json
+          python scripts/to_split.py trimmed.mp4 "fertig/$CLIP_NAME.mp4" clip_facecam.json
           jq -r .title review.json > "fertig/$CLIP_NAME.txt"
           # review.json plus das signale-Objekt des passenden Kandidaten aus der ersten Runde.
           # Haengt das jq an, bleibt die Pruefung selbst unveraendert.
@@ -346,8 +373,8 @@ jobs:
             '. + {signale: (($c[0].clips[] | select(.name == $n) | .signale) // null)}' \
             review.json > "fertig/$CLIP_NAME.json"
           cp trimmed.mp4 "fertig/${CLIP_NAME}_src.mp4"
-          if [ -s face/facecam.json ]; then
-            cp face/facecam.json "fertig/${CLIP_NAME}_facecam.json"
+          if [ -s clip_facecam.json ]; then
+            cp clip_facecam.json "fertig/${CLIP_NAME}_facecam.json"
           else
             echo '{"found": false, "reason": "keine Facecam-Datei"}' > "fertig/${CLIP_NAME}_facecam.json"
           fi

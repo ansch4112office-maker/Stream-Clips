@@ -1,7 +1,7 @@
 name: Veroeffentlichen
 
 # Laedt die fertigen Clips der vorgemerkten Auto-Clips-Laeufe, waehlt die besten aus, baut die
-# Endfassung (Untertitel) und laedt sie auf YouTube.
+# Endfassung (Intro mit Hook-Kasten, Untertitel, Layout) und laedt sie auf YouTube.
 #
 # Start nur per workflow_dispatch: am Ende des letzten Auto-Clips-Laufs (Job "melden" in
 # auto_clips.yml), am Ende von Taeglich (daily.yml) oder von Hand per workflow_dispatch.
@@ -43,9 +43,10 @@ env:
   # im Job "auswahl" (pro Slot hoechstens 3 Clips, weitere im Abstand von 12 Minuten), damit die
   # parallelen Gruppen keine Zeit doppelt belegen.
   SLOT_STUNDEN: "14,16,18,20"
-  # Kennung der Titel-/Hook-Fassung: landet in jeder Upload-Datei und in uploads.jsonl, damit
-  # views.py die neue Fassung gegen die alten Uploads ("ohne (alt)") vergleichen kann.
-  VARIANTE: ${{ vars.VARIANTE || 'v1-titel-hook' }}
+  # Kennung der Fassung: Intro mit weissem Hook-Kasten, Untertitel mit lila Wort-Kasten in
+  # Montserrat ExtraBold, Facecam je Clip neu gesucht. Landet in jeder Upload-Datei und in
+  # uploads.jsonl, damit views.py die neue Fassung gegen die alten Uploads vergleichen kann.
+  VARIANTE: ${{ vars.VARIANTE || 'v2-intro-box' }}
   TESTLAUF: ${{ github.event.inputs.testlauf }}
 
 jobs:
@@ -117,8 +118,15 @@ jobs:
 
       - name: Tools installieren
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
-          pip install google-api-python-client google-auth faster-whisper
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          # Pillow zeichnet den weissen Kasten mit dem Hook-Text im Intro; die Schrift
+          # (Montserrat ExtraBold + Lizenz) liegt im Repo unter assets/fonts.
+          pip install pillow google-api-python-client google-auth faster-whisper
+          # Die Schrift liegt im Repo und wird per fontsdir geladen. Zusaetzlich in den
+          # Schrift-Cache des Runners, damit fontconfig die Familie sicher findet.
+          mkdir -p ~/.local/share/fonts
+          cp assets/fonts/*.ttf ~/.local/share/fonts/
+          command -v fc-cache >/dev/null && fc-cache -f || true
 
       # Das grosse Modell wird gemerkt, damit es nicht in jeder Gruppe neu geladen wird.
       - name: Gemerktes Whisper-Modell laden

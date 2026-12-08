@@ -1,50 +1,124 @@
-"""Baut aus den Wortzeiten eine Untertitel-Datei (.ass) im Twitch-/Shorts-Stil: 2 bis 3 Woerter pro
-Einblendung, gross, weiss mit dickem schwarzem Rand. Das gerade gesprochene Wort leuchtet in
-Akzentfarbe (Standard gelb) und poppt kurz auf.
+r"""Baut aus den Wortzeiten eine Untertitel-Datei (.ass) im Shorts-Stil: 2 bis 3 Woerter pro
+Einblendung, alle Woerter weiss, Montserrat ExtraBold. Hinter dem gerade gesprochenen Wort liegt
+ein helllila Kasten (#B26BFF) mit runden Ecken, das Wort selbst bleibt weiss.
+
+Der Kasten wird als ASS-Zeichnung (\p1, abgerundetes Rechteck) auf einer Ebene unter dem Text
+gelegt. Seine Lage wird aus der Breite der Woerter berechnet (gemessen mit derselben Schriftdatei
+ueber Pillow), damit er genau hinter dem gesprochenen Wort sitzt.
 
 Aufruf: python scripts/subtitles.py data/latest.json review.json subs.ass
 
 Die Zeiten werden auf den fertig zugeschnittenen Clip umgerechnet (Start = review.json start_abs).
 Gibt es keine Wortzeiten oder keine Woerter im Clip, wird keine Datei geschrieben (der Clip bekommt
-dann einfach keine Untertitel). Gibt es einen Hook-Text, entsteht die Datei trotzdem: der Hook steht
-dann allein in den ersten Sekunden im Bild.
+dann einfach keine Untertitel). Der Hook-Text steht NICHT mehr hier: er sitzt im Intro-Kasten von
+intro.py, damit nie beides gleichzeitig erscheint.
 
 Einstellungen ueber Umgebungsvariablen (alle optional):
   SUB_Y       senkrechte Position der Untertitel im 1080x1920-Bild, Standard 1250
   SUB_SIZE    Schriftgroesse, Standard 88
   SUB_WORDS   hoechstens so viele Woerter pro Einblendung, Standard 3
-  SUB_HL      Farbe des gerade gesprochenen Wortes als RRGGBB, Standard FFE100 (gelb),
-              z. B. 00FF5A fuer gruen
-  SUB_POP     Pop-Groesse in Prozent beim Einblenden eines Wortes, Standard 118 (100 = aus)
-  FINAL_HOOK_TEXT  Hook-Satz fuer die ersten 2 Sekunden (kommt aus review.json, gesetzt von
-              daily_publish.py und finalize.py). Leer oder nicht gesetzt = kein Hook.
+  SUB_BOX     Farbe des Kastens hinter dem gesprochenen Wort als RRGGBB, Standard B26BFF
+  SUB_BOX_PAD Innenabstand des Kastens in Pixeln, Standard 18
+
+Der Pop-Effekt ist aus: Wird das Wort beim Einblenden skaliert, verrutscht der Kasten dahinter.
 """
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 words_json, out = sys.argv[1:3]
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT_DIR = os.path.normpath(os.path.join(HERE, "..", "assets", "fonts"))
+FONT = os.path.join(FONT_DIR, "Montserrat-ExtraBold.ttf")
+FONTNAME = "Montserrat ExtraBold"
 
 SUB_Y = int(os.environ.get("SUB_Y", "1250"))
 SIZE = int(os.environ.get("SUB_SIZE", "88"))
 MAX_WORDS = int(os.environ.get("SUB_WORDS", "3"))
-HL = os.environ.get("SUB_HL", "FFE100").strip().lstrip("#")
-POP = int(os.environ.get("SUB_POP", "118"))
+BOX = os.environ.get("SUB_BOX", "B26BFF").strip().lstrip("#")
+BOX_PAD = int(os.environ.get("SUB_BOX_PAD", "18"))
 PAUSE = 0.6  # ab dieser Pause (Sekunden) beginnt eine neue Einblendung
 MAX_CHARS = 22  # laengere Einblendungen passen nicht mehr in die Bildbreite
+BILD_W = 1080
 
-# Hook oben im Bild, ueber der Facecam und weit weg von den Untertiteln (SUB_Y 1250).
-HOOK_Y = 220       # Mitte des Textblocks im 1080x1920-Bild
-HOOK_SIZE = 72     # Schriftgroesse
-HOOK_ZEICHEN = 18  # nach etwa so vielen Zeichen wird umgebrochen
-HOOK_ZEILEN = 2    # hoechstens so viele Zeilen
-HOOK_ENDE = 2.5    # so lange steht der Hook im Bild (Sekunden)
-
-if not re.fullmatch(r"[0-9A-Fa-f]{6}", HL):
-    HL = "FFE100"
+if not re.fullmatch(r"[0-9A-Fa-f]{6}", BOX):
+    BOX = "B26BFF"
 # ASS nutzt BGR statt RGB
-HL_ASS = f"&H{HL[4:6]}{HL[2:4]}{HL[0:2]}&"
+BOX_ASS = f"&H{BOX[4:6]}{BOX[2:4]}{BOX[0:2]}&"
+
+# Schrift fuer die Breitenmessung; fehlt sie, bleiben die Woerter weiss, aber ohne Kasten.
+try:
+    from PIL import Image, ImageFont
+
+    ImageFont.truetype(FONT, SIZE)  # nur pruefen, ob die Datei da ist
+except Exception as e:  # noqa: BLE001 - ohne Schrift kein Kasten, Untertitel laufen weiter
+    Image = None
+    print("Kasten aus: Schrift nicht messbar:", str(e)[:200])
+
+
+def kalibrierung():
+    """Faktor zwischen Schriftgroesse und tatsaechlicher Renderbreite von libass.
+
+    libass gibt die Schriftgroesse je nach Bauart und fontconfig etwas kleiner oder groesser aus,
+    als die Schriftdatei misst. Damit der Kasten trotzdem genau hinter dem Wort sitzt, wird einmal
+    ein Kontrollbild gerendert und die gemalte Breite mit der gemessenen verglichen. Der Faktor
+    landet in R; die Schriftgroesse wird so gewaehlt, dass die Woerter wie gewuenscht aussehen.
+    """
+    if Image is None:
+        return 1.0
+    text = "HHWWOO"
+    probe = tempfile.mkdtemp()
+    ass_pfad, png = os.path.join(probe, "p.ass"), os.path.join(probe, "p.png")
+    with open(ass_pfad, "w", encoding="utf-8") as f:
+        f.write(f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {BILD_W}
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Probe,{FONTNAME},{SIZE},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.10,Probe,,0,0,0,,{{\\pos({BILD_W // 2},600)}}{text}
+""")
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+             "-i", f"color=c=black:s={BILD_W}x1920:d=0.1",
+             "-vf", f"ass={ass_pfad}:fontsdir={FONT_DIR}", "-frames:v", "1", png],
+            check=True,
+        )
+        img = Image.open(png).convert("L").point(lambda v: 255 if v > 40 else 0)
+        box = img.getbbox()
+        gerendert = box[2] - box[0] if box else 0
+        gemessen = ImageFont.truetype(FONT, SIZE).getlength(text)
+        faktor = gerendert / gemessen if gemessen and gerendert else 1.0
+    except Exception as e:  # noqa: BLE001 - ohne Messung bleibt der Faktor 1
+        print("Kalibrierung fehlgeschlagen, nehme 1.0:", str(e)[:200])
+        return 1.0
+    if not 0.4 <= faktor <= 1.6:
+        print(f"Kalibrierung unplausibel ({faktor:.2f}), nehme 1.0")
+        return 1.0
+    return faktor
+
+
+R = kalibrierung() if SIZE > 0 else 1.0
+# Schriftgroesse so waehlen, dass die Woerter trotz Skalierung wie SIZE aussehen.
+GROESSE = max(20, int(round(SIZE / R)))
+if abs(R - 1.0) > 0.02:
+    print(f"Schrift-Skalierung von libass: {R:.3f} -> Fontsize {GROESSE}")
+try:
+    schrift = ImageFont.truetype(FONT, GROESSE) if Image is not None else None
+except Exception as e:  # noqa: BLE001
+    schrift = None
+    print("Kasten aus: Schrift nicht messbar:", str(e)[:200])
 
 with open(words_json, encoding="utf-8") as f:
     d = json.load(f)
@@ -58,41 +132,7 @@ def clean(w):
     return w.strip().upper()
 
 
-# Hook-Text: derselbe Wortlaut wie in review.json, nur bereinigt und in Grossbuchstaben.
-hook = clean(os.environ.get("FINAL_HOOK_TEXT", ""))
-hook = re.sub(r"\s+", " ", hook)
-
-
-def hook_zeilen(text):
-    """Zeilen fuer den Hook: Umbruch nach etwa HOOK_ZEICHEN Zeichen, hoechstens HOOK_ZEILEN.
-
-    Wird der Text laenger, werden die Woerter auf zwei moeglichst gleich lange Zeilen verteilt,
-    damit nichts abgeschnitten wird.
-    """
-    woerter = text.split()
-    if not woerter:
-        return []
-    zeilen, cur = [], ""
-    for w in woerter:
-        if cur and len(cur) + 1 + len(w) > HOOK_ZEICHEN:
-            zeilen.append(cur)
-            cur = w
-        else:
-            cur = f"{cur} {w}".strip()
-    if cur:
-        zeilen.append(cur)
-    if len(zeilen) > HOOK_ZEILEN:
-        beste = None
-        for k in range(1, len(woerter)):
-            links, rechts = " ".join(woerter[:k]), " ".join(woerter[k:])
-            laenge = max(len(links), len(rechts))
-            if beste is None or laenge < beste[0]:
-                beste = (laenge, [links, rechts])
-        zeilen = beste[1] if beste else zeilen[:HOOK_ZEILEN]
-    return zeilen
-
-
-if not words and not hook:
+if not words:
     print("Keine Wortzeiten im Clip, keine Untertitel.")
     sys.exit(0)
 
@@ -121,59 +161,72 @@ def ts(sec):
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-# Der Hook bekommt einen eigenen Style: weiss, dicker schwarzer Rand, fett, mittig.
-hook_style = (
-    f"Style: Hook,DejaVu Sans,{HOOK_SIZE},&H00FFFFFF,&H000000FF,&H00000000,&H00000000,"
-    f"-1,0,0,0,100,100,0,0,1,6,0,5,40,40,0,1\n"
-)
-
 header = f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
+PlayResX: {BILD_W}
 PlayResY: 1920
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,DejaVu Sans,{SIZE},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,2,5,60,60,0,1
-{hook_style}
+Style: Default,{FONTNAME},{GROESSE},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,7,2,5,60,60,0,1
+Style: Kasten,{FONTNAME},{GROESSE},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
 
-def render(g, active):
-    """Text der Gruppe, Wort 'active' leuchtet und poppt kurz auf, der Rest bleibt weiss."""
-    parts = []
-    for k, x in enumerate(g):
-        if k == active:
-            pop = (
-                f"\\fscx{POP}\\fscy{POP}\\t(0,120,\\fscx100\\fscy100)" if POP != 100 else ""
-            )
-            parts.append(f"{{\\1c{HL_ASS}{pop}}}{x['text']}{{\\r}}")
-        else:
-            parts.append(x["text"])
-    return " ".join(parts)
+def runde_ecken(w, h, r):
+    """ASS-Zeichenanweisung fuer ein Rechteck w x h mit Eckenradius r (Ursprung links oben)."""
+    r = max(0.0, min(r, w / 2, h / 2))
+    return (
+        f"m {r:.1f} 0 l {w - r:.1f} 0 b {w:.1f} 0 {w:.1f} 0 {w:.1f} {r:.1f} "
+        f"l {w:.1f} {h - r:.1f} b {w:.1f} {h:.1f} {w:.1f} {h:.1f} {w - r:.1f} {h:.1f} "
+        f"l {r:.1f} {h:.1f} b 0 {h:.1f} 0 {h:.1f} 0 {h - r:.1f} "
+        f"l 0 {r:.1f} b 0 0 0 0 {r:.1f} 0"
+    )
 
 
-NL = "\\N"  # ASS-Zeilenumbruch
+def kasten(g, aktiv):
+    """(x, y, w, h) des Kastens hinter dem aktiven Wort, oder None ohne Schrift.
+
+    Alle Breiten sind mit R auf die tatsaechlich gemalte Breite umgerechnet, damit der Kasten
+    unabhaengig von der Skalierung von libass genau hinter dem Wort sitzt.
+    """
+    if schrift is None:
+        return None
+    breiten = [schrift.getlength(x["text"]) * R for x in g]
+    leer = schrift.getlength(" ") * R
+    gesamt = sum(breiten) + leer * (len(g) - 1)
+    links = (BILD_W - gesamt) / 2
+    versatz = sum(breiten[:aktiv]) + leer * aktiv
+    bbox = schrift.getbbox("Ag")
+    text_h = (bbox[3] - bbox[1]) * R
+    w = breiten[aktiv] + 2 * BOX_PAD
+    h = text_h + 2 * BOX_PAD
+    x = links + versatz - BOX_PAD
+    if w > BILD_W - 20 or w <= 0:
+        return None
+    # libass setzt die Zeile etwas tiefer, als die Buchstaben sitzen: Kasten entsprechend heben
+    return x, SUB_Y - h / 2 - 0.10 * SIZE, w, h
+
+
+def render(g):
+    """Die ganze Einblendung als Text. Alle Woerter bleiben weiss."""
+    return " ".join(x["text"] for x in g)
+
+
 lines = [header]
 n_events = 0
-hook_text = ""
-if hook:
-    hook_text = NL.join(hook_zeilen(hook))
-    # \\an5 = mittig, \\pos setzt die Mitte des Blocks auf HOOK_Y (oben, ueber der Facecam).
-    lines.append(
-        f"Dialogue: 0,{ts(0.0)},{ts(HOOK_ENDE)},Hook,,0,0,0,,{{\\an5\\pos(540,{HOOK_Y})}}{hook_text}\n"
-    )
-    n_events += 1
 
 for i, g in enumerate(groups):
     group_end = g[-1]["end"] - t0 + 0.25
     if i + 1 < len(groups):  # nicht in die naechste Einblendung hineinragen
         group_end = min(group_end, groups[i + 1][0]["start"] - t0)
     group_end = min(group_end, t1 - t0)
+    text = render(g)
 
     for k, x in enumerate(g):
         start = x["start"] - t0
@@ -183,14 +236,22 @@ for i, g in enumerate(groups):
             start = max(start, 0.0)
         if end - start < 0.08:
             end = start + 0.08
-        text = render(g, k)
+        kasten_xy = kasten(g, k)
+        if kasten_xy:
+            bx, by, bw, bh = kasten_xy
+            # Ebene unter dem Text: erst der Kasten, dann die Woerter
+            lines.append(
+                f"Dialogue: 0,{ts(start)},{ts(end)},Kasten,,0,0,0,,"
+                f"{{\\an7\\pos({bx:.1f},{by:.1f})\\bord0\\shad0\\1c{BOX_ASS}\\p1}}"
+                f"{runde_ecken(bw, bh, min(18, bh / 2))}{{\\p0}}\n"
+            )
         lines.append(
-            f"Dialogue: 0,{ts(start)},{ts(end)},Default,,0,0,0,,{{\\pos(540,{SUB_Y})}}{text}\n"
+            f"Dialogue: 0,{ts(start)},{ts(end)},Default,,0,0,0,,"
+            f"{{\\pos({BILD_W // 2},{SUB_Y})}}{text}\n"
         )
         n_events += 1
 
 with open(out, "w", encoding="utf-8") as f:
     f.write("".join(lines))
-print(f"Untertitel: {len(groups)} Einblendungen ({n_events} Wort-Schritte) aus {len(words)} Woertern -> {out}")
-if hook:
-    print(f"Hook: {hook_text.replace(NL, ' / ')} ({HOOK_ENDE:.1f} s, y={HOOK_Y})")
+print(f"Untertitel: {len(groups)} Einblendungen ({n_events} Wort-Schritte) aus {len(words)} "
+      f"Woertern -> {out}")

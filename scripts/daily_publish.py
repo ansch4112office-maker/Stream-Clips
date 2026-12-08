@@ -37,7 +37,9 @@ gruppe:
   Liegt das publish_at des Eintrags beim Upload mindestens 10 Minuten in der Zukunft (und ist
   PRIVACY "public"), wird der Clip privat hochgeladen und von YouTube zur Slot-Zeit
   veroeffentlicht (status.publishAt); sonst wie bisher sofort mit PRIVACY. Der Hook-Text aus
-  NAME.json ("hook_text", aus review.json) geht als FINAL_HOOK_TEXT an finalize.py.
+  NAME.json ("hook_text", aus review.json) geht als FINAL_HOOK_TEXT an finalize.py, der Start des
+  Hoehepunkts ("intro_start") als FINAL_INTRO_PEAK und der Titel als FINAL_TITLE. Daraus baut
+  finalize.py das 2-Sekunden-Intro mit dem weissen Kasten; ohne Hook-Text steht der Titel darin.
   data/uploads.jsonl schreibt nur der Job abschluss.
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
@@ -47,8 +49,9 @@ Optional: MAX_UPLOADS (Standard 10, im Workflow 10), MAX_PER_STREAMER (Standard 
           Gewinner, je Slot hoechstens 3 Clips mit 12 Minuten Versatz. Ein Slot, der weniger als
           20 Minuten in der Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als
           vorbei (dann der naechste, notfalls am Folgetag).
-          VARIANTE (Standard "v1-titel-hook"): Kennung der Titel-/Hook-Fassung, landet in der
-          Upload-Datei und in der Zeile fuer data/uploads.jsonl.
+          VARIANTE (Standard "v2-intro-box"): Kennung der Fassung (Titel, Intro-Kasten,
+          Untertitel mit lila Wort-Kasten, Facecam je Clip), landet in der Upload-Datei und in der
+          Zeile fuer data/uploads.jsonl.
           TESTLAUF ("true": nichts hochladen, nichts am Stand aendern), GRUPPE_NR (nur fuer den Namen)
 """
 import glob
@@ -66,7 +69,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "10"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
-VARIANTE = os.environ.get("VARIANTE", "v1-titel-hook").strip() or "v1-titel-hook"
+VARIANTE = os.environ.get("VARIANTE", "v2-intro-box").strip() or "v2-intro-box"
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18,20")
 SLOT_PRO_STUNDE = 3      # hoechstens so viele Clips je Slot
 SLOT_VERSATZ_MIN = 12   # jeder weitere Clip im selben Slot rueckt so viele Minuten weiter
@@ -654,9 +657,12 @@ def gruppe(datei):
             print(f"Endfassung: {titel} (Sprache {sprache or 'automatisch'})")
             env = dict(os.environ)
             env["FINAL_WHISPER_LANG"] = sprache
-            # Hook-Text aus NAME.json (= review.json): die ersten 2 Sekunden bekommen ihn als
-            # eigene ASS-Zeile. Fehlt er, bleibt die Variable leer und subtitles.py macht nichts.
+            # Hook-Text und Hoehepunkt aus NAME.json (= review.json): daraus baut finalize.py das
+            # Intro (2 s vom Hoehepunkt mit weissem Kasten). Fehlt der Hook-Text, nimmt intro.py
+            # den Titel; fehlt der Hoehepunkt, beginnt das Intro am Clippanfang.
             env["FINAL_HOOK_TEXT"] = str(meta.get("hook_text") or "").strip()
+            env["FINAL_TITLE"] = titel
+            env["FINAL_INTRO_PEAK"] = str(meta.get("intro_start") or "")
             r = subprocess.run(
                 [sys.executable, os.path.join(HERE, "finalize.py"), src, face, final], env=env
             )
