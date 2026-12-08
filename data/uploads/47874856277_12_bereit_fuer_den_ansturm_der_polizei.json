@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:23:20+00:00",
+ "video_id": "FuntvI4UgNA",
  "streamer": "montanablack88",
  "vod_url": "https://www.twitch.tv/videos/2951813746",
  "title": "Bereit für den Ansturm der Polizei",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T13:24:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "FuntvI4UgNA",
  "run_id": 47874856277,
  "clip": "12_bereit_fuer_den_ansturm_der_polizei",
  "vod_id": "v2951813746"
