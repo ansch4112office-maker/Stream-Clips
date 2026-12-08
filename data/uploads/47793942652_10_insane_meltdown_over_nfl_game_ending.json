@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:15:28+00:00",
+ "video_id": "zoTYm-Y36N0",
  "streamer": "lacy",
  "vod_url": "https://www.twitch.tv/videos/2951415949",
  "title": "Steelers Fan Reacts To Game Winning Play",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-08T17:12:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "zoTYm-Y36N0",
  "run_id": 47793942652,
  "clip": "10_insane_meltdown_over_nfl_game_ending",
  "vod_id": "v2951415949"
