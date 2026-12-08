@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:24:15+00:00",
+ "video_id": "FRX5JtoTTnM",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2951040168",
  "title": "Weihnachtswunsch mit absurder Wendung",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T15:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "FRX5JtoTTnM",
  "run_id": 47793894078,
  "clip": "1_zuschauer_highlight",
  "vod_id": "v2951040168"
