@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-08T15:18:59+00:00",
+ "video_id": "nkGT9fCRaqo",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2952047839",
  "title": "zarbex scheitert völlig am Weihnachtsspiel",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-08T19:12:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-08",
- "youtube_id": null,
+ "youtube_id": "nkGT9fCRaqo",
  "run_id": 48059067268,
  "clip": "1_zarbex_zuschauer_highlight",
  "vod_id": "v2952047839"
