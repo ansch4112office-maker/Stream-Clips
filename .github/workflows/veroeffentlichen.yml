@@ -41,12 +41,15 @@ env:
   MAX_PER_STREAMER: "3"
   # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
   # im Job "auswahl" (je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von
-  # 12 Minuten), damit die parallelen Gruppen keine Zeit doppelt belegen.
+  # SLOT_VERSATZ_MIN Minuten), damit die parallelen Gruppen keine Zeit doppelt belegen.
   SLOT_STUNDEN: "14,16,18,20"
   # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 3,
   # 16 Uhr 3, 18 Uhr 4, 20 Uhr 5 Clips (zusammen 15 pro Tag). Fehlende oder unbrauchbare Werte
   # bekommen 3, mit einer Warnung im Log.
   SLOT_KAPAZITAET: "3,3,4,5"
+  # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02, 18:03. Ungueltige Werte
+  # (keine ganze Zahl, kleiner als 0) bekommen 1, mit einer Warnung im Log.
+  SLOT_VERSATZ_MIN: "1"
   # Kennung der Titel-/Hook-Fassung: landet in jeder Upload-Datei und in uploads.jsonl, damit
   # views.py die neue Fassung gegen die alten Uploads ("ohne (alt)") vergleichen kann.
   VARIANTE: ${{ vars.VARIANTE || 'v1-titel-hook' }}
