@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:45:33+00:00",
+ "video_id": "E28USoF8gaQ",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2953029497",
  "title": "trymacs: Gewonnen mit 1-HP Turm im Turnier",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T19:01:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "E28USoF8gaQ",
  "run_id": 48304901582,
  "clip": "8_trymacs_gewonnen_mit_1_hp_turm_im_turnie",
  "vod_id": "v2953029497"
