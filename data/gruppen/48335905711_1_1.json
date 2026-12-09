@@ -156,6 +156,57 @@
     "publish_at": "2026-12-09T17:02:00Z",
     "variante": "v1-titel-hook"
    }
+  },
+  {
+   "run_id": "48110540023",
+   "clip": "3_krokoboss_zuschauer_highlight",
+   "streamer": "krokoboss",
+   "titel": "krokoboss: Elden Ring Bosskampf",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "0fs8cP5LR-0",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-09T15:43:18+00:00",
+    "video_id": "0fs8cP5LR-0",
+    "streamer": "krokoboss",
+    "vod_url": "https://www.twitch.tv/videos/2952427607",
+    "title": "krokoboss: Elden Ring Bosskampf",
+    "kind": "action",
+    "laenge": 83.0,
+    "start_abs": 10480.0,
+    "end_abs": 10563.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 1.92,
+     "punkte_text": 0.0,
+     "punkte_clip": 1.92,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 589,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-09T17:03:00Z",
+    "variante": "v1-titel-hook"
+   }
   }
  ]
 }
