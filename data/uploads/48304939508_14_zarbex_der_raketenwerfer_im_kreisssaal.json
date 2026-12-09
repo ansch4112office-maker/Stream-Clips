@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:48:21+00:00",
+ "video_id": "2V0L_gKtOC0",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2952961763",
  "title": "zarbex: Der Raketenwerfer im Kreißsaal",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T19:04:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "2V0L_gKtOC0",
  "run_id": 48304939508,
  "clip": "14_zarbex_der_raketenwerfer_im_kreisssaal",
  "vod_id": "v2952961763"
