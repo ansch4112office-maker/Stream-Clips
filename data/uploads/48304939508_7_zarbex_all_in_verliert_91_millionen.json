@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:51:07+00:00",
+ "video_id": "krReRxLhCWU",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2952961763",
  "title": "zarbex: All-In verliert 91 Millionen",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-10T13:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "krReRxLhCWU",
  "run_id": 48304939508,
  "clip": "7_zarbex_all_in_verliert_91_millionen",
  "vod_id": "v2952961763"

@@ -462,6 +462,57 @@
     "publish_at": "2026-12-09T19:04:00Z",
     "variante": "v1-titel-hook"
    }
+  },
+  {
+   "run_id": "48304939508",
+   "clip": "7_zarbex_all_in_verliert_91_millionen",
+   "streamer": "zarbex",
+   "titel": "zarbex: All-In verliert 91 Millionen",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "krReRxLhCWU",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-09T15:51:07+00:00",
+    "video_id": "krReRxLhCWU",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2952961763",
+    "title": "zarbex: All-In verliert 91 Millionen",
+    "kind": "reaktion",
+    "laenge": 65.0,
+    "start_abs": 26477.0,
+    "end_abs": 26542.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 9.46,
+     "punkte_text": 4.0,
+     "punkte_clip": 1.96,
+     "punkte_chat": 3.5,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 2,
+     "chat_factor": 13.4,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-10T13:00:00Z",
+    "variante": "v1-titel-hook"
+   }
   }
  ]
 }
