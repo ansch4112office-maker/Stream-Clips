@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:39:53+00:00",
+ "video_id": "H0mnjtAnoWw",
  "streamer": "amar",
  "vod_url": "https://www.twitch.tv/videos/2952159685",
  "title": "amar: Sieg in der Cash Cup",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T17:02:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "H0mnjtAnoWw",
  "run_id": 48059166252,
  "clip": "4_amar_zuschauer_highlight",
  "vod_id": "v2952159685"
