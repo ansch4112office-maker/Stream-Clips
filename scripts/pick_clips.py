@@ -49,6 +49,8 @@ EXTRA_BEFORE = int(os.environ.get("EXTRA_BEFORE_SEC", "45"))
 EXTRA_AFTER = int(os.environ.get("EXTRA_AFTER_SEC", os.environ.get("EXTRA_SEC", "8")))
 MAX_ZONES = int(os.environ.get("MAX_ZONES", "40"))
 CHAT_MIN_RATIO = float(os.environ.get("CHAT_MIN_RATIO", "3"))
+CHAT_WEIGHT = float(os.environ.get("CHAT_WEIGHT", "1.4"))
+LAUT_WEIGHT = float(os.environ.get("LAUT_WEIGHT", "0.5"))
 ZONE_PAD = 45  # Sekunden Kontext um jedes Signal
 MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15, 60, 90  # Sekunden, 90 nur mit braucht_ueberlaenge
 LEAD, TAIL = 0.5, 1.0  # Luft vor dem ersten und nach dem letzten Wort
@@ -203,7 +205,7 @@ def build_zones():
     sig = []
     for w in loud_windows:
         if w["factor"] >= 2.0:
-            sig.append((w["start"], w["end"], min(1.0, w["factor"] / 4), "LAUT", f"LAUT x{w['factor']:.1f}"))
+            sig.append((w["start"], w["end"], min(1.0, w["factor"] / 4) * LAUT_WEIGHT, "LAUT", f"LAUT x{w['factor']:.1f}"))
     for m in chat:
         if m.get("clips", 0) > 0:
             sig.append((
@@ -212,7 +214,8 @@ def build_zones():
             ))
         if m.get("type") == "chat":
             sig.append((
-                m["event_start"], m["event_end"], m.get("chat_factor", 0.0) / CHAT_MIN_RATIO,
+                m["event_start"], m["event_end"],
+                m.get("chat_factor", 0.0) / CHAT_MIN_RATIO * CHAT_WEIGHT,
                 "CHAT", f"CHAT x{m.get('chat_factor', 0.0):.1f}",
             ))
     sig.sort(key=lambda x: x[0])
@@ -295,6 +298,8 @@ Markierungen an den Zeilen:
 Je mehr Markierungen zusammenkommen (laut UND Chat UND Zuschauer-Clips), desto wahrscheinlicher ein
 guter Moment. Aber auch eine Markierung allein ist keine Garantie: Pruefe, ob im Text wirklich etwas
 passiert.
+Die Chat-Markierung ist das verlaesslichste Signal, die Lautstaerke-Markierung das
+schwaechste. Ein Moment mit starker Chat-Markierung ist wichtiger als einer, der nur laut ist.
 
 SUCHE ACTION UND REAKTIONEN, KEINE ERZAEHLUNGEN.
 Gut, in dieser Reihenfolge:
@@ -442,7 +447,7 @@ def signal_values(start, end):
     cb = chat_best(start, end)
     clip_p = zb.get("clip_points", 0.0) if zb else 0.0
     chat_f = cb.get("chat_factor", 0.0) if cb else 0.0
-    chat_p = min(3.5, 1.0 + (chat_f - 3) * 0.5) if chat_f >= 3 else 0.0
+    chat_p = min(3.5 * CHAT_WEIGHT, (1.0 + (chat_f - 3) * 0.5) * CHAT_WEIGHT) if chat_f >= 3 else 0.0
     return clip_p, chat_f, max(0.0, chat_p), zb, cb
 
 
@@ -462,7 +467,7 @@ def build_cand(start, end, text_score, meta, ver, garantiert=False, ueberlaenge=
     reason = str(meta.get("reason", ""))
     peak, n_loud = loudness(start, end)
     clip_p, chat_f, chat_p, zb, cb = signal_values(start, end)
-    laut_p = min(1.5, max(0.0, (peak - 1.5) * 0.5)) + min(0.5, n_loud * 0.125)
+    laut_p = (min(1.5, max(0.0, (peak - 1.5) * 0.5)) + min(0.5, n_loud * 0.125)) * LAUT_WEIGHT
     text_p = (text_score - 1) * 0.5 if text_score else 0.0
 
     abzug = 0.0
