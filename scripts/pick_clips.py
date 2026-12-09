@@ -200,8 +200,9 @@ def clip_label(m):
 
 
 def build_zones():
-    """Zonen um die Signale. Gewichte: Zuschauer-Clips = clip_points * 1.0, Chat = chat_factor / 3,
-    Lautstaerke = min(1.0, factor / 4). So stehen Clips und Chat vor der Lautstaerke."""
+    """Zonen um die Signale. Gewichte: Zuschauer-Clips = clip_points * 1.0,
+    Chat = chat_factor / CHAT_MIN_RATIO * CHAT_WEIGHT, Lautstaerke = min(1.0, factor / 4) * LAUT_WEIGHT.
+    So stehen Clips und Chat vor der Lautstaerke."""
     sig = []
     for w in loud_windows:
         if w["factor"] >= 2.0:
@@ -442,7 +443,7 @@ def snap_and_fit(start, end, c):
 
 
 def signal_values(start, end):
-    """clip (0..4), chat_factor und chat (0..3,5) fuer einen Zeitraum."""
+    """clip (0..4), chat_factor und chat (0..3,5 * CHAT_WEIGHT) fuer einen Zeitraum."""
     zb = clip_best(start, end)
     cb = chat_best(start, end)
     clip_p = zb.get("clip_points", 0.0) if zb else 0.0
