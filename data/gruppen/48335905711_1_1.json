@@ -1,0 +1,59 @@
+{
+ "workflow_run": "48335905711",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "48053911233",
+   "clip": "5_elotrix_ausraster_beim_bosskampf",
+   "streamer": "elotrix",
+   "titel": "elotrix: Ausraster beim Bosskampf",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "13NzrsDxOL4",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-09T15:37:45+00:00",
+    "video_id": "13NzrsDxOL4",
+    "streamer": "elotrix",
+    "vod_url": "https://www.twitch.tv/videos/2952236687",
+    "title": "elotrix: Ausraster beim Bosskampf",
+    "kind": "reaktion",
+    "laenge": 25.5,
+    "start_abs": 5043.0,
+    "end_abs": 5068.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 4.42,
+     "punkte_text": 3.5,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.93,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 3.1,
+     "loud_windows": 1,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-09T17:00:00Z",
+    "variante": "v1-titel-hook"
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:37:45+00:00",
+ "video_id": "13NzrsDxOL4",
  "streamer": "elotrix",
  "vod_url": "https://www.twitch.tv/videos/2952236687",
  "title": "elotrix: Ausraster beim Bosskampf",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T17:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "13NzrsDxOL4",
  "run_id": 48053911233,
  "clip": "5_elotrix_ausraster_beim_bosskampf",
  "vod_id": "v2952236687"
