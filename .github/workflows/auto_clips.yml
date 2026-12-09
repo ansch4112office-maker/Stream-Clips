@@ -151,6 +151,8 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          CHAT_WEIGHT: ${{ vars.CHAT_WEIGHT || '1.4' }}
+          LAUT_WEIGHT: ${{ vars.LAUT_WEIGHT || '0.5' }}
         run: |
           python scripts/pick_clips.py data/latest.json clips.json
           echo "clips=$(jq -c '[.clips[] | {name, title, kind, start_sec, end_sec, seg_start, seg_end, seg_start_sec}]' clips.json)" >> "$GITHUB_OUTPUT"
