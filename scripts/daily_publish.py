@@ -46,9 +46,15 @@ Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN
 Optional: MAX_UPLOADS (Standard 10, im Workflow 10), MAX_PER_STREAMER (Standard 3),
           PRIVACY (Standard public),
           SLOT_STUNDEN (Standard "14,16,18,20", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
-          Gewinner, je Slot hoechstens 3 Clips mit 12 Minuten Versatz. Ein Slot, der weniger als
-          20 Minuten in der Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als
-          vorbei (dann der naechste, notfalls am Folgetag).
+          Gewinner.
+          SLOT_KAPAZITAET (Standard "3,3,4,5", kommagetrennt in derselben Reihenfolge wie
+          SLOT_STUNDEN): hoechstens so viele Clips je Slot. Fehlende oder unbrauchbare Werte
+          bekommen 3, mit einer Warnung im Log. Ein Platz, der weniger als 20 Minuten in der
+          Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als vorbei (dann der
+          naechste, notfalls am Folgetag); ist ein Slot voll, geht es zum naechsten Slot.
+          SLOT_VERSATZ_MIN (Standard 1): jeder weitere Clip im selben Slot rueckt um so viele
+          Minuten weiter (18:00, 18:01, 18:02, ...). Unbrauchbare Werte (keine ganze Zahl, kleiner
+          als 0) bekommen 1, mit einer Warnung im Log.
           VARIANTE (Standard "v2-intro-box"): Kennung der Fassung (Titel, Intro-Kasten,
           Untertitel mit lila Wort-Kasten, Facecam je Clip), landet in der Upload-Datei und in der
           Zeile fuer data/uploads.jsonl.
@@ -71,9 +77,11 @@ MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
 VARIANTE = os.environ.get("VARIANTE", "v2-intro-box").strip() or "v2-intro-box"
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18,20")
-SLOT_PRO_STUNDE = 3      # hoechstens so viele Clips je Slot
-SLOT_VERSATZ_MIN = 12   # jeder weitere Clip im selben Slot rueckt so viele Minuten weiter
-SLOT_VORLAUF_MIN = 20   # ein Slot muss so weit in der Zukunft liegen, sonst ist er vorbei
+SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "3,3,4,5")
+SLOT_KAPAZITAET_STANDARD = 3  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
+SLOT_VERSATZ_MIN = os.environ.get("SLOT_VERSATZ_MIN", "1")
+SLOT_VERSATZ_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Versatz-Werte
+SLOT_VORLAUF_MIN = 20   # ein Clip-Termin muss so weit vorn liegen, sonst ist der Platz vorbei
 PUBLISH_VORLAUF_MIN = 10  # weniger Vorlauf beim Upload = sofort oeffentlich statt geplant
 HASHTAGS = " #Clip #Twitch #Viral #ViralClips"
 YT_TITLE_MAX = 100  # laenger darf ein YouTube-Titel nicht sein
@@ -135,14 +143,74 @@ def slot_stunden():
     return sorted(out) or [14, 16, 18, 20]
 
 
+def slot_kapazitaeten():
+    """Kapazitaet je Slot aus SLOT_KAPAZITAET, in der Reihenfolge von SLOT_STUNDEN.
+
+    Gueltig ist ein Wert nur als ganze Zahl ab 1. Fehlt er, ist er unbrauchbar oder passt die
+    Anzahl der Werte nicht zu den Slot-Stunden, gilt SLOT_KAPAZITAET_STANDARD (3) und es kommt
+    eine Warnung ins Log. Abgebrochen wird nie.
+    """
+    roh_stunden = [t.strip() for t in str(SLOT_STUNDEN).split(",")]
+    roh_werte = [t.strip() for t in str(SLOT_KAPAZITAET).split(",")]
+    if len(roh_werte) != len(roh_stunden):
+        print(f"WARNUNG: SLOT_KAPAZITAET hat {len(roh_werte)} Werte, SLOT_STUNDEN "
+              f"{len(roh_stunden)}; Slots ohne gueltigen Wert bekommen "
+              f"{SLOT_KAPAZITAET_STANDARD} Clips.")
+    kapazitaet, gesehen = {}, set()
+    for stelle, teil in enumerate(roh_stunden):
+        try:
+            stunde = int(teil)
+        except ValueError:
+            continue
+        if not 0 <= stunde <= 23 or stunde in gesehen:
+            continue
+        gesehen.add(stunde)
+        wert = roh_werte[stelle] if stelle < len(roh_werte) else ""
+        try:
+            anzahl = int(wert)
+        except ValueError:
+            anzahl = 0
+        if anzahl < 1:
+            print(f"WARNUNG: SLOT_KAPAZITAET-Wert {wert!r} fuer den Slot {stunde} Uhr ist keine "
+                  f"ganze Zahl ab 1, nehme {SLOT_KAPAZITAET_STANDARD}.")
+            anzahl = SLOT_KAPAZITAET_STANDARD
+        kapazitaet[stunde] = anzahl
+    if not kapazitaet:  # kein Slot-Stunden-Wert brauchbar: Standard fuer die ueblichen Slots
+        return {stunde: SLOT_KAPAZITAET_STANDARD for stunde in slot_stunden()}
+    return kapazitaet
+
+
+def slot_versatz_minuten():
+    """Versatz in Minuten zwischen zwei Clips im selben Slot, aus SLOT_VERSATZ_MIN.
+
+    Gueltig ist eine ganze Zahl ab 0. Fehlt der Wert oder taugt er nicht, gilt
+    SLOT_VERSATZ_STANDARD (1) und es kommt eine Warnung ins Log. Abgebrochen wird nie.
+    """
+    wert = str(SLOT_VERSATZ_MIN).strip()
+    try:
+        minuten = int(wert)
+    except ValueError:
+        minuten = -1
+    if minuten < 0:
+        print(f"WARNUNG: SLOT_VERSATZ_MIN-Wert {wert!r} ist keine ganze Zahl ab 0, nehme "
+              f"{SLOT_VERSATZ_STANDARD}.")
+        return SLOT_VERSATZ_STANDARD
+    return minuten
+
+
 def belegte_slots(jetzt):
-    """(Tag, Stunde) aller Slots, die laut data/uploads/ schon in der Zukunft belegt sind.
+    """(Tag, Stunde) -> was laut data/uploads/ in der Zukunft schon belegt ist.
 
     Belegt heisst: eine Upload-Datei mit Status "laeuft" oder "fertig" hat dort schon ein
-    publish_at in der Zukunft. Solche Slots werden uebersprungen, damit ein spaeterer Auswahl-Lauf
-    am selben Tag nicht dieselben Zeiten vergibt.
+    publish_at in der Zukunft. Solche Uploads zaehlen mit ihrer Anzahl gegen die Kapazitaet ihres
+    Slots, damit ein spaeterer Auswahl-Lauf am selben Tag nicht dieselbe Zeit doppelt vergibt und
+    den Slot nicht ueberfuellt. Die Zuordnung zum Slot geht allein ueber Datum und Stunde in
+    Europe/Berlin: 18:03 gehoert zum Slot 18 Uhr, und ein alter Termin mit 12-Minuten-Versatz
+    (18:12, 18:24) genauso.
+
+    Rueckgabe: (Tag, Stunde) -> {"anzahl": n, "zeiten": {"HH:MM", ...}}.
     """
-    belegt = set()
+    belegt = {}
     for d in stand.upload_files():
         if d.get("status") not in (stand.STATUS_LAEUFT, stand.STATUS_FERTIG):
             continue
@@ -150,35 +218,50 @@ def belegte_slots(jetzt):
         if not zeit or zeit <= jetzt:
             continue
         berlin = zeit.astimezone(stand.BERLIN)
-        belegt.add((berlin.date().isoformat(), berlin.hour))
+        eintrag = belegt.setdefault(
+            (berlin.date().isoformat(), berlin.hour), {"anzahl": 0, "zeiten": set()}
+        )
+        eintrag["anzahl"] += 1
+        eintrag["zeiten"].add(berlin.strftime("%H:%M"))
     return belegt
 
 
 def slot_zeiten(anzahl, jetzt=None):
     """publish_at (UTC, ISO 8601) fuer `anzahl` Clips, in der Reihenfolge der Gewinner.
 
-    Jeder Clip bekommt den fruehesten freien Slot. Je Slot hoechstens SLOT_PRO_STUNDE Clips,
-    jeder weitere rueckt um SLOT_VERSATZ_MIN Minuten weiter (14:00, 14:12, 14:24). Ein Slot, der
-    weniger als SLOT_VORLAUF_MIN Minuten in der Zukunft liegt oder schon belegt ist, gilt als
-    vorbei; dann geht es zum naechsten Slot, notfalls in die Folgetage. Die Umrechnung von
-    Europe/Berlin nach UTC macht zoneinfo, damit Sommer- und Winterzeit stimmen.
+    Jeder Clip bekommt den fruehesten freien Platz. Je Slot gelten so viele Plaetze, wie
+    SLOT_KAPAZITAET fuer ihn nennt; jeder weitere Clip rueckt um SLOT_VERSATZ_MIN Minuten weiter
+    (14:00, 14:01, 14:02). Geprueft wird die tatsaechliche Zeit des jeweiligen Clips: liegt sie
+    weniger als SLOT_VORLAUF_MIN Minuten in der Zukunft, ist der Platz vorbei. Ebenso vorbei ist
+    ein Platz, dessen Uhrzeit laut data/uploads/ schon vergeben ist, und ein Slot, dessen Plaetze
+    alle belegt sind; dann geht es zum naechsten Platz, notfalls in die Folgetage. Die Umrechnung
+    von Europe/Berlin nach UTC macht zoneinfo, damit Sommer- und Winterzeit stimmen.
     """
     jetzt = jetzt or datetime.now(timezone.utc)
     if anzahl <= 0:
         return []
-    stunden = slot_stunden()
+    kapazitaeten = slot_kapazitaeten()
+    versatz_minuten = slot_versatz_minuten()
     belegt = belegte_slots(jetzt)
     fruehstens = jetzt + timedelta(minutes=SLOT_VORLAUF_MIN)
     zeiten, tag = [], jetzt.astimezone(stand.BERLIN).date()
     for _ in range(30):  # genug Tage im Voraus, auch fuer viele Clips
-        for stunde in stunden:
+        for stunde in slot_stunden():
             basis = datetime(tag.year, tag.month, tag.day, stunde, tzinfo=stand.BERLIN)
-            if basis < fruehstens or (tag.isoformat(), stunde) in belegt:
-                continue
-            for versatz in range(SLOT_PRO_STUNDE):
+            kapazitaet = kapazitaeten.get(stunde, SLOT_KAPAZITAET_STANDARD)
+            eintrag = belegt.get((tag.isoformat(), stunde)) or {}
+            schon = eintrag.get("zeiten", set())
+            plaetze = kapazitaet - int(eintrag.get("anzahl", 0))  # belegte zaehlen mit
+            for versatz in range(kapazitaet):
+                if plaetze <= 0:  # Slot voll (auch mit schon belegten Terminen)
+                    break
+                zeit = basis + timedelta(minutes=versatz_minuten * versatz)
+                if zeit < fruehstens or zeit.strftime("%H:%M") in schon:
+                    continue
                 if len(zeiten) >= anzahl:
                     return zeiten
-                zeiten.append(stand.iso_utc(basis + timedelta(minutes=SLOT_VERSATZ_MIN * versatz)))
+                zeiten.append(stand.iso_utc(zeit))
+                plaetze -= 1
         tag += timedelta(days=1)
     return zeiten
 
@@ -470,8 +553,11 @@ def auswahl():
     if verfallen:
         summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
     summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt")
-    summ.append(f"- Upload-Slots: {', '.join(str(h) for h in slot_stunden())} Uhr (Europe/Berlin), "
-                f"je {SLOT_PRO_STUNDE} Clips, +{SLOT_VERSATZ_MIN} Minuten Versatz")
+    kapazitaeten = slot_kapazitaeten()
+    summ.append("- Upload-Slots: " + ", ".join(
+        f"{stunde} Uhr {kapazitaeten.get(stunde, SLOT_KAPAZITAET_STANDARD)} Clips"
+        for stunde in slot_stunden()
+    ) + f" (Europe/Berlin), +{slot_versatz_minuten()} Minuten Versatz")
     if chosen:
         summ.append("")
         for nr, i in enumerate(chosen):
