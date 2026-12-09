@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:44:57+00:00",
+ "video_id": "jBpYM-8xWJo",
  "streamer": "ohnepixel",
  "vod_url": "https://www.twitch.tv/videos/2952001871",
  "title": "ohnepixel loses control in Fortnite chaos",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T19:00:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "jBpYM-8xWJo",
  "run_id": 48110575351,
  "clip": "6_ohnepixel_loses_control",
  "vod_id": "v2952001871"
