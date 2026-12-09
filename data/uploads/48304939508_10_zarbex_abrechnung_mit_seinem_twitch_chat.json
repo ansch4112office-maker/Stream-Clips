@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-09T15:47:34+00:00",
+ "video_id": "eRalbuzE0tY",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2952961763",
  "title": "zarbex: Abrechnung mit seinem Twitch-Chat",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-09T19:03:00Z",
  "variante": "v1-titel-hook",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-09",
- "youtube_id": null,
+ "youtube_id": "eRalbuzE0tY",
  "run_id": 48304939508,
  "clip": "10_zarbex_abrechnung_mit_seinem_twitch_chat",
  "vod_id": "v2952961763"
