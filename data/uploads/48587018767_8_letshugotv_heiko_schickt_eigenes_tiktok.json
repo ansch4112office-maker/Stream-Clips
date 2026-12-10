@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-10T17:24:52+00:00",
+ "video_id": "Wv1BqZpfGas",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2953908331",
  "title": "letshugotv: Heiko schickt eigenes TikTok für Buch Werbung",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-11T15:00:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-10",
- "youtube_id": null,
+ "youtube_id": "Wv1BqZpfGas",
  "run_id": 48587018767,
  "clip": "8_letshugotv_heiko_schickt_eigenes_tiktok",
  "vod_id": "v2953908331"
