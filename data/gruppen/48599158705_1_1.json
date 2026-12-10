@@ -360,6 +360,57 @@
     "publish_at": "2026-12-11T13:01:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "48304939508",
+   "clip": "9_zarbex_9_millionen_ingame_geld_verzockt",
+   "streamer": "zarbex",
+   "titel": "zarbex: 9 Millionen Ingame-Geld verzockt",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "d5qefkB6d8g",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-10T17:23:57+00:00",
+    "video_id": "d5qefkB6d8g",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2952961763",
+    "title": "zarbex: 9 Millionen Ingame-Geld verzockt",
+    "kind": "action",
+    "laenge": 60.1,
+    "start_abs": 21845.8,
+    "end_abs": 21905.9,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 9.03,
+     "punkte_text": 3.5,
+     "punkte_clip": 2.03,
+     "punkte_chat": 3.5,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 4,
+     "chat_factor": 8.9,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-11T13:02:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }

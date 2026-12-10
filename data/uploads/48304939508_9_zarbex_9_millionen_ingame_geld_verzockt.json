@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-10T17:23:57+00:00",
+ "video_id": "d5qefkB6d8g",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2952961763",
  "title": "zarbex: 9 Millionen Ingame-Geld verzockt",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-11T13:02:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-10",
- "youtube_id": null,
+ "youtube_id": "d5qefkB6d8g",
  "run_id": 48304939508,
  "clip": "9_zarbex_9_millionen_ingame_geld_verzockt",
  "vod_id": "v2952961763"
