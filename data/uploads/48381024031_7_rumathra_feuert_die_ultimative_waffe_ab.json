@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-10T17:20:28+00:00",
+ "video_id": "s2ZolRNsUxs",
  "streamer": "rumathra",
  "vod_url": "https://www.twitch.tv/videos/2953775615",
  "title": "rumathra feuert die ultimative Waffe ab",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-11T13:01:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-10",
- "youtube_id": null,
+ "youtube_id": "s2ZolRNsUxs",
  "run_id": 48381024031,
  "clip": "7_rumathra_feuert_die_ultimative_waffe_ab",
  "vod_id": "v2953775615"

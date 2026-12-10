@@ -309,6 +309,57 @@
     "publish_at": "2026-12-11T13:00:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "48381024031",
+   "clip": "7_rumathra_feuert_die_ultimative_waffe_ab",
+   "streamer": "rumathra",
+   "titel": "rumathra feuert die ultimative Waffe ab",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "s2ZolRNsUxs",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-10T17:20:28+00:00",
+    "video_id": "s2ZolRNsUxs",
+    "streamer": "rumathra",
+    "vod_url": "https://www.twitch.tv/videos/2953775615",
+    "title": "rumathra feuert die ultimative Waffe ab",
+    "kind": "action",
+    "laenge": 57.5,
+    "start_abs": 12654.0,
+    "end_abs": 12711.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 5.75,
+     "punkte_text": 4.0,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.75,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 5.32,
+     "loud_windows": 2,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-11T13:01:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }
