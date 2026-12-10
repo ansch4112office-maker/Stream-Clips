@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-10T17:07:28+00:00",
+ "video_id": "wkSe29BQ11Q",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2952961763",
  "title": "zarbex: Seine Katze leakt Stream-Daten",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-10T19:00:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-10",
- "youtube_id": null,
+ "youtube_id": "wkSe29BQ11Q",
  "run_id": 48304939508,
  "clip": "6_zarbex_seine_katze_leakt_stream_daten",
  "vod_id": "v2952961763"

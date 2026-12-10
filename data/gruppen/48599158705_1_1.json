@@ -1,0 +1,59 @@
+{
+ "workflow_run": "48599158705",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "48304939508",
+   "clip": "6_zarbex_seine_katze_leakt_stream_daten",
+   "streamer": "zarbex",
+   "titel": "zarbex: Seine Katze leakt Stream-Daten",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "wkSe29BQ11Q",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-10T17:07:28+00:00",
+    "video_id": "wkSe29BQ11Q",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2952961763",
+    "title": "zarbex: Seine Katze leakt Stream-Daten",
+    "kind": "reaktion",
+    "laenge": 33.0,
+    "start_abs": 9279.0,
+    "end_abs": 9312.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 10,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 9.62,
+     "punkte_text": 3.5,
+     "punkte_clip": 2.87,
+     "punkte_chat": 2.58,
+     "punkte_laut": 0.67,
+     "abzug": 0.0,
+     "clips": 4,
+     "clip_creators": 4,
+     "views": 24,
+     "chat_factor": 6.17,
+     "loud_peak": 2.59,
+     "loud_windows": 1,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "action",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-10T19:00:00Z",
+    "variante": "v2-intro-box"
+   }
+  }
+ ]
+}
