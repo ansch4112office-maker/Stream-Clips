@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-10T17:15:08+00:00",
+ "video_id": "C7JHLYOfDqw",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2952994486",
  "title": "papaplatte: Das Finale im Restaurant",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-10T19:04:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-10",
- "youtube_id": null,
+ "youtube_id": "C7JHLYOfDqw",
  "run_id": 48304926278,
  "clip": "6_papaplatte_die_finale_bewertung_im_resta",
  "vod_id": "v2952994486"
