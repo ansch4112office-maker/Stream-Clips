@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-11T18:39:24+00:00",
+ "video_id": "qOrSYi6t-h0",
  "streamer": "xrohat",
  "vod_url": "https://www.twitch.tv/videos/2954804630",
  "title": "xrohat: Schock über Alter des Zuschauers",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-11T19:04:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-11",
- "youtube_id": null,
+ "youtube_id": "qOrSYi6t-h0",
  "run_id": 48824345227,
  "clip": "7_xrohat_schock_ueber_alter_des_zuschauers",
  "vod_id": "v2954804630"
