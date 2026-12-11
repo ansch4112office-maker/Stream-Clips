@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-11T18:32:15+00:00",
+ "video_id": "LWntosmCTl0",
  "streamer": "ohnepixel",
  "vod_url": "https://www.twitch.tv/videos/2954578303",
  "title": "ohnepixel reacts to insane CS2 major clutch",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-11T19:00:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-11",
- "youtube_id": null,
+ "youtube_id": "LWntosmCTl0",
  "run_id": 48645795717,
  "clip": "1_ohnepixel_stream_highlight",
  "vod_id": "v2954578303"
