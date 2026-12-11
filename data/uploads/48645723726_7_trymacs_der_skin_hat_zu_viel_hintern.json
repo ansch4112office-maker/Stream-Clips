@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-11T18:44:01+00:00",
+ "video_id": "Q9sV-DSeAac",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2953797296",
  "title": "trymacs: Dieser Skin wackelt zu sehr",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-12T13:02:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-11",
- "youtube_id": null,
+ "youtube_id": "Q9sV-DSeAac",
  "run_id": 48645723726,
  "clip": "7_trymacs_der_skin_hat_zu_viel_hintern",
  "vod_id": "v2953797296"
