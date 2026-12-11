@@ -258,6 +258,57 @@
     "publish_at": "2026-12-11T19:04:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "48824367427",
+   "clip": "11_letshugotv_ometv_fan_erkennt_den_streame",
+   "streamer": "letshugotv",
+   "titel": "letshugotv: Blinzel, wenn du live bist!",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "wgFw8OFlzIY",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-11T18:40:16+00:00",
+    "video_id": "wgFw8OFlzIY",
+    "streamer": "letshugotv",
+    "vod_url": "https://www.twitch.tv/videos/2954790805",
+    "title": "letshugotv: Blinzel, wenn du live bist!",
+    "kind": "reaktion",
+    "laenge": 18.0,
+    "start_abs": 10278.5,
+    "end_abs": 10296.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 6.85,
+     "punkte_text": 3.5,
+     "punkte_clip": 1.2,
+     "punkte_chat": 3.65,
+     "punkte_laut": 1.0,
+     "abzug": 2.5,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 3,
+     "chat_factor": 6.21,
+     "loud_peak": 7.96,
+     "loud_windows": 4,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "gespraech",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-12T13:00:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }
