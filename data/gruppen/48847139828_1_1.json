@@ -105,6 +105,57 @@
     "publish_at": "2026-12-11T19:01:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "48824367427",
+   "clip": "6_letshugotv_wutanfall_in_fortnite",
+   "streamer": "letshugotv",
+   "titel": "letshugotv: Wutanfall in Fortnite",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "lCHCEHPWGDk",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-11T18:36:51+00:00",
+    "video_id": "lCHCEHPWGDk",
+    "streamer": "letshugotv",
+    "vod_url": "https://www.twitch.tv/videos/2954790805",
+    "title": "letshugotv: Wutanfall in Fortnite",
+    "kind": "reaktion",
+    "laenge": 41.0,
+    "start_abs": 15248.0,
+    "end_abs": 15289.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 11.41,
+     "punkte_text": 3.5,
+     "punkte_clip": 3.01,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 3,
+     "clip_creators": 3,
+     "views": 67,
+     "chat_factor": 8.25,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-11T19:02:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }

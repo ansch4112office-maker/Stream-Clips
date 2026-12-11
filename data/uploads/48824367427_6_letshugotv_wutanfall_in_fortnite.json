@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-11T18:36:51+00:00",
+ "video_id": "lCHCEHPWGDk",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2954790805",
  "title": "letshugotv: Wutanfall in Fortnite",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-11T19:02:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-11",
- "youtube_id": null,
+ "youtube_id": "lCHCEHPWGDk",
  "run_id": 48824367427,
  "clip": "6_letshugotv_wutanfall_in_fortnite",
  "vod_id": "v2954790805"
