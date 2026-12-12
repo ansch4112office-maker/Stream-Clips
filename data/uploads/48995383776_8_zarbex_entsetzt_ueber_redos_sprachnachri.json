@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-12T20:59:13+00:00",
+ "video_id": "EYRI0IlgLWE",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2955607087",
  "title": "zarbex: Entsetzt über Redos Sprachnachrichten-Preise",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-13T15:00:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-12",
- "youtube_id": null,
+ "youtube_id": "EYRI0IlgLWE",
  "run_id": 48995383776,
  "clip": "8_zarbex_entsetzt_ueber_redos_sprachnachri",
  "vod_id": "v2955607087"

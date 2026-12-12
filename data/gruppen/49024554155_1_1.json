@@ -156,6 +156,57 @@
     "publish_at": "2026-12-13T13:02:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "48995383776",
+   "clip": "8_zarbex_entsetzt_ueber_redos_sprachnachri",
+   "streamer": "zarbex",
+   "titel": "zarbex: Entsetzt über Redos Sprachnachrichten-Preise",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "EYRI0IlgLWE",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-12T20:59:13+00:00",
+    "video_id": "EYRI0IlgLWE",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2955607087",
+    "title": "zarbex: Entsetzt über Redos Sprachnachrichten-Preise",
+    "kind": "reaktion",
+    "laenge": 55.0,
+    "start_abs": 2494.5,
+    "end_abs": 2549.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 4.09,
+     "punkte_text": 3.5,
+     "punkte_clip": 0.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.59,
+     "abzug": 0.0,
+     "clips": 0,
+     "clip_creators": 0,
+     "views": 0,
+     "chat_factor": 0.0,
+     "loud_peak": 2.86,
+     "loud_windows": 5,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-13T15:00:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }
