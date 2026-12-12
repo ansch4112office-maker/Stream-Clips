@@ -1,0 +1,18 @@
+{
+ "workflow_run": "49010011776",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "48849369580",
+   "clip": "2_ohnepixel_stream_highlight",
+   "streamer": "ohnepixel",
+   "titel": "ohnepixel: Major Upset Reaction",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
