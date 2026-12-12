@@ -54,6 +54,57 @@
     "publish_at": "2026-12-13T13:00:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "48884966052",
+   "clip": "1_zarbex_zuschauer_highlight",
+   "streamer": "zarbex",
+   "titel": "zarbex: Duell-Fragen",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "MFkZ5AhDYGg",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-12T20:56:39+00:00",
+    "video_id": "MFkZ5AhDYGg",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2955761145",
+    "title": "zarbex: Duell-Fragen",
+    "kind": "reaktion",
+    "laenge": 37.3,
+    "start_abs": 2675.0,
+    "end_abs": 2712.3,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 3.09,
+     "punkte_text": 0.0,
+     "punkte_clip": 2.58,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.51,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 218,
+     "chat_factor": 0.0,
+     "loud_peak": 2.52,
+     "loud_windows": 4,
+     "start_geprueft": true,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-13T13:01:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }
