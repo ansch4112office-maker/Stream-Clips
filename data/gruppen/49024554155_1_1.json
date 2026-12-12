@@ -309,6 +309,57 @@
     "publish_at": "2026-12-13T15:02:00Z",
     "variante": "v2-intro-box"
    }
+  },
+  {
+   "run_id": "49002696913",
+   "clip": "6_trymacs_rant_ueber_den_boxsport",
+   "streamer": "trymacs",
+   "titel": "trymacs rant über den boxsport",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "3vp4mlTnJgM",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-12T21:04:36+00:00",
+    "video_id": "3vp4mlTnJgM",
+    "streamer": "trymacs",
+    "vod_url": "https://www.twitch.tv/videos/2955778187",
+    "title": "trymacs rant über den boxsport",
+    "kind": "reaktion",
+    "laenge": 51.0,
+    "start_abs": 6565.0,
+    "end_abs": 6616.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 8,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 6.42,
+     "punkte_text": 4.0,
+     "punkte_clip": 1.42,
+     "punkte_chat": 0.0,
+     "punkte_laut": 1.0,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 17,
+     "chat_factor": 0.0,
+     "loud_peak": 5.11,
+     "loud_windows": 10,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-13T17:00:00Z",
+    "variante": "v2-intro-box"
+   }
   }
  ]
 }

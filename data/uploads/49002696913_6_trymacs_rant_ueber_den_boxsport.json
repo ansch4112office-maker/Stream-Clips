@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-12T21:04:36+00:00",
+ "video_id": "3vp4mlTnJgM",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2955778187",
  "title": "trymacs rant über den boxsport",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-13T17:00:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-12",
- "youtube_id": null,
+ "youtube_id": "3vp4mlTnJgM",
  "run_id": 49002696913,
  "clip": "6_trymacs_rant_ueber_den_boxsport",
  "vod_id": "v2955778187"
