@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-12T21:00:22+00:00",
+ "video_id": "OViQrzzNqWY",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2955695519",
  "title": "letshugotv: Ausraster wegen Sauerkraut-Frage",
@@ -38,9 +38,9 @@
  },
  "publish_at": "2026-12-13T15:01:00Z",
  "variante": "v2-intro-box",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-12",
- "youtube_id": null,
+ "youtube_id": "OViQrzzNqWY",
  "run_id": 48992346402,
  "clip": "14_letshugotv_ausraster_wegen_sauerkraut_fr",
  "vod_id": "v2955695519"
