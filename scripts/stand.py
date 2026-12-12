@@ -26,14 +26,20 @@ VERSUCHE = "data/versuche.json"
 PROCESSED = "data/processed_vods.txt"
 UPLOADS_JSONL = "data/uploads.jsonl"
 
+# Letzter bekannter Upload-Stopp von YouTube (uploadLimitExceeded/quotaExceeded). Solange der
+# Zeitstempel juenger als UPLOAD_LIMIT_STUNDEN ist, wird weder ausgewaehlt noch gerendert.
+UPLOAD_LIMIT = "data/upload_limit.json"
+UPLOAD_LIMIT_STUNDEN = 12
+
 # Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
 # Neue Felder kommen hinten dazu: publish_at = geplante Veroeffentlichung (UTC) oder leer,
-# variante = Kennung der Titel-/Hook-Fassung. Aeltere Zeilen haben diese Felder nicht; Leser
-# behandeln das als "ohne (alt)" bzw. "nicht geplant".
+# variante = Kennung der Titel-/Hook-Fassung, spiel = von Gemini erkanntes Spiel (oder leer).
+# Aeltere Zeilen haben diese Felder nicht; Leser behandeln das als "ohne (alt)" bzw.
+# "nicht geplant" bzw. "Spiel unbekannt".
 ROW_FIELDS = [
     "uploaded_at", "video_id", "streamer", "vod_url", "title", "kind", "laenge",
     "start_abs", "end_abs", "untertitel", "privacy", "score", "einzelnoten", "signale",
-    "publish_at", "variante",
+    "publish_at", "variante", "spiel",
 ]
 
 # Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in
@@ -174,6 +180,51 @@ def write_json(path, data):
 
 def testlauf():
     return os.environ.get("TESTLAUF", "").strip().lower() == "true"
+
+
+# ---------- Upload-Limit: Zeitstempel in data/upload_limit.json ----------
+
+def upload_limit_grund(jetzt=None):
+    """Text, solange das Upload-Limit gilt, sonst "".
+
+    data/upload_limit.json entsteht, wenn YouTube uploadLimitExceeded oder quotaExceeded meldet.
+    Der Eintrag gilt UPLOAD_LIMIT_STUNDEN Stunden ab seinem Zeitstempel. Fehlt die Datei, ist sie
+    kaputt oder ist der Zeitstempel aelter, ist das Limit vorbei (dann "").
+    """
+    d = read_json(UPLOAD_LIMIT, None)
+    if not isinstance(d, dict):
+        return ""
+    zeit = parse_iso(d.get("zeit") or d.get("timestamp"))
+    if not zeit:
+        return ""
+    jetzt = jetzt or datetime.now(timezone.utc)
+    ende = zeit + timedelta(hours=UPLOAD_LIMIT_STUNDEN)
+    if ende <= jetzt:
+        return ""
+    rest = (ende - jetzt).total_seconds() / 3600
+    return (f"Upload-Limit seit {zeit.isoformat(timespec='seconds')} gesetzt, "
+            f"noch {rest:.1f} h gesperrt")
+
+
+def upload_limit_setzen(grund):
+    """Schreibt data/upload_limit.json mit dem aktuellen Zeitstempel. Committen macht der Aufrufer."""
+    write_json(UPLOAD_LIMIT, {
+        "zeit": iso_now(),
+        "grund": kurz(grund, 300),
+        "stunden": UPLOAD_LIMIT_STUNDEN,
+    })
+    return UPLOAD_LIMIT
+
+
+def git_pull(timeout=180):
+    """Holt den neuesten main-Stand (pull --rebase). Gibt True zurueck, wenn es geklappt hat."""
+    _git_config_once()
+    r = sh(["git", "pull", "--rebase", "--autostash", "origin", "main"], timeout=timeout)
+    if r.returncode != 0:
+        sh(["git", "rebase", "--abort"])
+        print("git pull fehlgeschlagen:", kurz(r.stderr or r.stdout))
+        return False
+    return True
 
 
 def summary(markdown):

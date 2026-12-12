@@ -52,13 +52,13 @@ CHAT_MIN_RATIO = float(os.environ.get("CHAT_MIN_RATIO", "3"))
 CHAT_WEIGHT = float(os.environ.get("CHAT_WEIGHT", "1.4"))
 LAUT_WEIGHT = float(os.environ.get("LAUT_WEIGHT", "0.5"))
 ZONE_PAD = 45  # Sekunden Kontext um jedes Signal
-MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15, 60, 90  # Sekunden, 90 nur mit braucht_ueberlaenge
+MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15, 45, 90  # Sekunden, 90 nur mit braucht_ueberlaenge
 LEAD, TAIL = 0.5, 1.0  # Luft vor dem ersten und nach dem letzten Wort
 MIN_MATCH = 0.6  # so aehnlich muessen abgeschriebene Woerter und Transkript mindestens sein
 SEARCH = 25  # Sekunden um die Zeitangabe von Gemini herum wird nach den Woertern gesucht
 TALK_KINDS = {"story", "gespraech"}  # Erzaehlen und Reden: wird abgewertet
 ACTION_KINDS = {"action", "reaktion"}
-TOP_MAX_LEN = 60  # so lang ist der Zeitraum eines Top-Zuschauermoments hoechstens
+TOP_MAX_LEN = 45  # so lang ist der Zeitraum eines Top-Zuschauermoments hoechstens
 STRONG_CLIP = 1.8  # ab so vielen Clip-Punkten gibt es keinen Abzug fuer ungepruefte Zeiten
 STRONG_CHAT = 5.0  # ab so starker Chat-Spitze ebenfalls nicht
 

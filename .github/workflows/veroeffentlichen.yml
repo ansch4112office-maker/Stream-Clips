@@ -37,23 +37,24 @@ env:
   # FINAL_WHISPER_LANG wird hier absichtlich nicht gesetzt: daily_publish.py setzt sie pro Clip
   # aus NAME.json ("sprache", erkannt von analyze.py), damit keine feste Sprache die Erkennung
   # ueberschreibt.
-  MAX_UPLOADS: "10"
+  MAX_UPLOADS: "6"
   MAX_PER_STREAMER: "3"
   # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
   # im Job "auswahl" (je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von
   # SLOT_VERSATZ_MIN Minuten), damit die parallelen Gruppen keine Zeit doppelt belegen.
   SLOT_STUNDEN: "14,16,18,20"
-  # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 3,
-  # 16 Uhr 3, 18 Uhr 4, 20 Uhr 5 Clips (zusammen 15 pro Tag). Fehlende oder unbrauchbare Werte
-  # bekommen 3, mit einer Warnung im Log.
-  SLOT_KAPAZITAET: "3,3,4,5"
+  # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 1,
+  # 16 Uhr 1, 18 Uhr 2, 20 Uhr 2 Clips (zusammen 6 pro Tag, wie MAX_UPLOADS). Fehlende oder
+  # unbrauchbare Werte bekommen 1, mit einer Warnung im Log.
+  SLOT_KAPAZITAET: "1,1,2,2"
   # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02, 18:03. Ungueltige Werte
   # (keine ganze Zahl, kleiner als 0) bekommen 1, mit einer Warnung im Log.
   SLOT_VERSATZ_MIN: "1"
-  # Kennung der Fassung: Intro mit weissem Hook-Kasten, Untertitel mit lila Wort-Kasten in
-  # Montserrat ExtraBold, Facecam je Clip neu gesucht. Landet in jeder Upload-Datei und in
-  # uploads.jsonl, damit views.py die neue Fassung gegen die alten Uploads vergleichen kann.
-  VARIANTE: ${{ vars.VARIANTE || 'v2-intro-box' }}
+  # Grundkennung der Fassung. Dazu kommt "-intro" oder "-ohne-intro": die Haelfte der Clips
+  # bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname). Der ganze Wert
+  # landet in jeder Upload-Datei und in uploads.jsonl (v3-intro bzw. v3-ohne-intro), damit views.py
+  # die Fassungen gegen die alten Uploads vergleichen kann.
+  VARIANTE: ${{ vars.VARIANTE || 'v3' }}
   TESTLAUF: ${{ github.event.inputs.testlauf }}
 
 jobs:
@@ -128,7 +129,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg
           # Pillow zeichnet den weissen Kasten mit dem Hook-Text im Intro; die Schrift
           # (Montserrat ExtraBold + Lizenz) liegt im Repo unter assets/fonts.
-          pip install pillow google-api-python-client google-auth faster-whisper
+          # av<19: PyAV 19 hat metadata_errors aus av.open entfernt, faster-whisper 1.2.1 ruft es
+          # aber auf. Mit av 19 bricht das Transkribieren ab, deshalb hier festgehalten.
+          pip install pillow google-api-python-client google-auth faster-whisper "av<19"
           # Die Schrift liegt im Repo und wird per fontsdir geladen. Zusaetzlich in den
           # Schrift-Cache des Runners, damit fontconfig die Familie sicher findet.
           mkdir -p ~/.local/share/fonts

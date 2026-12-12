@@ -41,7 +41,8 @@ MAX_WORDS = int(os.environ.get("SUB_WORDS", "3"))
 BOX = os.environ.get("SUB_BOX", "B26BFF").strip().lstrip("#")
 BOX_PAD = int(os.environ.get("SUB_BOX_PAD", "18"))
 PAUSE = 0.6  # ab dieser Pause (Sekunden) beginnt eine neue Einblendung
-MAX_CHARS = 22  # laengere Einblendungen passen nicht mehr in die Bildbreite
+MAX_CHARS = 16  # laengere Einblendungen passen nicht mehr in die Bildbreite
+MAX_BREITE = 960  # so breit darf eine Einblendung hoechstens werden (1080 px Bildbreite)
 BILD_W = 1080
 
 if not re.fullmatch(r"[0-9A-Fa-f]{6}", BOX):
@@ -132,6 +133,25 @@ def clean(w):
     return w.strip().upper()
 
 
+def breite(text):
+    """Tatsaechliche Breite des Textes in Pixeln (wie libass ihn malt), 0 ohne Schriftmessung."""
+    if schrift is None:
+        return 0.0
+    return schrift.getlength(text) * R
+
+
+def zu_breit(text):
+    """True, wenn eine Einblendung zu viele Zeichen hat oder breiter als MAX_BREITE waere.
+
+    Die Zeichenzahl ist die grobe Grenze; die gemessene Breite bricht frueher um, wenn breite
+    Buchstaben (W, M) zusammenkommen. Beides gilt auch fuer ein einzelnes langes Wort.
+    """
+    if len(text) > MAX_CHARS:
+        return True
+    b = breite(text)
+    return b > 0 and b > MAX_BREITE
+
+
 if not words:
     print("Keine Wortzeiten im Clip, keine Untertitel.")
     sys.exit(0)
@@ -147,12 +167,27 @@ for w in words:
         gap = w["start"] - cur[-1]["end"]
         joined = " ".join(x["text"] for x in cur) + " " + text
         ends_sentence = re.search(r"[.!?]$", cur[-1]["text"]) is not None
-        if gap > PAUSE or len(cur) >= MAX_WORDS or len(joined) > MAX_CHARS or ends_sentence:
+        if gap > PAUSE or len(cur) >= MAX_WORDS or zu_breit(joined) or ends_sentence:
             groups.append(cur)
             cur = []
     cur.append({"text": text, "start": w["start"], "end": w["end"]})
 if cur:
     groups.append(cur)
+
+
+def gruppen_groesse(g):
+    """Schriftgroesse fuer eine Einblendung.
+
+    Normal ist es GROESSE. Ist eine Einblendung mit nur einem Wort trotz Umbruch breiter als
+    MAX_BREITE, wird genau dieses Wort kleiner gesetzt, damit nichts aus dem Bild laeuft.
+    """
+    if len(g) != 1:
+        return GROESSE
+    b = breite(g[0]["text"])
+    if b <= MAX_BREITE or not b:
+        return GROESSE
+    groesse = int(GROESSE * MAX_BREITE / b)
+    return max(40, min(GROESSE, groesse))
 
 
 def ts(sec):
@@ -189,28 +224,29 @@ def runde_ecken(w, h, r):
     )
 
 
-def kasten(g, aktiv):
+def kasten(g, aktiv, faktor=1.0):
     """(x, y, w, h) des Kastens hinter dem aktiven Wort, oder None ohne Schrift.
 
     Alle Breiten sind mit R auf die tatsaechlich gemalte Breite umgerechnet, damit der Kasten
-    unabhaengig von der Skalierung von libass genau hinter dem Wort sitzt.
+    unabhaengig von der Skalierung von libass genau hinter dem Wort sitzt. faktor verkleinert
+    alles mit, wenn eine Einblendung kleiner gesetzt ist.
     """
     if schrift is None:
         return None
-    breiten = [schrift.getlength(x["text"]) * R for x in g]
-    leer = schrift.getlength(" ") * R
+    breiten = [schrift.getlength(x["text"]) * R * faktor for x in g]
+    leer = schrift.getlength(" ") * R * faktor
     gesamt = sum(breiten) + leer * (len(g) - 1)
     links = (BILD_W - gesamt) / 2
     versatz = sum(breiten[:aktiv]) + leer * aktiv
     bbox = schrift.getbbox("Ag")
-    text_h = (bbox[3] - bbox[1]) * R
+    text_h = (bbox[3] - bbox[1]) * R * faktor
     w = breiten[aktiv] + 2 * BOX_PAD
     h = text_h + 2 * BOX_PAD
     x = links + versatz - BOX_PAD
     if w > BILD_W - 20 or w <= 0:
         return None
     # libass setzt die Zeile etwas tiefer, als die Buchstaben sitzen: Kasten entsprechend heben
-    return x, SUB_Y - h / 2 - 0.10 * SIZE, w, h
+    return x, SUB_Y - h / 2 - 0.10 * SIZE * faktor, w, h
 
 
 def render(g):
@@ -227,6 +263,10 @@ for i, g in enumerate(groups):
         group_end = min(group_end, groups[i + 1][0]["start"] - t0)
     group_end = min(group_end, t1 - t0)
     text = render(g)
+    groesse = gruppen_groesse(g)
+    faktor = groesse / GROESSE if GROESSE else 1.0
+    # Nur wenn das Wort kleiner gesetzt ist, braucht die Zeile eine eigene Schriftgroesse.
+    fs = f"\\fs{groesse}" if groesse != GROESSE else ""
 
     for k, x in enumerate(g):
         start = x["start"] - t0
@@ -236,7 +276,7 @@ for i, g in enumerate(groups):
             start = max(start, 0.0)
         if end - start < 0.08:
             end = start + 0.08
-        kasten_xy = kasten(g, k)
+        kasten_xy = kasten(g, k, faktor)
         if kasten_xy:
             bx, by, bw, bh = kasten_xy
             # Ebene unter dem Text: erst der Kasten, dann die Woerter
@@ -247,7 +287,7 @@ for i, g in enumerate(groups):
             )
         lines.append(
             f"Dialogue: 0,{ts(start)},{ts(end)},Default,,0,0,0,,"
-            f"{{\\pos({BILD_W // 2},{SUB_Y})}}{text}\n"
+            f"{{\\pos({BILD_W // 2},{SUB_Y}){fs}}}{text}\n"
         )
         n_events += 1
 

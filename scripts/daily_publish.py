@@ -25,9 +25,14 @@ gruppe:
   Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache";
   fehlt sie, ist sie leer oder "unbekannt", bleibt sie leer und Whisper erkennt die Sprache selbst;
   bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Jeder
-  YouTube-Titel bekommt am Ende die festen Hashtags " #Clip #Twitch #Viral #ViralClips" und bleibt
-  insgesamt hoechstens 100 Zeichen lang; vorhandene Hashtags fliegen vorher raus. Beschreibung und
-  das Feld "title" in uploads.jsonl bleiben ohne diese Hashtags. Vor jedem Upload wird
+  YouTube-Titel bekommt am Ende #<streamer> und #<spiel> (fehlt das Spiel, nur #<streamer>) und
+  bleibt insgesamt hoechstens 100 Zeichen lang; vorhandene Hashtags fliegen vorher raus.
+  Die Beschreibung nennt Hook, Streamer und Spiel, den ganzen Stream mit Sprungmarke aus
+  start_abs und den Kanal; fehlende Werte lassen die Zeile bzw. den Hashtag weg.
+  Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname);
+  die Variante heisst dann "v3-intro" bzw. "v3-ohne-intro". Vor jedem Rendern wird git pull
+  gemacht; ist data/upload_limit.json juenger als 12 h, rendert die Gruppe nicht und der Lauf
+  bleibt pending. Vor jedem Upload wird
   data/uploads/<run_id>_<clip>.json mit Status "laeuft" committet und gepusht; klappt der Push nicht, wird nicht hochgeladen. Nach
   Erfolg Status "fertig" mit YouTube-ID. Klar abgelehnte Uploads werden gemeldet und die
   laeuft-Datei entfernt; bei quotaExceeded/uploadLimitExceeded hoert die Gruppe auf. Ist unklar,
@@ -43,24 +48,25 @@ gruppe:
   data/uploads.jsonl schreibt nur der Job abschluss.
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
-Optional: MAX_UPLOADS (Standard 10, im Workflow 10), MAX_PER_STREAMER (Standard 3),
+Optional: MAX_UPLOADS (Standard 6, im Workflow 6), MAX_PER_STREAMER (Standard 3),
           PRIVACY (Standard public),
           SLOT_STUNDEN (Standard "14,16,18,20", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
           Gewinner.
-          SLOT_KAPAZITAET (Standard "3,3,4,5", kommagetrennt in derselben Reihenfolge wie
+          SLOT_KAPAZITAET (Standard "1,1,2,2", kommagetrennt in derselben Reihenfolge wie
           SLOT_STUNDEN): hoechstens so viele Clips je Slot. Fehlende oder unbrauchbare Werte
-          bekommen 3, mit einer Warnung im Log. Ein Platz, der weniger als 20 Minuten in der
+          bekommen 1, mit einer Warnung im Log. Ein Platz, der weniger als 20 Minuten in der
           Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als vorbei (dann der
           naechste, notfalls am Folgetag); ist ein Slot voll, geht es zum naechsten Slot.
           SLOT_VERSATZ_MIN (Standard 1): jeder weitere Clip im selben Slot rueckt um so viele
           Minuten weiter (18:00, 18:01, 18:02, ...). Unbrauchbare Werte (keine ganze Zahl, kleiner
           als 0) bekommen 1, mit einer Warnung im Log.
-          VARIANTE (Standard "v2-intro-box"): Kennung der Fassung (Titel, Intro-Kasten,
-          Untertitel mit lila Wort-Kasten, Facecam je Clip), landet in der Upload-Datei und in der
-          Zeile fuer data/uploads.jsonl.
+          VARIANTE (Standard "v3"): Grundkennung der Fassung. Dazu kommt "-intro" oder
+          "-ohne-intro", je nachdem, ob dieser Clip ein Intro bekommt. Der Wert landet in der
+          Upload-Datei und in der Zeile fuer data/uploads.jsonl.
           TESTLAUF ("true": nichts hochladen, nichts am Stand aendern), GRUPPE_NR (nur fuer den Namen)
 """
 import glob
+import hashlib
 import json
 import os
 import re
@@ -72,18 +78,17 @@ import stand
 from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "10"))
+MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "6"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
-VARIANTE = os.environ.get("VARIANTE", "v2-intro-box").strip() or "v2-intro-box"
+VARIANTE = os.environ.get("VARIANTE", "v3").strip() or "v3"
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18,20")
-SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "3,3,4,5")
-SLOT_KAPAZITAET_STANDARD = 3  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
+SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "1,1,2,2")
+SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
 SLOT_VERSATZ_MIN = os.environ.get("SLOT_VERSATZ_MIN", "1")
 SLOT_VERSATZ_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Versatz-Werte
 SLOT_VORLAUF_MIN = 20   # ein Clip-Termin muss so weit vorn liegen, sonst ist der Platz vorbei
 PUBLISH_VORLAUF_MIN = 10  # weniger Vorlauf beim Upload = sofort oeffentlich statt geplant
-HASHTAGS = " #Clip #Twitch #Viral #ViralClips"
 YT_TITLE_MAX = 100  # laenger darf ein YouTube-Titel nicht sein
 AUSWAHL_JSON = "auswahl.json"
 YT_PFLICHT = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
@@ -112,20 +117,116 @@ def title_of(base, meta):
     return title or "Twitch Clip"
 
 
-def youtube_titel(titel):
-    """Titel fuer YouTube: vorhandene Hashtags raus, feste Hashtags hinten dran.
+def hashtag(wert):
+    """Ein brauchbarer YouTube-Hashtag aus Streamer oder Spiel, oder "" wenn nichts uebrig bleibt.
+
+    YouTube erlaubt in Hashtags keine Leerzeichen und keine Sonderzeichen. Aus "GTA V" wird
+    deshalb "#GTAV".
+    """
+    text = "".join(ch for ch in str(wert or "") if ch.isalnum())
+    return f"#{text}" if text else ""
+
+
+def youtube_titel(titel, streamer="", spiel=""):
+    """Titel fuer YouTube: vorhandene Hashtags raus, #<streamer> und #<spiel> hinten dran.
 
     Der ganze Titel bleibt hoechstens 100 Zeichen lang. Gekuerzt wird nur der Text davor, an einer
-    Wortgrenze; die Hashtags bleiben immer vollstaendig.
+    Wortgrenze; die Hashtags bleiben immer vollstaendig. Fehlt das Spiel, faellt sein Hashtag weg;
+    fehlt auch der Streamer, bleibt der Titel ohne Hashtags.
     """
     text = re.sub(r"(?:^|\s)#\S+", " ", str(titel or ""))
     text = re.sub(r"\s+", " ", text).strip()
-    frei = YT_TITLE_MAX - len(HASHTAGS)
+    tags = [t for t in (hashtag(streamer), hashtag(spiel)) if t]
+    hinten = (" " + " ".join(tags)) if tags else ""
+    frei = YT_TITLE_MAX - len(hinten)
     if len(text) > frei:
         schnitt = text.rfind(" ", 0, frei + 1)
         text = (text[:schnitt] if schnitt > 0 else text[:frei]).rstrip(" ,;:-")
-    return text + HASHTAGS if text else HASHTAGS.strip()
+    if not text:
+        return hinten.strip()
+    return text + hinten
 
+
+def zeitmarke(start_abs):
+    """Sprungmarke fuer Twitch ("?t=1h2m3s") oder "" wenn start_abs fehlt oder unbrauchbar ist."""
+    try:
+        sekunden = int(float(start_abs))
+    except (TypeError, ValueError):
+        return ""
+    if sekunden < 0:
+        return ""
+    std, rest = divmod(sekunden, 3600)
+    minuten, sek = divmod(rest, 60)
+    return f"{std}h{minuten}m{sek}s"
+
+
+def beschreibung(hook_text, streamer, spiel, vod_url, start_abs):
+    """Beschreibung fuer YouTube. Fehlende Werte lassen die Zeile bzw. den Hashtag weg.
+
+    Format:
+      {hook_text} 👀
+      {Streamer} in {Spiel}
+
+      Ganzer Stream: {vod_url}?t={marke}   (aus start_abs)
+      Kanal: twitch.tv/{streamer}
+
+      #{streamer} #{spiel} #shorts
+    """
+    hook = str(hook_text or "").strip()
+    streamer = str(streamer or "").strip()
+    spiel = str(spiel or "").strip()
+    bloecke = []
+    if hook:
+        bloecke.append(f"{hook} 👀")
+    if streamer and spiel:
+        bloecke.append(f"{streamer} in {spiel}")
+    elif streamer:
+        bloecke.append(streamer)
+    elif spiel:
+        bloecke.append(spiel)
+
+    zeilen = []
+    url = str(vod_url or "").strip()
+    if url:
+        marke = zeitmarke(start_abs)
+        zeilen.append(f"Ganzer Stream: {url}" + (f"?t={marke}" if marke else ""))
+    if streamer:
+        zeilen.append(f"Kanal: twitch.tv/{streamer}")
+    if zeilen:
+        bloecke.append("\n".join(zeilen))
+
+    tags = [hashtag(streamer), hashtag(spiel), "#shorts"]
+    tags = [t for t in tags if t]
+    if tags:
+        bloecke.append(" ".join(tags))
+    return "\n\n".join(bloecke)
+
+
+def clip_hash(run_id, clip):
+    """Fester Hash aus Lauf und Clipname (fuer den Intro-Test)."""
+    return hashlib.sha256(f"{run_id}/{clip}".encode("utf-8")).hexdigest()
+
+
+def intro_verteilung(paare):
+    """Die Clips, die ein Intro bekommen: die Haelfte, fest per Hash aus Lauf und Clipname.
+
+    Die Clips werden nach ihrem Hash sortiert; die erste Haelfte (aufgerundet) bekommt ein Intro,
+    die zweite nicht. Damit ist die Aufteilung bei jedem Lauf dieselbe (gleicher Hash = gleiche
+    Entscheidung) und pro Auswahl wirklich halbe/halbe. paare sind (run_id, clip)-Paare.
+    """
+    sortiert = sorted(((str(r), str(c)) for r, c in paare), key=lambda rc: clip_hash(*rc))
+    anzahl = -(-len(sortiert) // 2)
+    return {tuple(x) for x in sortiert[:anzahl]}
+
+
+def intro_gewuenscht(run_id, clip):
+    """Rueckfall ohne Auswahl-Daten: Intro nur bei geradem Hash (etwa die Haelfte der Clips)."""
+    return int(clip_hash(run_id, clip), 16) % 2 == 0
+
+
+def varianten_name(mit_intro):
+    """"v3-intro" bzw. "v3-ohne-intro" (VARIANTE ist die Grundkennung)."""
+    return f"{VARIANTE}-intro" if mit_intro else f"{VARIANTE}-ohne-intro"
 
 # ---------- Upload-Slots ueber den Tag ----------
 
@@ -418,9 +519,25 @@ def gemini_ranking(cands, frei):
                 f"Pointe {n.get('pointe')}, Emotion {n.get('emotion')}"
             )
 
+        def zuschauer_text(c):
+            """Zuschauer-Signale eines Clips lesbar machen (Chat, Clips, Personen, Views)."""
+            s = c.get("signale") or {}
+            teile = []
+            chat = float(s.get("chat_factor") or 0)
+            if chat > 0:
+                teile.append(f"Chat x{chat:.1f}")
+            if int(s.get("clips") or 0) > 0:
+                teile.append(f"{int(s.get('clips'))} Zuschauer-Clips")
+            if int(s.get("clip_creators") or 0) > 0:
+                teile.append(f"{int(s.get('clip_creators'))} Personen")
+            if int(s.get("views") or 0) > 0:
+                teile.append(f"{int(s.get('views'))} Views")
+            return ", ".join(teile) or "keine Zuschauer-Signale"
+
         listing = "\n".join(
             f"{c['id']}: [{c['streamer']}] \"{c['title']}\" ({c['kind']}, {c['laenge']} s, "
-            f"Score {c['score']:.0f}, {noten_text(c)}) {c['reason']}"
+            f"Score {c['score']:.0f}, {noten_text(c)}; Zuschauer: {zuschauer_text(c)}) "
+            f"{c['reason']}"
             for c in cands
         )
         prompt = f"""Du bist Chefredakteur eines YouTube-Shorts-Kanals mit Twitch-Highlights.
@@ -428,6 +545,13 @@ Unten stehen die Clips von heute. Waehle die {frei} besten, bei denen ein Fremde
 Scrollen haengen bleibt (Action, laute Reaktion, klare Pointe). Achte auf Abwechslung: nicht alles vom
 selben Streamer, nicht dreimal dieselbe Art von Moment. Gib die ids in der Reihenfolge von
 bestem zu schwaechstem Clip zurueck, hoechstens {frei}.
+
+Zu jedem Clip stehen die Zuschauer-Signale: Chat-Faktor (wie stark der Chat dort anschwoll),
+Zahl der Zuschauer-Clips (wie viele verschiedene Zuschauer dort selbst einen Clip erstellt haben),
+Zahl der Personen dahinter und die Views dieser Zuschauer-Clips. Diese Signale sind echte Reaktionen
+von Zuschauern. Sie zaehlen MEHR als deine eigenen Noten (Hook, Verstaendlich, Pointe, Emotion) und
+mehr als der Score. Ein Clip mit vielen Personen, vielen Views oder starkem Chat schlaegt einen Clip,
+der nur bei dir gut benotet ist. Einzelne Signale koennen fehlen; dann zaehlen die uebrigen.
 
 {listing}
 """
@@ -445,8 +569,20 @@ bestem zu schwaechstem Clip zurueck, hoechstens {frei}.
     return by_score, "Score"
 
 
+def gruppen_anzahl(anzahl_clips):
+    """So viele parallele Gruppen: min(5, ceil(Clips / 2)), mindestens 1.
+
+    Zwei Clips je Gruppe, damit das Rendern wirklich parallel laeuft und keine Gruppe fast leer
+    bleibt. Bei 0 Clips gibt es trotzdem eine (leere) Gruppe, weil die Workflow-Matrix sonst leer
+    waere.
+    """
+    if anzahl_clips <= 0:
+        return 1
+    return min(5, max(1, -(-anzahl_clips // 2)))
+
+
 def verteile(ids, cands, zeiten=None):
-    """Gewinner reihum nach Rang auf hoechstens 5 Gruppen (je hoechstens 10).
+    """Gewinner reihum nach Rang auf min(5, ceil(Clips/2)) Gruppen verteilen.
 
     Die Upload-Zeit wird hier EINMAL fuer alle Gewinner vergeben (nach Rang, fruehester freier
     Slot zuerst), damit die parallelen Gruppen keine Zeit doppelt belegen. Sie steht als
@@ -456,7 +592,10 @@ def verteile(ids, cands, zeiten=None):
         return []
     if zeiten is None:
         zeiten = slot_zeiten(len(ids))
-    anzahl = min(5, max(1, -(-len(ids) // 10)))
+    anzahl = gruppen_anzahl(len(ids))
+    # Intro-Test: feste Haelfte mit Intro, die andere ohne. Die Entscheidung steht im Eintrag,
+    # damit alle Gruppen sie gleich lesen.
+    mit_intro = intro_verteilung([(cands[i]["run_id"], cands[i]["clip"]) for i in ids])
     gruppen = [[] for _ in range(anzahl)]
     for rang, i in enumerate(ids):
         c = cands[i]
@@ -467,11 +606,29 @@ def verteile(ids, cands, zeiten=None):
             "vod_id": c["vod_id"],
             "vod_url": c["vod_url"],
             "publish_at": zeiten[rang] if rang < len(zeiten) else None,
+            "intro": (str(c["run_id"]), c["clip"]) in mit_intro,
         })
     return [{"nr": nr, "clips": clips} for nr, clips in enumerate(gruppen, 1)]
 
 
 def auswahl():
+    # Vor der Auswahl den neuesten Stand holen: andere Gruppen koennen das Upload-Limit gesetzt
+    # haben, waehrend dieser Lauf lief.
+    if not stand.git_pull():
+        print("git pull fehlgeschlagen, Auswahl laeuft mit dem lokalen Stand weiter.")
+    gesperrt = stand.upload_limit_grund()
+    if gesperrt:
+        # Kein Upload moeglich: nichts waehlen, damit die Laeufe pending bleiben und die Clips
+        # beim naechsten Lauf (nach Ablauf der 12 h) noch da sind.
+        print("Keine Auswahl:", gesperrt)
+        stand.write_json(AUSWAHL_JSON, {"anzahl": 0, "gruppen": [], "gewaehlt": [],
+                                       "upload_limit": gesperrt})
+        stand.summary(
+            "## Auswahl\n\nKeine Auswahl: " + gesperrt + ".\n\n"
+            "Die Laeufe bleiben pending, es wird nichts gerendert und nichts hochgeladen.\n"
+        )
+        return 0
+
     collect = stand.read_json("collect.json", {})
     laeufe = collect.get("laeufe", []) if isinstance(collect, dict) else []
     laeufe = [l for l in laeufe if isinstance(l, dict) and l.get("run_id")]
@@ -552,7 +709,8 @@ def auswahl():
     summ.append(f"- Kandidaten: {len(cands)}" + (f" ({len(skipped)} ohne Pruefung uebersprungen)" if skipped else ""))
     if verfallen:
         summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
-    summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt")
+    summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt "
+                f"(min(5, Clips/2))")
     kapazitaeten = slot_kapazitaeten()
     summ.append("- Upload-Slots: " + ", ".join(
         f"{stunde} Uhr {kapazitaeten.get(stunde, SLOT_KAPAZITAET_STANDARD)} Clips"
@@ -580,12 +738,15 @@ def auswahl():
 
 # ---------- Gruppe: Endfassung bauen und hochladen ----------
 
-def youtube_upload(datei, titel, streamer, publish_at=""):
+def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text="", vod_url="",
+                   start_abs=None):
     """Laedt hoch. Gibt (status, video_id, grund) zurueck:
        hochgeladen | abgelehnt | quota | auth | unklar
 
-    publish_at ist die Slot-Zeit aus auswahl.json. Liegt sie weit genug in der Zukunft, wird der
-    Clip privat hochgeladen und von YouTube zur Slot-Zeit veroeffentlicht; sonst gilt PRIVACY.
+    Titel und Beschreibung entstehen aus Titel, Streamer, Spiel, Hook-Text, VOD-Link und
+    start_abs (Sprungmarke). publish_at ist die Slot-Zeit aus auswahl.json. Liegt sie weit genug
+    in der Zukunft, wird der Clip privat hochgeladen und von YouTube zur Slot-Zeit
+    veroeffentlicht; sonst gilt PRIVACY.
 
     Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
     abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
@@ -607,11 +768,13 @@ def youtube_upload(datei, titel, streamer, publish_at=""):
     if geplant:
         # Geplant: privat hochladen, YouTube veroeffentlicht zur Slot-Zeit.
         status.update({"privacyStatus": "private", "publishAt": geplant})
+    tags = [t for t in (tag, hashtag(spiel).lstrip("#")) if t]
+    tags += ["Clips", "Twitch", "Shorts"]
     body = {
         "snippet": {
-            "title": youtube_titel(titel),
-            "description": f"{titel}\n\n#{tag} #Clips #Twitch #viral #Shorts\n\nQuelle: https://www.twitch.tv/{streamer}",
-            "tags": [tag, "Clips", "Twitch", "viral", "Shorts"],
+            "title": youtube_titel(titel, streamer, spiel),
+            "description": beschreibung(hook_text, streamer, spiel, vod_url, start_abs),
+            "tags": tags,
             "categoryId": "20",
         },
         "status": status,
@@ -677,6 +840,7 @@ def gruppe(datei):
         "testlauf": lauf_test,
         "clips": [],
     }
+    grund_stopp = ""
     ergebnis_pfad = os.path.join(
         stand.GRUPPEN_DIR, f"{ergebnis['workflow_run']}_{ergebnis['attempt']}_{nr}.json"
     )
@@ -709,6 +873,16 @@ def gruppe(datei):
                     "status": status, "untertitel": bool(untertitel), "video_id": video_id,
                     "grund": grund}
 
+        # Vor jedem Rendern den neuesten Stand holen und pruefen, ob YouTube das Upload-Limit
+        # gemeldet hat. Dann wird nichts gerendert: der Lauf bleibt pending.
+        if not stand.git_pull():
+            print("git pull fehlgeschlagen, pruefe das Upload-Limit am lokalen Stand.")
+        gesperrt = stand.upload_limit_grund()
+        if gesperrt:
+            print("Upload-Limit aktiv, Gruppe hoert auf:", gesperrt)
+            grund_stopp = gesperrt
+            break
+
         meta, grund = read_meta(base)
         if grund:
             print(f"wird nicht hochgeladen ({grund}): {base}")
@@ -737,18 +911,32 @@ def gruppe(datei):
 
         datei, untertitel = base + ".mp4", False
         src, face, final = base + "_src.mp4", base + "_facecam.json", base + "_final.mp4"
+        # Intro-Test: feste Haelfte mit Intro, die andere ohne (steht in auswahl.json; fehlt das
+        # Feld, entscheidet der Hash). Der Hook-Text und das erkannte Spiel kommen aus NAME.json
+        # (= review.json).
+        mit_intro = e.get("intro")
+        if not isinstance(mit_intro, bool):
+            mit_intro = intro_gewuenscht(run_id, clip)
+        spiel = str(meta.get("spiel") or "").strip()
+        hook_text = str(meta.get("hook_text") or "").strip()
         if not os.path.exists(src):
             print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
         else:
-            print(f"Endfassung: {titel} (Sprache {sprache or 'automatisch'})")
+            print(f"Endfassung: {titel} (Sprache {sprache or 'automatisch'}, "
+                  f"{'mit' if mit_intro else 'ohne'} Intro)")
             env = dict(os.environ)
             env["FINAL_WHISPER_LANG"] = sprache
             # Hook-Text und Hoehepunkt aus NAME.json (= review.json): daraus baut finalize.py das
             # Intro (2 s vom Hoehepunkt mit weissem Kasten). Fehlt der Hook-Text, nimmt intro.py
             # den Titel; fehlt der Hoehepunkt, beginnt das Intro am Clippanfang.
-            env["FINAL_HOOK_TEXT"] = str(meta.get("hook_text") or "").strip()
+            env["FINAL_HOOK_TEXT"] = hook_text
             env["FINAL_TITLE"] = titel
             env["FINAL_INTRO_PEAK"] = str(meta.get("intro_start") or "")
+            # "0" schaltet das Intro ab (feste Haelfte ohne Intro).
+            env["FINAL_INTRO"] = "1" if mit_intro else "0"
+            # Hotwords fuer Whisper: Streamername und Spiel.
+            env["FINAL_STREAMER"] = streamer
+            env["FINAL_SPIEL"] = spiel
             r = subprocess.run(
                 [sys.executable, os.path.join(HERE, "finalize.py"), src, face, final], env=env
             )
@@ -784,7 +972,8 @@ def gruppe(datei):
             "einzelnoten": meta.get("einzelnoten") or None,
             "signale": meta.get("signale") or None,
             "publish_at": geplant,
-            "variante": VARIANTE,
+            "variante": varianten_name(mit_intro),
+            "spiel": spiel or None,
         }
         upload_datei = dict(zeile)
         upload_datei.update({
@@ -804,7 +993,10 @@ def gruppe(datei):
 
         ziel = f", geplant fuer {geplant}" if geplant else ""
         print(f"lade hoch: {titel} ({'mit' if untertitel else 'ohne'} Untertitel){ziel}")
-        status, video_id, fehler = youtube_upload(datei, titel, streamer, publish_at)
+        status, video_id, fehler = youtube_upload(
+            datei, titel, streamer, publish_at, spiel=spiel, hook_text=hook_text,
+            vod_url=vod_url, start_abs=meta.get("start_abs"),
+        )
 
         if status == stand.STATUS_HOCHGELADEN:
             upload_datei.update({
@@ -837,7 +1029,13 @@ def gruppe(datei):
             ergebnis["clips"].append(ergebnis_eintrag(stand.STATUS_FEHLER, titel, untertitel,
                                                      grund=f"{status}: {fehler}"))
             stand.write_json(ergebnis_pfad, ergebnis)
-            stand.commit_push([up_pfad, ergebnis_pfad], f"Upload gestoppt: {streamer} {clip}")
+            pfade = [up_pfad, ergebnis_pfad]
+            # Zeitstempel nur bei uploadLimitExceeded/quotaExceeded, fuer alle Gruppen und die
+            # Auswahl: 12 h kein Rendern und kein Upload. Ein reines Rate-Limit ist kurzlebig und
+            # sperrt nicht fuer 12 h.
+            if status == "quota" and fehler.lower().startswith("uploadlimitexceeded"):
+                pfade.append(stand.upload_limit_setzen(f"{streamer} {clip}: {fehler}"))
+            stand.commit_push(pfade, f"Upload gestoppt: {streamer} {clip}")
             break
         else:
             print("Unklar, ob der Upload ankam. laeuft bleibt stehen, kein zweiter Versuch:", fehler)
@@ -847,6 +1045,9 @@ def gruppe(datei):
     summ = [f"## Gruppe {nr}", ""]
     if lauf_test:
         summ.append("**Testlauf**: nichts hochgeladen, nichts am Stand geaendert.")
+        summ.append("")
+    if grund_stopp:
+        summ.append(f"**Gestoppt**: {grund_stopp} (Lauf bleibt pending).")
         summ.append("")
     for c in ergebnis["clips"]:
         extra = ""

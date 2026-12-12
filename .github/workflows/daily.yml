@@ -40,7 +40,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       # Gilt in veroeffentlichen.yml; hier steht der Wert nur zur Uebersicht und aendert nichts.
-      MAX_UPLOADS: "10"
+      MAX_UPLOADS: "6"
     steps:
       - uses: actions/checkout@v4
         with:

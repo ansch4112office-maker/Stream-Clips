@@ -71,7 +71,9 @@ jobs:
       - name: Tools installieren
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install yt-dlp faster-whisper numpy
+          # av<19: PyAV 19 hat metadata_errors aus av.open entfernt, faster-whisper 1.2.1 ruft es
+          # aber auf. Mit av 19 bricht das Transkribieren ab, deshalb hier festgehalten.
+          pip install yt-dlp faster-whisper "av<19" numpy
 
       - name: Audio laden
         run: |

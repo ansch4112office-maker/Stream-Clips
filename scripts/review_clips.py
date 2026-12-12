@@ -1,6 +1,6 @@
 """Zweite Runde: Gemini schaut sich den Kandidaten als Video an, entscheidet ueber Behalten oder
-Aussortieren, korrigiert den Titel und legt Anfang und Ende (15 bis 60 Sekunden, nur mit
-braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten, der
+Aussortieren, korrigiert den Titel, erkennt das Spiel und legt Anfang und Ende (15 bis 45 Sekunden,
+nur mit braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten, der
 Aufbau, den die Pointe braucht, bleibt stehen. Dazu vergibt Gemini vier Einzelnoten (hook,
 verstaendlich, pointe, emotion); hook und verstaendlich muessen mindestens REVIEW_MIN_HOOK bzw.
 REVIEW_MIN_VERSTAENDLICH erreichen, sonst wird der Clip aussortiert.
@@ -27,8 +27,9 @@ stillschweigend Deutsch.
 Schreibt review.json (mit "sprache" = Sprachcode aus latest.json; fehlt er, ist er leer oder
 "unbekannt", bleibt das Feld leer und Whisper erkennt die Sprache selbst) und (nur wenn der Clip
 behalten wird)
-trimmed.mp4. Ebenso stehen in review.json der Hook-Satz ("hook_text", hoechstens 5 bis 6 Woerter)
-und der Start des Hoehepunkts fuer das Intro: "intro_start" = Sekunden im geschnittenen Clip,
+trimmed.mp4. Ebenso stehen in review.json das Spiel ("spiel", leer wenn unklar; wird nicht
+geraten), der Hook-Satz ("hook_text", hoechstens 5 bis 6 Woerter) und der Start des Hoehepunkts
+fuer das Intro: "intro_start" = Sekunden im geschnittenen Clip,
 "intro_start_abs" = Sekunden im VOD, "intro_quelle" = gemini|laut|zu_kurz. Liefert Gemini keinen
 Hoehepunkt, wird die lauteste 2-s-Stelle des Clips genommen. Ist Gemini nicht erreichbar, bleibt
 "hook_text" leer (dann nimmt das Intro den Titel). Das Skript bricht deswegen nicht ab.
@@ -65,7 +66,7 @@ STREAMER_HINWEIS = (
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
 MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
-MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 60.0, 90.0
+MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 45.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
 INTRO_LEN = 2.0  # so lang ist das Intro vor jedem fertigen Clip
 
@@ -226,6 +227,9 @@ Transkript (Zeiten in Sekunden im Video):
   den Stream kennen muss. pointe = wie klar und befriedigend der Moment aufgeloest wird; ein Abbruch
   mitten im Satz ist eine schwache Pointe. emotion = wie stark die Reaktion in Bild und Ton ist
   (Lachen, Schreien, Schreck). Sei streng: 8 bis 10 nur, wenn es wirklich knallt.
+- spiel: das Spiel, das im Video zu sehen ist, in ueblicher Schreibweise (zum Beispiel
+  "Fortnite" oder "GTA V"). Nur wenn es aus Bild, Ton oder Transkript sicher erkennbar ist.
+  Ist es unklar oder nicht zu sehen, gib einen leeren Text zurueck ("") und rate nichts dazu.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
 - title: Titel in {TITEL_SPRACHE}, hoechstens 9 Woerter und hoechstens 60 Zeichen (kuerzer ist
   besser, damit mit den Hashtags nichts abgeschnitten wird). Regeln:
@@ -261,6 +265,7 @@ schema = {
         "keep": {"type": "BOOLEAN"},
         "score": {"type": "INTEGER"},
         "kind": {"type": "STRING"},
+        "spiel": {"type": "STRING"},
         "title": {"type": "STRING"},
         "hook_text": {"type": "STRING"},
         "peak_start": {"type": "NUMBER"},
@@ -275,7 +280,7 @@ schema = {
         "reason": {"type": "STRING"},
     },
     "required": [
-        "keep", "score", "kind", "title", "hook_text", "peak_start", "start", "end",
+        "keep", "score", "kind", "spiel", "title", "hook_text", "peak_start", "start", "end",
         "start_langweilig",
         "braucht_ueberlaenge", "hook", "verstaendlich", "pointe", "emotion", "reason",
     ],
@@ -285,6 +290,7 @@ checked = True
 slow_start = False
 noten = {}
 hook_text = ""
+spiel = ""
 peak = None
 try:
     # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
@@ -293,6 +299,10 @@ try:
     kind = str(ans.get("kind", KIND)).strip().lower()
     title = str(ans.get("title") or TITLE).strip() or TITLE
     hook_text = str(ans.get("hook_text") or "").strip()
+    spiel = str(ans.get("spiel") or "").strip()
+    if spiel.lower() in ("unbekannt", "unklar", "keine", "keins", "n/a", "?", "-"):
+        spiel = ""
+    spiel = spiel[:60]
     try:
         peak = float(ans["peak_start"])
     except (KeyError, TypeError, ValueError):
@@ -323,6 +333,7 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     keep, score, kind, title, reason = True, 0.0, KIND, TITLE, kept_msg
     s, e = plan
     hook_text = ""  # ohne Gemini kein Hook; intro.py nimmt dann den Titel
+    spiel = ""      # ohne Gemini kein Spiel (nichts raten)
     peak = None     # ohne Gemini die lauteste 2-s-Stelle fuer das Intro
 
 intro_start, intro_quelle = intro_punkt(peak, s, e, raw)
@@ -334,6 +345,7 @@ result = {
     "score": score,
     "kind": kind,
     "einzelnoten": noten,
+    "spiel": spiel,
     "title": title,
     "hook_text": hook_text,
     "title_vorher": TITLE,
