@@ -1,0 +1,18 @@
+{
+ "workflow_run": "49131599213",
+ "attempt": 1,
+ "gruppe": "3",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49121425973",
+   "clip": "6_trymacs_schock_beim_pikachu_ultra_hit",
+   "streamer": "trymacs",
+   "titel": "trymacs zieht goldenen Pikachu Ultra-Hit",
+   "status": "fehler",
+   "untertitel": true,
+   "video_id": null,
+   "grund": "quota: uploadLimitExceeded/quotaExceeded: <HttpError 400 when requesting None returned \"The user has exceeded the number of videos they may upload.\". Details: \"[{'message': 'The user has exceeded the number of videos they may upload.', 'domain': 'youtube.video', 'reason': 'uploadLimitExceeded'}]\">"
+  }
+ ]
+}
