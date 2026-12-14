@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49340155054",
+ "attempt": 1,
+ "gruppe": "2",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49121432126",
+   "clip": "2_papaplatte_zuschauer_highlight",
+   "streamer": "papaplatte",
+   "titel": "papaplatte hoert Minecraft Sound im TV",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "_mEGRgScsAI",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-14T17:05:05+00:00",
+    "video_id": "_mEGRgScsAI",
+    "streamer": "papaplatte",
+    "vod_url": "https://www.twitch.tv/videos/2956759335",
+    "title": "papaplatte hoert Minecraft Sound im TV",
+    "kind": "reaktion",
+    "laenge": 22.5,
+    "start_abs": 4810.0,
+    "end_abs": 4832.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 8,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 6.45,
+     "punkte_text": 0.0,
+     "punkte_clip": 3.4,
+     "punkte_chat": 2.66,
+     "punkte_laut": 0.39,
+     "abzug": 0.0,
+     "clips": 3,
+     "clip_creators": 3,
+     "views": 1355,
+     "chat_factor": 4.8,
+     "loud_peak": 2.55,
+     "loud_windows": 2,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-14T19:01:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": null
+   }
+  }
+ ]
+}
