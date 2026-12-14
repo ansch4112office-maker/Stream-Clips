@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-14T17:00:43+00:00",
+ "video_id": "zDnkAsBZ_ug",
  "streamer": "marco_scm",
  "vod_url": "https://www.twitch.tv/videos/2957790647",
  "title": "marco_scm: Er verwechselt die Pappfigur mit seiner Freundin",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-15T15:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-14",
- "youtube_id": null,
+ "youtube_id": "zDnkAsBZ_ug",
  "run_id": 49324237803,
  "clip": "1_marco_scm_zuschauer_highlight",
  "vod_id": "v2957790647"
