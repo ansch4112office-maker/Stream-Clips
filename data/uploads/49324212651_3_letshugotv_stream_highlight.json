@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-14T17:06:07+00:00",
+ "video_id": "4OiBn-JtmHc",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2957690578",
  "title": "letshugotv playing It Takes Two with hilarious reactions",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-15T17:00:00Z",
  "variante": "v3-intro",
  "spiel": "It Takes Two",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-14",
- "youtube_id": null,
+ "youtube_id": "4OiBn-JtmHc",
  "run_id": 49324212651,
  "clip": "3_letshugotv_stream_highlight",
  "vod_id": "v2957690578"
