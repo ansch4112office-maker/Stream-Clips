@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-14T16:59:36+00:00",
+ "video_id": "XAAyoqcerpA",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2956808464",
  "title": "trymacs zieht goldenen Pikachu Ultra-Hit",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-15T13:00:00Z",
  "variante": "v3-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-14",
- "youtube_id": null,
+ "youtube_id": "XAAyoqcerpA",
  "run_id": 49121425973,
  "clip": "6_trymacs_schock_beim_pikachu_ultra_hit",
  "vod_id": "v2956808464"

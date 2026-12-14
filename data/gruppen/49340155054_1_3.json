@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49340155054",
+ "attempt": 1,
+ "gruppe": "3",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49121425973",
+   "clip": "6_trymacs_schock_beim_pikachu_ultra_hit",
+   "streamer": "trymacs",
+   "titel": "trymacs zieht goldenen Pikachu Ultra-Hit",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "XAAyoqcerpA",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-14T16:59:36+00:00",
+    "video_id": "XAAyoqcerpA",
+    "streamer": "trymacs",
+    "vod_url": "https://www.twitch.tv/videos/2956808464",
+    "title": "trymacs zieht goldenen Pikachu Ultra-Hit",
+    "kind": "reaktion",
+    "laenge": 39.0,
+    "start_abs": 2521.5,
+    "end_abs": 2560.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 13.0,
+     "punkte_text": 4.0,
+     "punkte_clip": 3.22,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.88,
+     "abzug": 0.0,
+     "clips": 4,
+     "clip_creators": 3,
+     "views": 288,
+     "chat_factor": 13.25,
+     "loud_peak": 6.55,
+     "loud_windows": 2,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-15T13:00:00Z",
+    "variante": "v3-intro",
+    "spiel": null
+   }
+  }
+ ]
+}
