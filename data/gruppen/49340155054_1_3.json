@@ -55,6 +55,58 @@
     "variante": "v3-intro",
     "spiel": null
    }
+  },
+  {
+   "run_id": "49134960292",
+   "clip": "6_ohnepixel_molodoi_unreal_clutch_defuse",
+   "streamer": "ohnepixel",
+   "titel": "ohnepixel: Molodoi unreal clutch defuse",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "v3AidnJPydY",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-14T17:00:30+00:00",
+    "video_id": "v3AidnJPydY",
+    "streamer": "ohnepixel",
+    "vod_url": "https://www.twitch.tv/videos/2957503924",
+    "title": "ohnepixel: Molodoi unreal clutch defuse",
+    "kind": "reaktion",
+    "laenge": 17.0,
+    "start_abs": 7724.0,
+    "end_abs": 7741.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 8.27,
+     "punkte_text": 4.0,
+     "punkte_clip": 3.72,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.55,
+     "abzug": 0.0,
+     "clips": 17,
+     "clip_creators": 15,
+     "views": 143,
+     "chat_factor": 0.0,
+     "loud_peak": 2.69,
+     "loud_windows": 6,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-15T17:01:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": "CS:GO"
+   }
   }
  ]
 }

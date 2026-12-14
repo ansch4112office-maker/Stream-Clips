@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-14T17:00:30+00:00",
+ "video_id": "v3AidnJPydY",
  "streamer": "ohnepixel",
  "vod_url": "https://www.twitch.tv/videos/2957503924",
  "title": "ohnepixel: Molodoi unreal clutch defuse",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-15T17:01:00Z",
  "variante": "v3-ohne-intro",
  "spiel": "CS:GO",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-14",
- "youtube_id": null,
+ "youtube_id": "v3AidnJPydY",
  "run_id": 49134960292,
  "clip": "6_ohnepixel_molodoi_unreal_clutch_defuse",
  "vod_id": "v2957503924"
