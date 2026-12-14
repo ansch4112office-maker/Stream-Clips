@@ -3,13 +3,19 @@ name: Veroeffentlichen
 # Laedt die fertigen Clips der vorgemerkten Auto-Clips-Laeufe, waehlt die besten aus, baut die
 # Endfassung (Intro mit Hook-Kasten, Untertitel, Layout) und laedt sie auf YouTube.
 #
-# Start nur per workflow_dispatch: am Ende des letzten Auto-Clips-Laufs (Job "melden" in
-# auto_clips.yml), am Ende von Taeglich (daily.yml) oder von Hand per workflow_dispatch.
+# Start: am Ende des letzten Auto-Clips-Laufs (Job "melden" in auto_clips.yml), am Ende von
+# Taeglich (daily.yml), per Zeitplan (alle 2 Stunden) oder von Hand per workflow_dispatch.
 # Nur Laeufe aus data/pending/ zaehlen; manuell gestartete Auto-Clips-Laeufe werden nie veroeffentlicht.
+#
+# Der Zeitplan ist der Neustart nach einem Stopp: meldet YouTube das Upload-Limit, bleibt der Lauf
+# pending und ohne Zeitplan wuerde ihn niemand wieder anfassen. Ist die Sperre noch aktiv, endet
+# der Lauf nach Sekunden; ist sie vorbei, werden die Clips normal ausgewaehlt und hochgeladen.
 #
 # testlauf = true: sammeln, auswaehlen und rendern, aber nichts hochladen und nichts am Stand aendern.
 
 on:
+  schedule:
+    - cron: "0 */2 * * *"   # alle 2 Stunden; nach einem Upload-Stopp der Neustart
   workflow_dispatch:
     inputs:
       testlauf:
@@ -108,7 +114,9 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false       # eine kaputte Gruppe darf die anderen nicht stoppen
-      max-parallel: 5
+      # Eine Gruppe nach der anderen: so laeuft immer nur ein Upload gleichzeitig und das
+      # Tageskontingent kann nicht durch parallele Gruppen ueberschritten werden.
+      max-parallel: 1
       matrix:
         gruppe: ${{ fromJson(needs.auswahl.outputs.gruppen || '[{"nr":1,"clips":[]}]') }}
     env:

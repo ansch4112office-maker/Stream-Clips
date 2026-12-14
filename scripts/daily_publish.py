@@ -31,7 +31,8 @@ gruppe:
   start_abs und den Kanal; fehlende Werte lassen die Zeile bzw. den Hashtag weg.
   Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname);
   die Variante heisst dann "v3-intro" bzw. "v3-ohne-intro". Vor jedem Rendern wird git pull
-  gemacht; ist data/upload_limit.json juenger als 12 h, rendert die Gruppe nicht und der Lauf
+  gemacht; die Sperre aus data/upload_limit.json gilt bis zur naechsten Mitternacht Pacific Time,
+  dann rendert die Gruppe nicht und der Lauf
   bleibt pending. Vor jedem Upload wird
   data/uploads/<run_id>_<clip>.json mit Status "laeuft" committet und gepusht; klappt der Push nicht, wird nicht hochgeladen. Nach
   Erfolg Status "fertig" mit YouTube-ID. Klar abgelehnte Uploads werden gemeldet und die
@@ -88,6 +89,9 @@ SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets
 SLOT_VERSATZ_MIN = os.environ.get("SLOT_VERSATZ_MIN", "1")
 SLOT_VERSATZ_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Versatz-Werte
 SLOT_VORLAUF_MIN = 20   # ein Clip-Termin muss so weit vorn liegen, sonst ist der Platz vorbei
+# YouTube zaehlt Uploads ueber 24 Stunden, nicht pro Kalendertag: ein Clip von gestern Abend
+# belegt das Kontingent heute noch.
+KONTINGENT_STUNDEN = 24
 PUBLISH_VORLAUF_MIN = 10  # weniger Vorlauf beim Upload = sofort oeffentlich statt geplant
 YT_TITLE_MAX = 100  # laenger darf ein YouTube-Titel nicht sein
 AUSWAHL_JSON = "auswahl.json"
@@ -452,37 +456,43 @@ def bisherige_auswahl(run_id):
     return [str(x) for x in (d.get("clips") or [])]
 
 
-def quota_heute():
-    """(Uploads heute insgesamt, Uploads heute pro Streamer), Europe/Berlin.
+def quota_rest(jetzt=None):
+    """(Uploads in den letzten KONTINGENT_STUNDEN, davon pro Streamer).
 
-    Zaehlt data/uploads/ von heute, auch Status "laeuft". data/uploads.jsonl wird als Absicherung
-    mitgezaehlt, falls dort eine Zeile steht, deren Datei fehlt.
+    Zaehlt data/uploads/ (Zeit aus uploaded_at, bei Status "laeuft" aus datum) und
+    data/uploads.jsonl als Absicherung, falls dort eine Zeile steht, deren Datei fehlt.
     """
-    heute = stand.berlin_today()
+    jetzt = jetzt or datetime.now(timezone.utc)
+    grenze = jetzt - timedelta(hours=KONTINGENT_STUNDEN)
+    # laeuft-Dateien haben keinen Zeitstempel; sie gelten als frisch, solange ihr datum nicht
+    # aelter als gestern ist.
+    alt = (jetzt.astimezone(stand.BERLIN).date() - timedelta(days=1)).isoformat()
     gesehen, gesamt, pro = set(), 0, {}
-    dateien = stand.upload_files()
-    vids = {str(d["video_id"]) for d in dateien if d.get("video_id")}
-    for d in dateien:
-        if d.get("datum") != heute:
-            continue
+
+    def zaehle(d):
+        nonlocal gesamt
         key = stand.upload_key(d)
         if key in gesehen:
-            continue
+            return
+        wann = stand.parse_iso(d.get("uploaded_at"))
+        if wann is not None:
+            if wann < grenze:
+                return
+        elif str(d.get("datum") or "") < alt:
+            return
         gesehen.add(key)
         gesamt += 1
         pro[d.get("streamer")] = pro.get(d.get("streamer"), 0) + 1
+
+    dateien = stand.upload_files()
+    vids = {str(d["video_id"]) for d in dateien if d.get("video_id")}
+    for d in dateien:
+        zaehle(d)
     for row in stand.jsonl_rows():
         vid = str(row.get("video_id") or "")
         if not vid or vid in vids:
             continue
-        if stand.berlin_date(row.get("uploaded_at")) != heute:
-            continue
-        key = f"video:{vid}"
-        if key in gesehen:
-            continue
-        gesehen.add(key)
-        gesamt += 1
-        pro[row.get("streamer")] = pro.get(row.get("streamer"), 0) + 1
+        zaehle(row)
     return gesamt, pro
 
 
@@ -619,7 +629,7 @@ def auswahl():
     gesperrt = stand.upload_limit_grund()
     if gesperrt:
         # Kein Upload moeglich: nichts waehlen, damit die Laeufe pending bleiben und die Clips
-        # beim naechsten Lauf (nach Ablauf der 12 h) noch da sind.
+        # beim naechsten Lauf (nach Ablauf der Sperre) noch da sind.
         print("Keine Auswahl:", gesperrt)
         stand.write_json(AUSWAHL_JSON, {"anzahl": 0, "gruppen": [], "gewaehlt": [],
                                        "upload_limit": gesperrt})
@@ -651,7 +661,7 @@ def auswahl():
     if vorher != len(cands):
         print(f"{vorher - len(cands)} Clips waren schon dran und werden nicht erneut gewaehlt")
 
-    gesamt_heute, pro_heute = quota_heute()
+    gesamt_heute, pro_heute = quota_rest()
     frei = max(0, MAX_UPLOADS - gesamt_heute)
 
     if not cands:
@@ -705,7 +715,8 @@ def auswahl():
             print("WARNUNG: Auswahl konnte nicht gepusht werden.")
 
     summ = ["## Auswahl", ""]
-    summ.append(f"- Kontingent heute: {gesamt_heute} von {MAX_UPLOADS} verbraucht, {frei} frei")
+    summ.append(f"- Kontingent: {gesamt_heute} von {MAX_UPLOADS} in den letzten "
+                f"{KONTINGENT_STUNDEN} h verbraucht, {frei} frei")
     summ.append(f"- Kandidaten: {len(cands)}" + (f" ({len(skipped)} ohne Pruefung uebersprungen)" if skipped else ""))
     if verfallen:
         summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
@@ -883,6 +894,16 @@ def gruppe(datei):
             grund_stopp = gesperrt
             break
 
+        # Kontingent vor jedem Clip neu pruefen: parallele Gruppen und mehrere Laeufe sehen sonst
+        # denselben freien Platz und schieben zusammen mehr Uploads raus, als YouTube erlaubt.
+        # Dann wird gar nicht erst gerendert, der Lauf bleibt pending.
+        belegt, _ = quota_rest()
+        if belegt >= MAX_UPLOADS:
+            grund_stopp = (f"Kontingent erschoepft: {belegt} von {MAX_UPLOADS} Uploads in den "
+                           f"letzten {KONTINGENT_STUNDEN} h")
+            print(grund_stopp + ", Gruppe hoert auf.")
+            break
+
         meta, grund = read_meta(base)
         if grund:
             print(f"wird nicht hochgeladen ({grund}): {base}")
@@ -1031,8 +1052,8 @@ def gruppe(datei):
             stand.write_json(ergebnis_pfad, ergebnis)
             pfade = [up_pfad, ergebnis_pfad]
             # Zeitstempel nur bei uploadLimitExceeded/quotaExceeded, fuer alle Gruppen und die
-            # Auswahl: 12 h kein Rendern und kein Upload. Ein reines Rate-Limit ist kurzlebig und
-            # sperrt nicht fuer 12 h.
+            # Auswahl: bis zur naechsten Mitternacht Pacific Time kein Rendern und kein Upload.
+            # Ein reines Rate-Limit ist kurzlebig und sperrt nicht.
             if status == "quota" and fehler.lower().startswith("uploadlimitexceeded"):
                 pfade.append(stand.upload_limit_setzen(f"{streamer} {clip}: {fehler}"))
             stand.commit_push(pfade, f"Upload gestoppt: {streamer} {clip}")

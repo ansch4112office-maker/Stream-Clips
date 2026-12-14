@@ -17,8 +17,10 @@ Optional (Umgebungsvariablen):
   MAX_HOURS     so viele Stunden vom VOD-Anfang werden hoechstens analysiert, Standard 10
   MIN_MIN       kuerzere VODs werden uebersprungen, Standard 30 Minuten
   MAX_AGE_H     aeltere VODs werden uebersprungen, Standard 36 Stunden
-  GH_RUN_LIMIT  wie viele Laeufe gh run list liefert, Standard 50. streamers.txt hat 37 Streamer,
-                es werden also hoechstens 37 Laeufe pro Tag gestartet - 50 reicht dafuer.
+  GH_RUN_LIMIT  wie viele Laeufe gh run list liefert, Standard 100 (das Maximum der GitHub-API).
+                Mit 37 Streamern und mehreren Taeglich-Laeufen pro Tag reichten 50 nicht: der
+                aelteste gestartete Lauf fiel aus der Liste, bekam keine pending-Datei und wurde
+                nie veroeffentlicht.
 """
 import json
 import os
@@ -31,7 +33,7 @@ import stand
 MAX_HOURS = float(os.environ.get("MAX_HOURS", "10"))
 MIN_SEC = float(os.environ.get("MIN_MIN", "30")) * 60
 MAX_AGE = float(os.environ.get("MAX_AGE_H", "36")) * 3600
-RUN_LIMIT = int(os.environ.get("GH_RUN_LIMIT", "50"))
+RUN_LIMIT = int(os.environ.get("GH_RUN_LIMIT", "100"))
 
 
 def hms(sec):

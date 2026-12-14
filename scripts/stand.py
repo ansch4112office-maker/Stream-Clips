@@ -16,6 +16,8 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 BERLIN = ZoneInfo("Europe/Berlin")
+# YouTube setzt das Upload-Kontingent um Mitternacht in Pacific Time zurueck (8 bzw. 9 Uhr UTC).
+PACIFIC = ZoneInfo("America/Los_Angeles")
 
 PENDING_DIR = "data/pending"
 UPLOADS_DIR = "data/uploads"
@@ -26,10 +28,13 @@ VERSUCHE = "data/versuche.json"
 PROCESSED = "data/processed_vods.txt"
 UPLOADS_JSONL = "data/uploads.jsonl"
 
-# Letzter bekannter Upload-Stopp von YouTube (uploadLimitExceeded/quotaExceeded). Solange der
-# Zeitstempel juenger als UPLOAD_LIMIT_STUNDEN ist, wird weder ausgewaehlt noch gerendert.
+# Letzter bekannter Upload-Stopp von YouTube (uploadLimitExceeded/quotaExceeded). Bis zum Ende
+# der Sperre (siehe upload_limit_ende) wird weder ausgewaehlt noch gerendert.
+# Die Sperre endet zur naechsten Mitternacht in Pacific Time, weil YouTube dort das Kontingent
+# zuruecksetzt. UPLOAD_LIMIT_STUNDEN ist nur die Mindestdauer: ein Stopp kurz vor Mitternacht
+# soll nicht nach zwei Minuten schon vorbei sein.
 UPLOAD_LIMIT = "data/upload_limit.json"
-UPLOAD_LIMIT_STUNDEN = 12
+UPLOAD_LIMIT_STUNDEN = 1
 
 # Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
 # Neue Felder kommen hinten dazu: publish_at = geplante Veroeffentlichung (UTC) oder leer,
@@ -54,7 +59,7 @@ STATUS_GERENDERT = "gerendert"    # nur Testlauf
 
 # Clips von Laeufen, die aelter als VERFALL_TAGE Berliner Kalendertage sind, werden nicht mehr
 # veroeffentlicht (heute und gestern zaehlen mit). abgelaufene Laeufe schliesst abschluss.py.
-VERFALL_TAGE = 2
+VERFALL_TAGE = 3
 
 ERLEDIGT = "erledigt"
 OFFEN = "offen"
@@ -184,12 +189,21 @@ def testlauf():
 
 # ---------- Upload-Limit: Zeitstempel in data/upload_limit.json ----------
 
+def upload_limit_ende(zeit):
+    """Ende der Upload-Sperre: naechste Mitternacht in Pacific Time, mindestens
+    UPLOAD_LIMIT_STUNDEN nach dem Stopp."""
+    pazifik = zeit.astimezone(PACIFIC)
+    mitternacht = (pazifik + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    ende = mitternacht.astimezone(timezone.utc)
+    return max(ende, zeit + timedelta(hours=UPLOAD_LIMIT_STUNDEN))
+
+
 def upload_limit_grund(jetzt=None):
     """Text, solange das Upload-Limit gilt, sonst "".
 
     data/upload_limit.json entsteht, wenn YouTube uploadLimitExceeded oder quotaExceeded meldet.
-    Der Eintrag gilt UPLOAD_LIMIT_STUNDEN Stunden ab seinem Zeitstempel. Fehlt die Datei, ist sie
-    kaputt oder ist der Zeitstempel aelter, ist das Limit vorbei (dann "").
+    Die Sperre gilt bis upload_limit_ende (naechste Mitternacht Pacific Time). Fehlt die Datei,
+    ist sie kaputt oder liegt das Ende in der Vergangenheit, ist das Limit vorbei (dann "").
     """
     d = read_json(UPLOAD_LIMIT, None)
     if not isinstance(d, dict):
@@ -198,20 +212,21 @@ def upload_limit_grund(jetzt=None):
     if not zeit:
         return ""
     jetzt = jetzt or datetime.now(timezone.utc)
-    ende = zeit + timedelta(hours=UPLOAD_LIMIT_STUNDEN)
+    ende = upload_limit_ende(zeit)
     if ende <= jetzt:
         return ""
     rest = (ende - jetzt).total_seconds() / 3600
     return (f"Upload-Limit seit {zeit.isoformat(timespec='seconds')} gesetzt, "
-            f"noch {rest:.1f} h gesperrt")
+            f"noch {rest:.1f} h gesperrt (bis {ende.isoformat(timespec='seconds')})")
 
 
 def upload_limit_setzen(grund):
     """Schreibt data/upload_limit.json mit dem aktuellen Zeitstempel. Committen macht der Aufrufer."""
+    zeit = datetime.now(timezone.utc)
     write_json(UPLOAD_LIMIT, {
-        "zeit": iso_now(),
+        "zeit": zeit.isoformat(timespec="seconds"),
+        "ende": upload_limit_ende(zeit).isoformat(timespec="seconds"),
         "grund": kurz(grund, 300),
-        "stunden": UPLOAD_LIMIT_STUNDEN,
     })
     return UPLOAD_LIMIT
 
