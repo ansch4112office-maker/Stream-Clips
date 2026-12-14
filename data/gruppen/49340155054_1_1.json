@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49340155054",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49134960292",
+   "clip": "1_ohnepixel_stream_highlight",
+   "streamer": "ohnepixel",
+   "titel": "ohnepixel crowd goes wild and tackles him",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "I864vX4JeCw",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-14T16:58:52+00:00",
+    "video_id": "I864vX4JeCw",
+    "streamer": "ohnepixel",
+    "vod_url": "https://www.twitch.tv/videos/2957503924",
+    "title": "ohnepixel crowd goes wild and tackles him",
+    "kind": "reaktion",
+    "laenge": 15.0,
+    "start_abs": 13784.02,
+    "end_abs": 13799.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 4.0,
+     "punkte_text": 0.0,
+     "punkte_clip": 4.0,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 6,
+     "clip_creators": 6,
+     "views": 2005,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": true,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-14T19:00:00Z",
+    "variante": "v3-intro",
+    "spiel": "CS:GO"
+   }
+  }
+ ]
+}
