@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-15T23:07:32+00:00",
+ "video_id": "ddZQfzEmXQM",
  "streamer": "fregepaul",
  "vod_url": "https://www.twitch.tv/videos/2959352594",
  "title": "fregepaul: Krasser Double-Backflip im Schnee",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-16T17:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-16",
- "youtube_id": null,
+ "youtube_id": "ddZQfzEmXQM",
  "run_id": 49638099684,
  "clip": "2_fregepaul_zuschauer_highlight",
  "vod_id": "v2959352594"

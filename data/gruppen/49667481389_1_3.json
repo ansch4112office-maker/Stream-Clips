@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49667481389",
+ "attempt": 1,
+ "gruppe": "3",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49638099684",
+   "clip": "2_fregepaul_zuschauer_highlight",
+   "streamer": "fregepaul",
+   "titel": "fregepaul: Krasser Double-Backflip im Schnee",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "ddZQfzEmXQM",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-15T23:07:32+00:00",
+    "video_id": "ddZQfzEmXQM",
+    "streamer": "fregepaul",
+    "vod_url": "https://www.twitch.tv/videos/2959352594",
+    "title": "fregepaul: Krasser Double-Backflip im Schnee",
+    "kind": "action",
+    "laenge": 37.5,
+    "start_abs": 6380.0,
+    "end_abs": 6417.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 3.68,
+     "punkte_text": 0.0,
+     "punkte_clip": 3.32,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.36,
+     "abzug": 0.0,
+     "clips": 3,
+     "clip_creators": 3,
+     "views": 567,
+     "chat_factor": 0.0,
+     "loud_peak": 2.44,
+     "loud_windows": 2,
+     "start_geprueft": true,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-16T17:00:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": null
+   }
+  }
+ ]
+}
