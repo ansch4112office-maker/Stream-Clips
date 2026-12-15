@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-15T23:08:34+00:00",
+ "video_id": "g14s-0kwlVQ",
  "streamer": "schradin",
  "vod_url": "https://www.twitch.tv/videos/2957528461",
  "title": "schradin: Der teure Autounfall",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-16T19:01:00Z",
  "variante": "v3-intro",
  "spiel": "Grand Theft Auto VI",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-16",
- "youtube_id": null,
+ "youtube_id": "g14s-0kwlVQ",
  "run_id": 49412630109,
  "clip": "1_schradin_zuschauer_highlight",
  "vod_id": "v2957528461"

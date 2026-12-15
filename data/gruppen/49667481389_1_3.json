@@ -55,6 +55,58 @@
     "variante": "v3-ohne-intro",
     "spiel": null
    }
+  },
+  {
+   "run_id": "49412630109",
+   "clip": "1_schradin_zuschauer_highlight",
+   "streamer": "schradin",
+   "titel": "schradin: Der teure Autounfall",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "g14s-0kwlVQ",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-15T23:08:34+00:00",
+    "video_id": "g14s-0kwlVQ",
+    "streamer": "schradin",
+    "vod_url": "https://www.twitch.tv/videos/2957528461",
+    "title": "schradin: Der teure Autounfall",
+    "kind": "reaktion",
+    "laenge": 15.0,
+    "start_abs": 5000.0,
+    "end_abs": 5015.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 8,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 8.16,
+     "punkte_text": 0.0,
+     "punkte_clip": 2.45,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.81,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 86,
+     "chat_factor": 15.7,
+     "loud_peak": 6.28,
+     "loud_windows": 1,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-16T19:01:00Z",
+    "variante": "v3-intro",
+    "spiel": "Grand Theft Auto VI"
+   }
   }
  ]
 }
