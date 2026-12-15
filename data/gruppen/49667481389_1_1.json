@@ -55,6 +55,58 @@
     "variante": "v3-intro",
     "spiel": null
    }
+  },
+  {
+   "run_id": "49638034664",
+   "clip": "2_krokoboss_zuschauer_highlight",
+   "streamer": "krokoboss",
+   "titel": "krokoboss: No-Death-Run scheitert",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "AE8NlwuYe6E",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-15T22:58:55+00:00",
+    "video_id": "AE8NlwuYe6E",
+    "streamer": "krokoboss",
+    "vod_url": "https://www.twitch.tv/videos/2958654015",
+    "title": "krokoboss: No-Death-Run scheitert",
+    "kind": "action",
+    "laenge": 38.0,
+    "start_abs": 6603.0,
+    "end_abs": 6641.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 7.62,
+     "punkte_text": 0.0,
+     "punkte_clip": 2.72,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 563,
+     "chat_factor": 18.5,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-16T17:01:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": "Elden Ring"
+   }
   }
  ]
 }

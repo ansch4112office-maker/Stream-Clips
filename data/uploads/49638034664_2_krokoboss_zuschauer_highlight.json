@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-15T22:58:55+00:00",
+ "video_id": "AE8NlwuYe6E",
  "streamer": "krokoboss",
  "vod_url": "https://www.twitch.tv/videos/2958654015",
  "title": "krokoboss: No-Death-Run scheitert",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-16T17:01:00Z",
  "variante": "v3-ohne-intro",
  "spiel": "Elden Ring",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-15",
- "youtube_id": null,
+ "youtube_id": "AE8NlwuYe6E",
  "run_id": 49638034664,
  "clip": "2_krokoboss_zuschauer_highlight",
  "vod_id": "v2958654015"
