@@ -55,6 +55,58 @@
     "variante": "v3-ohne-intro",
     "spiel": "Ark: Survival Evolved"
    }
+  },
+  {
+   "run_id": "49121432126",
+   "clip": "1_papaplatte_holt_den_fortnite_win",
+   "streamer": "papaplatte",
+   "titel": "papaplatte holt den Fortnite Sieg",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "FUkORu33siE",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-15T23:03:14+00:00",
+    "video_id": "FUkORu33siE",
+    "streamer": "papaplatte",
+    "vod_url": "https://www.twitch.tv/videos/2956759335",
+    "title": "papaplatte holt den Fortnite Sieg",
+    "kind": "action",
+    "laenge": 33.0,
+    "start_abs": 14781.5,
+    "end_abs": 14814.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 7,
+     "verstaendlich": 8,
+     "pointe": 8,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": 9.0,
+     "punkte": 13.2,
+     "punkte_text": 4.0,
+     "punkte_clip": 3.55,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.75,
+     "abzug": 0.0,
+     "clips": 7,
+     "clip_creators": 7,
+     "views": 44,
+     "chat_factor": 11.68,
+     "loud_peak": 3.75,
+     "loud_windows": 3,
+     "start_geprueft": true,
+     "end_geprueft": false,
+     "kind_erste_runde": "action",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-16T19:00:00Z",
+    "variante": "v3-intro",
+    "spiel": "Fortnite"
+   }
   }
  ]
 }

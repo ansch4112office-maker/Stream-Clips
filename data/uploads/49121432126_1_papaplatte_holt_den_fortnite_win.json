@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-15T23:03:14+00:00",
+ "video_id": "FUkORu33siE",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2956759335",
  "title": "papaplatte holt den Fortnite Sieg",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-16T19:00:00Z",
  "variante": "v3-intro",
  "spiel": "Fortnite",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-16",
- "youtube_id": null,
+ "youtube_id": "FUkORu33siE",
  "run_id": 49121432126,
  "clip": "1_papaplatte_holt_den_fortnite_win",
  "vod_id": "v2956759335"
