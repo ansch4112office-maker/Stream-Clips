@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-15T23:00:54+00:00",
+ "video_id": "XZ3Qb9-3snU",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2956718486",
  "title": "zarbex riskiert alles beim Ingame Roulette",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-16T15:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": "Ark: Survival Evolved",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-16",
- "youtube_id": null,
+ "youtube_id": "XZ3Qb9-3snU",
  "run_id": 49121437626,
  "clip": "6_zarbex_riskiert_alles_beim_ingame_roulet",
  "vod_id": "v2956718486"

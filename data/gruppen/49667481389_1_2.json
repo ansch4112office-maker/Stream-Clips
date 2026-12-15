@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49667481389",
+ "attempt": 1,
+ "gruppe": "2",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49121437626",
+   "clip": "6_zarbex_riskiert_alles_beim_ingame_roulet",
+   "streamer": "zarbex",
+   "titel": "zarbex riskiert alles beim Ingame Roulette",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "XZ3Qb9-3snU",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-15T23:00:54+00:00",
+    "video_id": "XZ3Qb9-3snU",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2956718486",
+    "title": "zarbex riskiert alles beim Ingame Roulette",
+    "kind": "reaktion",
+    "laenge": 20.0,
+    "start_abs": 24247.0,
+    "end_abs": 24267.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 9,
+     "verstaendlich": 9,
+     "pointe": 10,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": 8.0,
+     "punkte": 11.85,
+     "punkte_text": 3.5,
+     "punkte_clip": 2.7,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.75,
+     "abzug": 0.0,
+     "clips": 6,
+     "clip_creators": 4,
+     "views": 7,
+     "chat_factor": 18.8,
+     "loud_peak": 4.01,
+     "loud_windows": 2,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-16T15:00:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": "Ark: Survival Evolved"
+   }
+  }
+ ]
+}
