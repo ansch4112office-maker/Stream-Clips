@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-15T22:57:41+00:00",
+ "video_id": "px6nfK5L2Dg",
  "streamer": "montanablack88",
  "vod_url": "https://www.twitch.tv/videos/2957775640",
  "title": "montanablack88: kranker Ausschnitt vom Arschwegsong",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-16T13:00:00Z",
  "variante": "v3-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-15",
- "youtube_id": null,
+ "youtube_id": "px6nfK5L2Dg",
  "run_id": 49324160434,
  "clip": "2_montanablack88_zuschauer_highlight",
  "vod_id": "v2957775640"

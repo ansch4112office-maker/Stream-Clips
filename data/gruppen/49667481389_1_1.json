@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49667481389",
+ "attempt": 1,
+ "gruppe": "1",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49324160434",
+   "clip": "2_montanablack88_zuschauer_highlight",
+   "streamer": "montanablack88",
+   "titel": "montanablack88: kranker Ausschnitt vom Arschwegsong",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "px6nfK5L2Dg",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-15T22:57:41+00:00",
+    "video_id": "px6nfK5L2Dg",
+    "streamer": "montanablack88",
+    "vod_url": "https://www.twitch.tv/videos/2957775640",
+    "title": "montanablack88: kranker Ausschnitt vom Arschwegsong",
+    "kind": "reaktion",
+    "laenge": 65.5,
+    "start_abs": 699.5,
+    "end_abs": 765.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 9,
+     "emotion": 10
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 6.03,
+     "punkte_text": 0.0,
+     "punkte_clip": 2.79,
+     "punkte_chat": 3.24,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 925,
+     "chat_factor": 5.63,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-16T13:00:00Z",
+    "variante": "v3-intro",
+    "spiel": null
+   }
+  }
+ ]
+}
