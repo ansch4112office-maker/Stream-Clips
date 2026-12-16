@@ -1,4 +1,4 @@
-"""Baut das Intro fuer die Endfassung: 2 Sekunden vom Hoehepunkt, ohne Untertitel, mit einem
+"""Baut das Intro fuer die Endfassung: 2,5 Sekunden vom Hoehepunkt, ohne Untertitel, mit einem
 weissen Kasten (gerundete Ecken, schwarze Schrift, hoechstens zwei Zeilen) und einem kurzen
 Whoosh an der Naht zum eigentlichen Clip.
 
@@ -15,7 +15,7 @@ ergibt sich aus layout.json, das to_split.py beim Rendern schreibt; so passt der
 wenn to_split.py auf das alte Layout ausweicht.
 
 Einstellungen ueber Umgebungsvariablen (alle optional):
-  INTRO_LEN         Laenge des Intros in Sekunden, Standard 2.0
+  INTRO_LEN         Laenge des Intros in Sekunden, Standard 2.5
   INTRO_FONT_SIZE   Schriftgroesse im Kasten, Standard 66 (wird kleiner, wenn zwei Zeilen nicht passen)
   INTRO_BOX_BREITE  hoechste Breite des Textes im Kasten, Standard 900
   INTRO_WHOOSH      Laenge des Whoosh in Sekunden, Standard 0.3 (0 = kein Whoosh)
@@ -35,7 +35,7 @@ FONT = os.path.join(HERE, "..", "assets", "fonts", "Montserrat-ExtraBold.ttf")
 
 W, H = 1080, 1920
 FACE_H = 672            # Hoehe des Facecam-Bereichs in to_split.py
-INTRO_LEN = float(os.environ.get("INTRO_LEN", "2.0"))
+INTRO_LEN = float(os.environ.get("INTRO_LEN", "2.5"))
 MIN_LAENGE = 1.0        # kuerzer lohnt kein Intro
 FONT_SIZE = int(os.environ.get("INTRO_FONT_SIZE", "66"))
 TEXT_BREITE = int(os.environ.get("INTRO_BOX_BREITE", "900"))
