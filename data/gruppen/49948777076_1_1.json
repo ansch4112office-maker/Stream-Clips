@@ -55,6 +55,58 @@
     "variante": "v3-intro",
     "spiel": "Ark"
    }
+  },
+  {
+   "run_id": "49637998282",
+   "clip": "1_papaplatte_zuschauer_highlight",
+   "streamer": "papaplatte",
+   "titel": "papaplatte: Totaler Zusammenbruch in Ark",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "0-zvmIyQeM4",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-17T01:24:37+00:00",
+    "video_id": "0-zvmIyQeM4",
+    "streamer": "papaplatte",
+    "vod_url": "https://www.twitch.tv/videos/2958567321",
+    "title": "papaplatte: Totaler Zusammenbruch in Ark",
+    "kind": "reaktion",
+    "laenge": 43.0,
+    "start_abs": 14419.0,
+    "end_abs": 14462.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 8,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 2.8,
+     "punkte_text": 0.0,
+     "punkte_clip": 2.8,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 4023,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-17T17:01:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": "Ark"
+   }
   }
  ]
 }
