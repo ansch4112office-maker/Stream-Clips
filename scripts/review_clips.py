@@ -1,7 +1,8 @@
 """Zweite Runde: Gemini schaut sich den Kandidaten als Video an, entscheidet ueber Behalten oder
 Aussortieren, korrigiert den Titel, erkennt das Spiel und legt Anfang und Ende (15 bis 45 Sekunden,
-nur mit braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten, der
-Aufbau, den die Pointe braucht, bleibt stehen. Dazu vergibt Gemini vier Einzelnoten (hook,
+nur mit braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten;
+vor dem Hoehepunkt bleiben hoechstens 10 Sekunden Aufbau stehen (Ziel etwa 8 Sekunden). Dazu
+vergibt Gemini vier Einzelnoten (hook,
 verstaendlich, pointe, emotion); hook und verstaendlich muessen mindestens REVIEW_MIN_HOOK bzw.
 REVIEW_MIN_VERSTAENDLICH erreichen, sonst wird der Clip aussortiert.
 
@@ -31,8 +32,9 @@ trimmed.mp4. Ebenso stehen in review.json das Spiel ("spiel", leer wenn unklar; 
 geraten), der Hook-Satz ("hook_text", hoechstens 5 bis 6 Woerter) und der Start des Hoehepunkts
 fuer das Intro: "intro_start" = Sekunden im geschnittenen Clip,
 "intro_start_abs" = Sekunden im VOD, "intro_quelle" = gemini|laut|zu_kurz. Liefert Gemini keinen
-Hoehepunkt, wird die lauteste 2-s-Stelle des Clips genommen. Ist Gemini nicht erreichbar, bleibt
-"hook_text" leer (dann nimmt das Intro den Titel). Das Skript bricht deswegen nicht ab.
+Hoehepunkt, wird die lauteste Stelle ueber die Introlaenge (INTRO_LEN) des Clips genommen. Ist Gemini
+nicht erreichbar, bleibt "hook_text" leer (dann nimmt das Intro den Titel). Das Skript bricht
+deswegen nicht ab.
 """
 from array import array
 from itertools import accumulate
@@ -68,7 +70,9 @@ MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
 MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 45.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
-INTRO_LEN = 2.0  # so lang ist das Intro vor jedem fertigen Clip
+INTRO_LEN = 2.5  # so lang ist das Intro vor jedem fertigen Clip
+MAX_VORLAUF = 10.0  # hoechstens so viele Sekunden vor dem Hoehepunkt beginnen
+ZIEL_VORLAUF = 8.0  # etwa so viele Sekunden vor dem Hoehepunkt beginnen
 
 
 def probe_duration(path):
@@ -79,8 +83,8 @@ def probe_duration(path):
     return float(json.loads(out)["format"]["duration"])
 
 
-def lauteste_2s(path, s, e, fenster=INTRO_LEN):
-    """Start der lautesten fenster-Sekunden-Stelle in [s, e) - Rueckfall fuer das Intro.
+def lauteste_stelle(path, s, e, fenster=INTRO_LEN):
+    """Start der lautesten fenster-Sekunden-Stelle (Standard INTRO_LEN) in [s, e) - Rueckfall fuers Intro.
 
     Liest den Ton als rohe 16-bit-Werte (kein numpy noetig) und sucht das Fenster mit der meisten
     Energie in Schritten von 50 ms.
@@ -117,7 +121,7 @@ def intro_punkt(peak, s, e, path):
     if peak is not None:
         return round(min(max(0.0, peak - s), laenge - INTRO_LEN), 2), "gemini"
     try:
-        return lauteste_2s(path, s, e), "laut"
+        return lauteste_stelle(path, s, e), "laut"
     except (Exception, subprocess.SubprocessError) as ex:  # noqa: BLE001
         print("Lautstaerke fuer das Intro nicht messbar:", str(ex)[:200])
         return 0.0, "zu_kurz"
@@ -140,6 +144,26 @@ def fit_length(s, e, dur, erlaubt, seg_starts):
     if e - s < MIN_LEN - 0.01:
         return None
     return s, e
+
+
+def vorlauf_kuerzen(s, e, peak, seg_starts):
+    """Kuerzt den Start auf hoechstens MAX_VORLAUF Sekunden vor peak, wenn peak im Clip liegt.
+
+    Bevorzugt einen Segmentanfang zwischen peak-MAX_VORLAUF und peak-6 (moeglichst nah an
+    ZIEL_VORLAUF davor), sonst genau peak-MAX_VORLAUF. Der Clip bleibt mindestens MIN_LEN lang:
+    dafuer wird der Start notfalls frueher gelassen, nicht das Ende verlaengert. Ohne gueltiges
+    peak keine Aenderung.
+    """
+    if peak is None or not (s <= peak <= e) or peak - s <= MAX_VORLAUF:
+        return s
+    # nicht unter MIN_LEN kuerzen; lieber den Start frueher lassen als das Ende verlaengern
+    spaetestens = e - MIN_LEN
+    kandidaten = [x for x in seg_starts if peak - MAX_VORLAUF <= x <= min(peak - 6.0, spaetestens)]
+    if kandidaten:
+        neu = min(kandidaten, key=lambda x: abs(x - (peak - ZIEL_VORLAUF)))
+    else:
+        neu = min(peak - MAX_VORLAUF, spaetestens)
+    return max(0.0, neu)
 
 
 dur = probe_duration(raw)
@@ -203,11 +227,14 @@ Die erste Auswahl hat nur das Transkript (und teils Chat-Daten) gesehen und kann
 Entscheide selbst, nachdem du Bild und Ton wirklich angesehen hast.
 
 WICHTIG ZUM ANFANG: Das Video hat viel Puffer vor dem vorgeschlagenen Start. Der eigentliche Anlass
-kann VOR diesem Start liegen; such ihn auch dort. Der Aufbau, den ein Fremder braucht, um die Pointe
-zu verstehen (Ausgangslage, Plan, Ansage, Anschleichen, Verfolgung, steigende Spannung), gehoert in
-den Clip, auch wenn er ruhiger ist. Schneide nur echten Leerlauf ab, der nichts zur Pointe beitraegt
-(Menue, Ladebildschirm, Warten, themenfremdes Reden). Der Clip soll in den ersten Sekunden neugierig
-machen. Setze start_langweilig nur auf true, wenn du echten Leerlauf entfernt hast.
+kann VOR diesem Start liegen; such ihn auch dort. Der Clip soll etwa {ZIEL_VORLAUF:.0f} Sekunden vor
+peak_start beginnen und hoechstens {MAX_VORLAUF:.0f} Sekunden vor peak_start. Der Aufbau, den ein
+Fremder braucht, um die Pointe zu verstehen (Ausgangslage, Plan, Ansage, Anschleichen, Verfolgung,
+steigende Spannung), gehoert nur insoweit in den Clip, wie er in diese hoechstens {MAX_VORLAUF:.0f}
+Sekunden vor peak_start passt; er darf auch ruhiger sein. Was frueher liegt, bleibt draussen.
+Schneide nur echten Leerlauf ab, der nichts zur Pointe beitraegt (Menue, Ladebildschirm, Warten,
+themenfremdes Reden). Der Clip soll in den ersten Sekunden neugierig machen. Setze start_langweilig
+nur auf true, wenn du echten Leerlauf entfernt hast.
 
 Transkript (Zeiten in Sekunden im Video):
 {transcript}
@@ -221,7 +248,7 @@ Transkript (Zeiten in Sekunden im Video):
 - score: 1 bis 10, wie sehr bleibt ein Fremder haengen. 8 bis 10 nur fuer Momente, die wirklich
   knallen. Ruhiges Reden hoechstens 4.
 - Einzelnoten, jeweils 1 bis 10, streng und getrennt fuer den von dir gewaehlten Zeitraum beurteilt:
-  hook = Interesse in den ersten 2 Sekunden. Ein spannender Aufbau (Anschleichen, Ansage, Plan) kann
+  hook = Interesse in den ersten 2,5 Sekunden. Ein spannender Aufbau (Anschleichen, Ansage, Plan) kann
   ein guter Hook sein, Menue oder Warten nicht. verstaendlich = ohne Vorwissen verstaendlich:
   erkennt ein Fremder, was passiert und warum es lustig oder spannend ist? 5 oder weniger, wenn man
   den Stream kennen muss. pointe = wie klar und befriedigend der Moment aufgeloest wird; ein Abbruch
@@ -246,15 +273,18 @@ Transkript (Zeiten in Sekunden im Video):
   was nicht kommt. Er steht spaeter in einem weissen Kasten im Intro (Grossbuchstaben, hoechstens
   zwei Zeilen).
 - peak_start: Sekunde im Video, in der der Hoehepunkt beginnt (der Ausraster, der Schreck, das
-  Lachen, der Treffer). Die Stelle muss in 2 Sekunden etwas zeigen, ohne die Aufloesung zu
+  Lachen, der Treffer). Die Stelle muss in 2,5 Sekunden etwas zeigen, ohne die Aufloesung zu
   verraten. Nicht der Anfang der Vorgeschichte und nicht das Ende der Pointe.
 - start, end: Sekunden im Video. Der Clip ist {MIN_LEN:.0f} bis {MAX_LEN:.0f} Sekunden lang (nur bei
-  braucht_ueberlaenge bis {HARD_MAX_LEN:.0f}). Starte so, dass der Aufbau drin ist, den ein Fremder
-  fuer die Pointe braucht; "so wenig wie moeglich" heisst nie, diesen Aufbau zu streichen. Ende kurz
-  nach der Pointe, nie mitten im Satz.
-- braucht_ueberlaenge: true nur, wenn Aufbau UND Pointe sonst nicht verstaendlich sind und der Clip
-  deshalb laenger als {MAX_LEN:.0f} Sekunden sein muss (bis {HARD_MAX_LEN:.0f}); sonst false. Laenger
-  nie wegen Leerlauf.
+  braucht_ueberlaenge bis {HARD_MAX_LEN:.0f}). Beginne etwa {ZIEL_VORLAUF:.0f} Sekunden vor peak_start
+  und hoechstens {MAX_VORLAUF:.0f} Sekunden vor peak_start; der Aufbau, den ein Fremder fuer die
+  Pointe braucht, gehoert nur insoweit in den Clip, wie er in dieses Zeitfenster passt. Kuerze
+  lieber Leerlauf als diesen Aufbau, aber beginne nie mehr als {MAX_VORLAUF:.0f} Sekunden vor
+  peak_start. Ende kurz nach der Pointe, nie mitten im Satz.
+- braucht_ueberlaenge: true nur, wenn die Pointe (oder was nach dem Hoehepunkt zu ihrem Verstaendnis
+  noetig ist) laenger als {MAX_LEN:.0f} Sekunden braucht (bis {HARD_MAX_LEN:.0f}); sonst false.
+  Laenger nie wegen Leerlauf, und der Anfang liegt trotzdem hoechstens {MAX_VORLAUF:.0f} Sekunden vor
+  peak_start.
 - start_langweilig: true, wenn der vorgeschlagene Anfang langweilig war und du ihn gekuerzt hast.
 - reason: ein Satz, was im Clip passiert und warum du so entschieden hast.
 """
@@ -306,7 +336,7 @@ try:
     try:
         peak = float(ans["peak_start"])
     except (KeyError, TypeError, ValueError):
-        peak = None  # dann nimmt intro_punkt die lauteste 2-s-Stelle
+        peak = None  # dann nimmt intro_punkt die lauteste Stelle in Introlaenge
     reason = str(ans.get("reason", ""))
     slow_start = bool(ans.get("start_langweilig"))
     noten = {
@@ -322,6 +352,7 @@ try:
     if fit is None:
         fit = plan  # Gemini-Zeiten unbrauchbar: erste Auswahl behalten
     s, e = fit
+    s = vorlauf_kuerzen(s, e, peak, seg_starts)
 except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     key = os.environ.get("GEMINI_API_KEY")
     msg = f"Pruefung fehlgeschlagen: {ex}"
@@ -334,7 +365,7 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     s, e = plan
     hook_text = ""  # ohne Gemini kein Hook; intro.py nimmt dann den Titel
     spiel = ""      # ohne Gemini kein Spiel (nichts raten)
-    peak = None     # ohne Gemini die lauteste 2-s-Stelle fuer das Intro
+    peak = None     # ohne Gemini die lauteste Stelle in Introlaenge fuer das Intro
 
 intro_start, intro_quelle = intro_punkt(peak, s, e, raw)
 
