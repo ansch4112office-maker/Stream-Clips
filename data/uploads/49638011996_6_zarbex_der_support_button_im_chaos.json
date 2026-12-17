@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-17T01:31:54+00:00",
+ "video_id": "UOjy8cYWP40",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2958565853",
  "title": "zarbex: Der Support-Button im Chaos",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-17T17:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-17",
- "youtube_id": null,
+ "youtube_id": "UOjy8cYWP40",
  "run_id": 49638011996,
  "clip": "6_zarbex_der_support_button_im_chaos",
  "vod_id": "v2958565853"

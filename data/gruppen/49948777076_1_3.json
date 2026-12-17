@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49948777076",
+ "attempt": 1,
+ "gruppe": "3",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49638011996",
+   "clip": "6_zarbex_der_support_button_im_chaos",
+   "streamer": "zarbex",
+   "titel": "zarbex: Der Support-Button im Chaos",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "UOjy8cYWP40",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-17T01:31:54+00:00",
+    "video_id": "UOjy8cYWP40",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2958565853",
+    "title": "zarbex: Der Support-Button im Chaos",
+    "kind": "reaktion",
+    "laenge": 42.5,
+    "start_abs": 6875.0,
+    "end_abs": 6917.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 8,
+     "emotion": 8
+    },
+    "signale": {
+     "gemini_text_score": 7.0,
+     "punkte": 9.36,
+     "punkte_text": 3.0,
+     "punkte_clip": 1.46,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 23,
+     "chat_factor": 24.4,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": true,
+     "end_geprueft": true,
+     "kind_erste_runde": "reaktion",
+     "garantiert": false
+    },
+    "publish_at": "2026-12-17T17:00:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": null
+   }
+  }
+ ]
+}
