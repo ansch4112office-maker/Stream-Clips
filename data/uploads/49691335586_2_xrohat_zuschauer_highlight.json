@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-17T01:26:18+00:00",
+ "video_id": "jeLwFifvrxk",
  "streamer": "xrohat",
  "vod_url": "https://www.twitch.tv/videos/2959539280",
  "title": "xrohat: Dieser Blind-Date-Kandidat trollt alle",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-17T15:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-17",
- "youtube_id": null,
+ "youtube_id": "jeLwFifvrxk",
  "run_id": 49691335586,
  "clip": "2_xrohat_zuschauer_highlight",
  "vod_id": "v2959539280"

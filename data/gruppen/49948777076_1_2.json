@@ -1,0 +1,60 @@
+{
+ "workflow_run": "49948777076",
+ "attempt": 1,
+ "gruppe": "2",
+ "testlauf": false,
+ "clips": [
+  {
+   "run_id": "49691335586",
+   "clip": "2_xrohat_zuschauer_highlight",
+   "streamer": "xrohat",
+   "titel": "xrohat: Dieser Blind-Date-Kandidat trollt alle",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "jeLwFifvrxk",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-17T01:26:18+00:00",
+    "video_id": "jeLwFifvrxk",
+    "streamer": "xrohat",
+    "vod_url": "https://www.twitch.tv/videos/2959539280",
+    "title": "xrohat: Dieser Blind-Date-Kandidat trollt alle",
+    "kind": "witz",
+    "laenge": 32.5,
+    "start_abs": 14541.0,
+    "end_abs": 14573.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 8,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 8.63,
+     "punkte_text": 0.0,
+     "punkte_clip": 3.73,
+     "punkte_chat": 4.9,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 6,
+     "clip_creators": 6,
+     "views": 154,
+     "chat_factor": 18.29,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-17T15:00:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": null
+   }
+  }
+ ]
+}
