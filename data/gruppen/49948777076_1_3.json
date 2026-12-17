@@ -55,6 +55,58 @@
     "variante": "v3-ohne-intro",
     "spiel": null
    }
+  },
+  {
+   "run_id": "49638112548",
+   "clip": "1_rewinside_zuschauer_highlight",
+   "streamer": "rewinside",
+   "titel": "rewinside: Spontaner Besuch bei Trymacs",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "vxYoXYa3hmo",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-17T01:35:10+00:00",
+    "video_id": "vxYoXYa3hmo",
+    "streamer": "rewinside",
+    "vod_url": "https://www.twitch.tv/videos/2958571552",
+    "title": "rewinside: Spontaner Besuch bei Trymacs",
+    "kind": "witz",
+    "laenge": 67.0,
+    "start_abs": 7514.0,
+    "end_abs": 7581.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 7,
+     "emotion": 7
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 2.71,
+     "punkte_text": 0.0,
+     "punkte_clip": 2.71,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 2,
+     "clip_creators": 2,
+     "views": 527,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-17T19:01:00Z",
+    "variante": "v3-intro",
+    "spiel": null
+   }
   }
  ]
 }
