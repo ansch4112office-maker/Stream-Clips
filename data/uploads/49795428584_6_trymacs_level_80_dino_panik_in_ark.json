@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-17T01:29:17+00:00",
+ "video_id": "Oeo_KZd0DT0",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2958565438",
  "title": "trymacs: Level 80 Dino Panik in ARK",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-17T19:00:00Z",
  "variante": "v3-intro",
  "spiel": "ARK",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-17",
- "youtube_id": null,
+ "youtube_id": "Oeo_KZd0DT0",
  "run_id": 49795428584,
  "clip": "6_trymacs_level_80_dino_panik_in_ark",
  "vod_id": "v2958565438"
