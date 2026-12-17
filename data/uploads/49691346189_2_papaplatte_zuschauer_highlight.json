@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-17T01:22:51+00:00",
+ "video_id": "2w2pAz0DIXU",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2959391514",
  "title": "papaplatte schockiert über katastrophalen Fail im Stream",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-17T13:00:00Z",
  "variante": "v3-intro",
  "spiel": "Ark",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-17",
- "youtube_id": null,
+ "youtube_id": "2w2pAz0DIXU",
  "run_id": 49691346189,
  "clip": "2_papaplatte_zuschauer_highlight",
  "vod_id": "v2959391514"
