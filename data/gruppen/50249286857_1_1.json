@@ -55,6 +55,58 @@
     "variante": "v3-intro",
     "spiel": null
    }
+  },
+  {
+   "run_id": "49999244580",
+   "clip": "2_zarbex_zuschauer_highlight",
+   "streamer": "zarbex",
+   "titel": "zarbex: Gerettet und direkt fallen gelassen",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "MASpOJ8u-g4",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-18T07:42:53+00:00",
+    "video_id": "MASpOJ8u-g4",
+    "streamer": "zarbex",
+    "vod_url": "https://www.twitch.tv/videos/2960302963",
+    "title": "zarbex: Gerettet und direkt fallen gelassen",
+    "kind": "witz",
+    "laenge": 15.0,
+    "start_abs": 17614.02,
+    "end_abs": 17629.02,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 9.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 9,
+     "pointe": 10,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 3.14,
+     "punkte_text": 0.0,
+     "punkte_clip": 3.14,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 5,
+     "clip_creators": 4,
+     "views": 166,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-18T17:01:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": "ARK: Survival Ascended"
+   }
   }
  ]
 }
