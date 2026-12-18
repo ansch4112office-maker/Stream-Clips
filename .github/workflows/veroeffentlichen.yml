@@ -39,6 +39,14 @@ env:
   YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
   YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
   YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  # Zusaetzlicher TikTok-Upload ueber Zernio, nur nach erfolgreichem YouTube-Upload.
+  # TIKTOK_AKTIV=false schaltet ihn komplett ab; ohne ZERNIO_API_KEY wird TikTok uebersprungen.
+  ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+  TIKTOK_AKTIV: ${{ vars.TIKTOK_AKTIV || 'true' }}
+  # "public" (Standard) oder "privat" (wird zu SELF_ONLY, fuer Tests).
+  TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY || 'public' }}
+  # Nur noetig, wenn mehrere TikTok-Accounts in Zernio verbunden sind.
+  ZERNIO_TIKTOK_ACCOUNT_ID: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID }}
   FINAL_WHISPER_MODEL: ${{ vars.FINAL_WHISPER_MODEL || 'large-v3-turbo' }}
   # FINAL_WHISPER_LANG wird hier absichtlich nicht gesetzt: daily_publish.py setzt sie pro Clip
   # aus NAME.json ("sprache", erkannt von analyze.py), damit keine feste Sprache die Erkennung

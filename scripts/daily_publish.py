@@ -47,9 +47,19 @@ gruppe:
   Hoehepunkts ("intro_start") als FINAL_INTRO_PEAK und der Titel als FINAL_TITLE. Daraus baut
   finalize.py das 2-Sekunden-Intro mit dem weissen Kasten; ohne Hook-Text steht der Titel darin.
   data/uploads.jsonl schreibt nur der Job abschluss.
+  TikTok: Direkt nach einem erfolgreichen YouTube-Upload (Status fertig) geht dieselbe Endfassung
+  zusaetzlich ueber Zernio auf TikTok (tiktok.py), mit demselben Titel und derselben Slot-Zeit.
+  Vorher wird "tiktok_status": "laeuft" in die Upload-Datei geschrieben und gepusht; klappt der
+  Push nicht, wird nicht gepostet. Danach "tiktok_status": "fertig" und "tiktok_post_id".
+  Steht schon laeuft oder fertig drin, wird nie erneut gepostet. TikTok-Fehler aendern nie den
+  YouTube-Status. TIKTOK_AKTIV=false oder fehlendes ZERNIO_API_KEY ueberspringen TikTok.
 
-Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
+Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY,
+          ZERNIO_API_KEY (optional fuer TikTok; fehlt er, wird TikTok uebersprungen)
 Optional: MAX_UPLOADS (Standard 6, im Workflow 6), MAX_PER_STREAMER (Standard 3),
+          TIKTOK_AKTIV (Standard "true"; "false" schaltet TikTok ab),
+          TIKTOK_PRIVACY (Standard "public"; "privat" wird zu SELF_ONLY),
+          ZERNIO_TIKTOK_ACCOUNT_ID (nur bei mehreren TikTok-Accounts in Zernio noetig),
           PRIVACY (Standard public),
           SLOT_STUNDEN (Standard "14,16,18,20", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
           Gewinner.
@@ -76,6 +86,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import stand
+import tiktok
 from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -837,6 +848,90 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
         return stand.STATUS_UNKLAR, None, msg
 
 
+def tiktok_upload(datei, titel, streamer, publish_at="", spiel=""):
+    """Laedt die Endfassung zusaetzlich zu TikTok (Zernio) hoch, analog zu youtube_upload.
+
+    Gibt (status, post_id, grund) zurueck: hochgeladen | abgelehnt | quota | auth | unklar.
+    Geplant wird nur mit derselben Slot-Zeit, die planbare_zeit() fuer YouTube liefert;
+    sonst wird sofort veroeffentlicht.
+    """
+    return tiktok.upload(datei, titel, streamer, spiel=spiel, geplant=planbare_zeit(publish_at))
+
+
+def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel="",
+                        lauf_test=False, gestoppt=""):
+    """TikTok-Schritt direkt nach einem erfolgreichen YouTube-Upload.
+
+    Schreibt vor dem Post "tiktok_status": "laeuft" in die Upload-Datei und pusht sie; klappt
+    der Push nicht, wird nicht gepostet. Steht schon "laeuft" oder "fertig" drin, wird nie
+    erneut gepostet. Gibt ein dict mit tiktok_status, tiktok_id, grund, stoppt und
+    datei_geaendert zurueck. Der Aufrufer schreibt das Gruppen-Ergebnis und committet es.
+    """
+    out = {"tiktok_status": "uebersprungen", "tiktok_id": None, "grund": "",
+           "stoppt": "", "datei_geaendert": False}
+    if lauf_test or stand.testlauf():
+        print("würde zu TikTok hochladen (Testlauf)")
+        out["grund"] = "Testlauf"
+        return out
+    if not tiktok.aktiv():
+        print("TikTok uebersprungen: TIKTOK_AKTIV=false")
+        out["grund"] = "TIKTOK_AKTIV=false"
+        return out
+    if not os.environ.get("ZERNIO_API_KEY", "").strip():
+        print("TikTok uebersprungen: ZERNIO_API_KEY fehlt")
+        out["grund"] = "ZERNIO_API_KEY fehlt"
+        return out
+    if gestoppt:
+        print(f"TikTok uebersprungen: Gruppe nach {gestoppt} gestoppt")
+        out["grund"] = f"nach {gestoppt} uebersprungen"
+        return out
+
+    d = stand.read_json(up_pfad, None)
+    if not isinstance(d, dict):
+        d = {}
+    vorhanden = str(d.get("tiktok_status") or "")
+    if vorhanden == "fertig":
+        print(f"TikTok schon fertig ({d.get('tiktok_post_id')}), wird nicht erneut gepostet")
+        out.update(tiktok_status="fertig", tiktok_id=d.get("tiktok_post_id"))
+        return out
+    if vorhanden == "laeuft":
+        print("TikTok steht auf laeuft: Ausgang unklar, kein zweiter Versuch")
+        out.update(tiktok_status="laeuft")
+        return out
+    if vorhanden:
+        print(f"TikTok hat schon Status {vorhanden}, wird nicht erneut gepostet")
+        out.update(tiktok_status=vorhanden, tiktok_id=d.get("tiktok_post_id"))
+        return out
+
+    d["tiktok_status"] = "laeuft"
+    stand.write_json(up_pfad, d)
+    if not stand.commit_push([up_pfad], f"TikTok vormerken: {d.get('streamer', '?')} {d.get('clip', '?')}"):
+        print("Stand (TikTok laeuft) konnte nicht gepusht werden, kein TikTok-Post.")
+        d.pop("tiktok_status", None)
+        stand.write_json(up_pfad, d)
+        out.update(tiktok_status="fehler", grund="Stand (laeuft) konnte nicht gepusht werden, kein TikTok-Post")
+        return out
+
+    status, post_id, fehler = tiktok_upload(datei, titel, streamer, publish_at, spiel=spiel)
+    if status == stand.STATUS_HOCHGELADEN:
+        d["tiktok_status"] = "fertig"
+        d["tiktok_post_id"] = post_id
+        stand.write_json(up_pfad, d)
+        print("TikTok hochgeladen:", titel, post_id)
+        out.update(tiktok_status="fertig", tiktok_id=post_id, datei_geaendert=True)
+    elif status == "unklar":
+        # Ausgang unklar: "laeuft" bleibt stehen, kein zweiter Versuch.
+        print("TikTok unklar, laeuft bleibt stehen, kein zweiter Versuch:", fehler)
+        out.update(tiktok_status="unklar", grund=fehler)
+    else:
+        d["tiktok_status"] = status
+        stand.write_json(up_pfad, d)
+        print(f"TikTok {status}: {titel} {fehler}")
+        out.update(tiktok_status=status, grund=fehler, datei_geaendert=True,
+                   stoppt=status if status in ("auth", "quota") else "")
+    return out
+
+
 def gruppe(datei):
     eintraege = stand.read_json(datei, [])
     if not isinstance(eintraege, list):
@@ -852,6 +947,7 @@ def gruppe(datei):
         "clips": [],
     }
     grund_stopp = ""
+    tiktok_stopp = ""  # auth/quota bei TikTok: fuer den Rest der Gruppe ueberspringen
     ergebnis_pfad = os.path.join(
         stand.GRUPPEN_DIR, f"{ergebnis['workflow_run']}_{ergebnis['attempt']}_{nr}.json"
     )
@@ -922,8 +1018,13 @@ def gruppe(datei):
         if isinstance(vorhanden, dict):
             if vorhanden.get("status") == stand.STATUS_FERTIG:
                 print(f"schon hochgeladen (YouTube {vorhanden.get('video_id')}), wird uebersprungen")
-                merken(ergebnis_eintrag(stand.STATUS_HOCHGELADEN, titel, vorhanden.get("untertitel"),
-                                        vorhanden.get("video_id"), "war schon fertig"))
+                res_alt = ergebnis_eintrag(stand.STATUS_HOCHGELADEN, titel,
+                                           vorhanden.get("untertitel"),
+                                           vorhanden.get("video_id"), "war schon fertig")
+                # Kein Nachholen fuer alte Clips: nur den gespeicherten TikTok-Stand melden.
+                res_alt["tiktok_status"] = vorhanden.get("tiktok_status") or "uebersprungen"
+                res_alt["tiktok_id"] = vorhanden.get("tiktok_post_id")
+                merken(res_alt)
             else:
                 print("Stand sagt laeuft: unklarer Upload, wird nicht wiederholt")
                 merken(ergebnis_eintrag(stand.STATUS_UNKLAR, titel, vorhanden.get("untertitel"),
@@ -1032,10 +1133,35 @@ def gruppe(datei):
             print("hochgeladen:", titel, link)
             res = ergebnis_eintrag(stand.STATUS_HOCHGELADEN, titel, untertitel, video_id)
             res["zeile"] = stand.row_of(upload_datei)
+            res["tiktok_status"] = "uebersprungen"
+            res["tiktok_id"] = None
             ergebnis["clips"].append(res)
             stand.write_json(ergebnis_pfad, ergebnis)
             if not stand.commit_push([up_pfad, ergebnis_pfad], f"Upload fertig: {streamer} {clip}"):
                 print("WARNUNG: Status fertig konnte nicht gepusht werden.")
+            # TikTok nur direkt nach erfolgreichem YouTube-Upload. Jeder Fehler hier bleibt
+            # folgenlos fuer YouTube-Status, clip_zustand, uploads.jsonl und die Gruppe.
+            try:
+                tr = tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at,
+                                         spiel=spiel, lauf_test=lauf_test, gestoppt=tiktok_stopp)
+                res["tiktok_status"] = tr.get("tiktok_status", "uebersprungen")
+                res["tiktok_id"] = tr.get("tiktok_id")
+                if tr.get("stoppt"):
+                    tiktok_stopp = tr["stoppt"]
+                if tr.get("datei_geaendert") or res["tiktok_status"] != "uebersprungen" or res["tiktok_id"] is not None:
+                    stand.write_json(ergebnis_pfad, ergebnis)
+                    pfade = [ergebnis_pfad] + ([up_pfad] if tr.get("datei_geaendert") else [])
+                    if not stand.commit_push(pfade, f"TikTok {res['tiktok_status']}: {streamer} {clip}"):
+                        print("WARNUNG: TikTok-Ergebnis konnte nicht gepusht werden.")
+            except Exception as e:  # noqa: BLE001 - TikTok darf YouTube und die Gruppe nie stoeren
+                print("TikTok fehlgeschlagen (YouTube unberuehrt):", stand.kurz(e, 300))
+                res["tiktok_status"] = "unklar"
+                res["tiktok_id"] = None
+                try:
+                    stand.write_json(ergebnis_pfad, ergebnis)
+                    stand.commit_push([ergebnis_pfad], f"TikTok unklar: {streamer} {clip}")
+                except Exception as e2:  # noqa: BLE001
+                    print("TikTok-Ergebnis konnte nicht geschrieben werden:", stand.kurz(e2, 200))
         elif status == stand.STATUS_ABGELEHNT:
             print("Upload abgelehnt:", titel, fehler)
             if os.path.exists(up_pfad):

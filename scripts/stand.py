@@ -259,7 +259,8 @@ def _ohne_secret(text):
     gehen. Das Repo und die Logs sind oeffentlich. Sehr kurze Werte werden nicht ersetzt, sonst
     wuerden normale Woerter zerstoert."""
     text = str(text)
-    for name in ("YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "GEMINI_API_KEY", "GH_TOKEN"):
+    for name in ("YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "GEMINI_API_KEY", "GH_TOKEN",
+                 "ZERNIO_API_KEY"):
         wert = os.environ.get(name)
         if wert and len(wert) >= 8:
             text = text.replace(wert, "***")

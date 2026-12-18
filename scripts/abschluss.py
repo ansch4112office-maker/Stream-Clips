@@ -212,6 +212,15 @@ def main():
         summ.append("")
         summ.append(f"### Ohne Untertitel ({len(ohne)})")
         summ.extend(f"- {c.get('streamer')}: \"{c.get('titel')}\" (Endfassung fehlgeschlagen)" for c in ohne)
+    tiktok_clips = [c for c in hochgeladen if "tiktok_status" in c]
+    if tiktok_clips:
+        tiktok_fertig = [c for c in tiktok_clips if c.get("tiktok_status") == "fertig"]
+        tiktok_fehler = [c for c in tiktok_clips
+                         if c.get("tiktok_status") not in ("fertig", "uebersprungen")]
+        summ.append("")
+        summ.append(f"### TikTok ({len(tiktok_fertig)} gepostet, {len(tiktok_fehler)} Fehler)")
+        for c in tiktok_fehler:
+            summ.append(f"- {c.get('tiktok_status')}: {c.get('streamer')} \"{c.get('titel')}\"")
     if fehlgeschlagen:
         summ.append("")
         summ.append(f"### Fehlgeschlagen ({len(fehlgeschlagen)})")
