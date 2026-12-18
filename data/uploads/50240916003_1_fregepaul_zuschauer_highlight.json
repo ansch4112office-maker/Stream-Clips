@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-18T07:50:26+00:00",
+ "video_id": "ZtadLB7GDh4",
  "streamer": "fregepaul",
  "vod_url": "https://www.twitch.tv/videos/2961139041",
  "title": "fregepaul: Stein fliegt vorbei",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-18T17:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-18",
- "youtube_id": null,
+ "youtube_id": "ZtadLB7GDh4",
  "run_id": 50240916003,
  "clip": "1_fregepaul_zuschauer_highlight",
  "vod_id": "v2961139041"
