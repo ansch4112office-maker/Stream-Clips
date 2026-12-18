@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-18T07:44:54+00:00",
+ "video_id": "NyB6sLrWZC8",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2960468442",
  "title": "letshugotv: Erfährt das wahre Alter",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-18T15:00:00Z",
  "variante": "v3-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-18",
- "youtube_id": null,
+ "youtube_id": "NyB6sLrWZC8",
  "run_id": 49999255287,
  "clip": "1_letshugotv_zuschauer_highlight",
  "vod_id": "v2960468442"
