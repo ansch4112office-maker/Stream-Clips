@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-18T07:42:00+00:00",
+ "video_id": "UJD6PqATiPU",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2961292641",
  "title": "letshugotv: Teures Mikrofon sieht scheiße aus",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-18T13:00:00Z",
  "variante": "v3-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-18",
- "youtube_id": null,
+ "youtube_id": "UJD6PqATiPU",
  "run_id": 50240875430,
  "clip": "2_letshugotv_zuschauer_highlight",
  "vod_id": "v2961292641"
