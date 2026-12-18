@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-18T07:48:13+00:00",
+ "video_id": "BRp85RyVMc4",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2960302963",
  "title": "zarbex: Ausraster nach Mantis-Angriff in ARK",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-18T19:00:00Z",
  "variante": "v3-intro",
  "spiel": "ARK: Survival Evolved",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-18",
- "youtube_id": null,
+ "youtube_id": "BRp85RyVMc4",
  "run_id": 49999244580,
  "clip": "5_zarbex_zuschauer_highlight",
  "vod_id": "v2960302963"
