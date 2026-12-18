@@ -35,6 +35,11 @@ Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_PAUSEN         "0" oder "false" schaltet das Pausenkuerzen ab (Standard: an).
   WHISPER_THREADS      Rechenkerne, Standard: alle
 
+Schreibt neben die Endfassung <name>_info.json mit "untertitel", "intro_gebaut" (nur true, wenn
+intro.py Erfolg meldete und das Intro wirklich im Video steckt), "intro_fehler" (Kurztext oder
+leer) und "transkript_anfang" (erste 10 Sekunden gesprochener Text nach dem Intro, hoechstens
+300 Zeichen).
+
 Endet mit Fehlercode nur, wenn gar kein Video entsteht. daily_publish.py nimmt dann den Clip ohne
 Endfassung.
 """
@@ -353,9 +358,13 @@ else:
 intro = os.path.join(tmp, "intro.mp4")
 whoosh = os.path.join(tmp, "intro_whoosh.wav")
 text = HOOK or TITEL
+intro_gebaut = False  # erst true, wenn das Intro wirklich in dst steckt
+intro_fehler = ""
 if not INTRO_AN:
+    intro_fehler = "Intro abgeschaltet"
     melde("Intro abgeschaltet (Intro-Test): die Endfassung kommt ohne Intro.")
 elif not text:
+    intro_fehler = "kein Hook-Text und kein Titel"
     melde("Kein Hook-Text und kein Titel, kein Intro.")
 elif peak is None:
     melde("Kein Hoehepunkt in review.json, Intro ab Clippanfang.")
@@ -367,6 +376,7 @@ if INTRO_AN and text:
          f"{peak or 0.0:.2f}", text, intro]
     )
     if r.returncode != 0 or not os.path.exists(intro):
+        intro_fehler = f"intro.py fehlgeschlagen (Rueckgabewert {r.returncode})"
         melde(f"Intro fehlgeschlagen (Rueckgabewert {r.returncode}), es geht ohne Intro weiter.")
 
 
@@ -388,10 +398,11 @@ def normalisiere(datei, ziel):
 
 
 def zusammenfuegen():
+    """Fuegt Intro und Hauptteil zusammen. Gibt True zurueck, wenn das Intro im Video steckt."""
     if not os.path.exists(intro):
         normalisiere(haupt, dst)
         melde("Endfassung ohne Intro (und ohne Whoosh).")
-        return
+        return False
 
     intro_dur = probe_duration(intro)
     teile = ["-i", intro, "-i", haupt]
@@ -441,11 +452,15 @@ def zusammenfuegen():
     melde(f"Endfassung mit Intro ({intro_dur:.2f} s)"
           + (" und Whoosh." if whoosh_idx is not None else " (ohne Whoosh).")
           + " Lautheit: loudnorm=I=-14:TP=-1.5:LRA=11, 48 kHz.")
+    return True
 
 
 try:
-    zusammenfuegen()
+    intro_gebaut = zusammenfuegen()
 except (Exception, SystemExit, subprocess.SubprocessError) as e:
+    intro_gebaut = False
+    if not intro_fehler:
+        intro_fehler = f"Zusammenfuegen fehlgeschlagen: {str(e)[:150]}"
     melde(f"Zusammenfuegen fehlgeschlagen, nehme den Hauptteil ohne Intro: {str(e)[:200]}")
     try:
         normalisiere(haupt, dst)
@@ -455,6 +470,27 @@ except (Exception, SystemExit, subprocess.SubprocessError) as e:
 
 if not os.path.exists(dst):
     raise SystemExit("Endfassung konnte nicht gebaut werden")
+
+
+def transkript_anfang_10s(woerter, sekunden=10.0, max_zeichen=300):
+    """Erste 10 Sekunden gesprochener Text nach dem Intro (Hauptteil), hoechstens 300 Zeichen.
+
+    Die Wortzeiten stammen aus dem Hauptteil (nach dem Intro), Sekunde 0 = Beginn des Hauptteils.
+    """
+    text = " ".join(str(w.get("word") or "").strip() for w in woerter or []
+                    if float(w.get("start") or 0.0) < sekunden)
+    text = " ".join(text.split())
+    if len(text) > max_zeichen:
+        schnitt = text.rfind(" ", 0, max_zeichen + 1)
+        text = text[:schnitt] if schnitt > 0 else text[:max_zeichen]
+    return text
+
+
 with open(base + "_info.json", "w", encoding="utf-8") as f:
-    json.dump({"untertitel": bool(haupt_subtitel)}, f)
+    json.dump({
+        "untertitel": bool(haupt_subtitel),
+        "intro_gebaut": bool(intro_gebaut),
+        "intro_fehler": (intro_fehler or "")[:200],
+        "transkript_anfang": transkript_anfang_10s(words),
+    }, f, ensure_ascii=False)
 print("fertig:", dst)

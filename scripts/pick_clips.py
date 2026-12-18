@@ -41,6 +41,8 @@ import sys
 from beispiele import hinweis
 from gemini import ask
 from sprachen import erkannter_code, titel_hinweis, titel_sprache
+from titel import UMLAUTE_HINWEIS
+import anzeigenamen
 
 src, dst = sys.argv[1], sys.argv[2]
 MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "15"))
@@ -76,13 +78,27 @@ TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
 VORBILDER = hinweis()
 
 # Name des Streamers fuer den Titel (Umgebungsvariable STREAMER, im Workflow gesetzt). Fehlt er,
-# bleiben die Titel ohne Namen; abgebrochen wird deswegen nicht.
+# bleiben die Titel ohne Namen; abgebrochen wird deswegen nicht. Fuer Titel und Beschreibung
+# zaehlt der Anzeigename (data/anzeigenamen.json, sonst Twitch-API, sonst der Login).
 STREAMER = os.environ.get("STREAMER", "").strip()
+ANZEIGENAME = os.environ.get("ANZEIGENAME", "").strip() or anzeigenamen.anzeigename(STREAMER)
 STREAMER_HINWEIS = (
-    f'Der Name des Streamers gehoert in den Titel, am besten vorne und in ueblicher Schreibweise '
-    f'("{STREAMER}: ..."). Er heisst "{STREAMER}".'
-    if STREAMER else
+    f'Der Anzeigename des Streamers ist "{ANZEIGENAME}" (Login "{STREAMER}" ist nicht der '
+    f'Anzeigename). Der Titel beginnt mit "{ANZEIGENAME}: " und danach kommt die Situation. '
+    f'Nur diesen Anzeigenamen verwenden, nie den Login.'
+    if ANZEIGENAME else
     "Der Name des Streamers ist nicht bekannt. Nenne im Titel keinen Namen."
+)
+
+# VOD-Titel und Kategorie von Twitch (Helix /videos): Quelle fuer Spiel und Event im Titel.
+VOD_INFO = anzeigenamen.vod_info(
+    vod_id=os.environ.get("VOD_ID", ""), vod_url=os.environ.get("VOD_URL", "")
+)
+VOD_INFO_HINWEIS = (
+    "Angaben von Twitch zu diesem VOD (duerfen als Quelle fuer Spiel und Event im Titel "
+    "genutzt werden):\n"
+    f"- VOD-Titel: {VOD_INFO.get('titel') or '(unbekannt)'}\n"
+    f"- Kategorie: {VOD_INFO.get('kategorie') or '(unbekannt)'}"
 )
 
 
@@ -285,6 +301,8 @@ prompt = f"""Du bist strenger Editor fuer YouTube Shorts und TikToks aus Twitch-
 bei denen fremde Zuschauer haengen bleiben. {intro}
 In eckigen Klammern stehen Start und Ende jeder Zeile in Sekunden im VOD, zum Beispiel [3605-3609].
 {TITEL_HINWEIS}
+{UMLAUTE_HINWEIS}
+{VOD_INFO_HINWEIS}
 
 Markierungen an den Zeilen:
 - [LAUT x3.2]: dort war es deutlich lauter als sonst (x3.2 = dreimal so laut wie ueblich). Starker
@@ -333,11 +351,14 @@ Aufgabe:
 - title: Titel in {TITEL_SPRACHE}. Auch wenn das Transkript in einer anderen Sprache ist: der
   Titel muss in {TITEL_SPRACHE} sein. Regeln:
   - {STREAMER_HINWEIS}
-  - Danach der konkrete Anlass: Spiel, Event oder die genaue Handlung, aber nur wenn er aus Bild,
-    Ton oder Transkript erkennbar ist. Keine erfundenen Namen, Spiele oder Events.
+  - Aufbau: "<Anzeigename>: <Situation>". Die Situation mit ein bis zwei starken Adjektiven oder
+    Verben leicht uebertrieben, aber immer wahr sein: es muss wirklich im Clip passieren.
+  - Spiel oder Event gehoert in den Titel, wenn es bekannt ist (z. B. "... bei CraftAttack 14").
+    Den VOD-Titel von Twitch darfst du ausdruecklich als Quelle fuer Event-Namen nutzen.
+    Keine erfundenen Namen, Spiele oder Events.
+  - Echte Umlaute (ä, ö, ü, ß), nie ae/oe/ue/ss als Ersatz ("hört", nicht "hoert").
   - Keine reinen Adjektive wie "Epischer", "Unfassbarer", "Absoluter".
-  - Hoechstens 9 Woerter und hoechstens 60 Zeichen (kuerzer ist besser, damit mit den Hashtags
-    nichts abgeschnitten wird).
+  - Reiner Text ohne Hashtags: hoechstens 60 Zeichen. Keine Hashtags im title-Feld.
   - Der Titel beschreibt genau das, was in diesem Zeitraum passiert. Kein Titel, der Vorwissen
     braucht, und keiner, der etwas verspricht, was nicht kommt.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
@@ -637,7 +658,7 @@ for t in top_clips:
     basis_titel = "Zuschauer-Highlight" if LANG_ERKANNT == "de" else "Stream Highlight"
     # Der Streamer-Name kommt davor, wenn er bekannt ist. Passt der Name nicht mehr in die
     # 60 Zeichen, bleibt der allgemeine Titel stehen (abgeschnitten wird nie).
-    mit_streamer = f"{STREAMER}: {basis_titel}" if STREAMER else ""
+    mit_streamer = f"{ANZEIGENAME}: {basis_titel}" if ANZEIGENAME else ""
     meta = {
         "title": mit_streamer if 0 < len(mit_streamer) <= 60 else basis_titel,
         "kind": "unbekannt",

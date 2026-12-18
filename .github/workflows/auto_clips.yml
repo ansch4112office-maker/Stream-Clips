@@ -48,6 +48,7 @@ jobs:
     timeout-minutes: 300
     outputs:
       clips: ${{ steps.pick.outputs.clips }}
+      anzeigename: ${{ steps.anzeige.outputs.name }}
     env:
       VOD_URL: ${{ github.event.inputs.vod_url }}
       STREAMER: ${{ github.event.inputs.streamer }}
@@ -74,6 +75,19 @@ jobs:
           # av<19: PyAV 19 hat metadata_errors aus av.open entfernt, faster-whisper 1.2.1 ruft es
           # aber auf. Mit av 19 bricht das Transkribieren ab, deshalb hier festgehalten.
           pip install yt-dlp faster-whisper "av<19" numpy
+
+      # Anzeigename fuer Titel/Hashtags/Beschreibung: data/anzeigenamen.json, sonst Twitch-API
+      # (Helix /users display_name), sonst der Login. Fehler brechen nie ab.
+      - name: Anzeigename holen
+        id: anzeige
+        env:
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+        run: |
+          name=$(python scripts/anzeigenamen.py "$STREAMER")
+          [ -n "$name" ] || name="$STREAMER"
+          echo "Anzeigename: $name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Audio laden
         run: |
@@ -155,6 +169,10 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           CHAT_WEIGHT: ${{ vars.CHAT_WEIGHT || '1.4' }}
           LAUT_WEIGHT: ${{ vars.LAUT_WEIGHT || '0.5' }}
+          ANZEIGENAME: ${{ steps.anzeige.outputs.name }}
+          # Twitch-API fuer VOD-Titel und Kategorie (Quelle fuer Spiel/Event im Titel).
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
         run: |
           python scripts/pick_clips.py data/latest.json clips.json
           echo "clips=$(jq -c '[.clips[] | {name, title, kind, start_sec, end_sec, seg_start, seg_end, seg_start_sec}]' clips.json)" >> "$GITHUB_OUTPUT"
@@ -331,8 +349,11 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          # Name des Streamers fuer den Titel; fehlt er, wird der Titel ohne Namen geschrieben.
-          CLIP_STREAMER: ${{ env.STREAMER }}
+          # Anzeigename des Streamers fuer den Titel; fehlt er, wird der Titel ohne Namen geschrieben.
+          CLIP_STREAMER: ${{ needs.analyze.outputs.anzeigename || env.STREAMER }}
+          # Twitch-API fuer VOD-Titel und Kategorie (Quelle fuer Spiel/Event im Titel).
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
           SEG_START_SEC: ${{ matrix.clip.seg_start_sec }}
           CLIP_START_SEC: ${{ matrix.clip.start_sec }}
           CLIP_END_SEC: ${{ matrix.clip.end_sec }}

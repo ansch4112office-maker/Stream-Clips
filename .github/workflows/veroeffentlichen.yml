@@ -38,6 +38,10 @@ env:
   GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
   YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
   YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+  # Twitch-API fuer Anzeigenamen (Helix /users display_name, Fallback Login; data/anzeigenamen.json
+  # geht vor) und fuer Titel/Kategorie des VODs.
+  TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+  TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
   YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
   # Zusaetzlicher TikTok-Upload ueber Zernio, nur nach erfolgreichem YouTube-Upload.
   # TIKTOK_AKTIV=false schaltet ihn komplett ab; ohne ZERNIO_API_KEY wird TikTok uebersprungen.

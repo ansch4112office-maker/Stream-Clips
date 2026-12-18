@@ -39,12 +39,19 @@ UPLOAD_LIMIT_STUNDEN = 1
 # Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
 # Neue Felder kommen hinten dazu: publish_at = geplante Veroeffentlichung (UTC) oder leer,
 # variante = Kennung der Titel-/Hook-Fassung, spiel = von Gemini erkanntes Spiel (oder leer).
+# Pro Upload zusaetzlich: intro_angefordert, intro_gebaut (nur true, wenn das Intro wirklich im
+# Video steckt), intro_fehler, peak_start/intro_start (Sekunden relativ zum Clip), vorlauf_s,
+# nachlauf_s, hook_text, titel_roh (Gemini-Titel vor der Nachbearbeitung), anzeigename, event,
+# situations_tag, transkript_anfang (erste 10 s nach dem Intro, hoechstens 300 Zeichen).
 # Aeltere Zeilen haben diese Felder nicht; Leser behandeln das als "ohne (alt)" bzw.
 # "nicht geplant" bzw. "Spiel unbekannt".
 ROW_FIELDS = [
     "uploaded_at", "video_id", "streamer", "vod_url", "title", "kind", "laenge",
     "start_abs", "end_abs", "untertitel", "privacy", "score", "einzelnoten", "signale",
     "publish_at", "variante", "spiel",
+    "intro_angefordert", "intro_gebaut", "intro_fehler", "peak_start", "intro_start",
+    "vorlauf_s", "nachlauf_s", "hook_text", "titel_roh", "anzeigename", "event",
+    "situations_tag", "transkript_anfang",
 ]
 
 # Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in

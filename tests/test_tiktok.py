@@ -664,7 +664,7 @@ class GruppeTests(BaseTikTokTest):
         up_pfad = os.path.join("data", "uploads", "500_1_demo.json")
         self.assertEqual(args[0], up_pfad)
         self.assertEqual(args[1], os.path.join("clips", "500", "1_demo.mp4"))
-        self.assertEqual(args[2], "Demo Titel")
+        self.assertEqual(args[2], "demo: Demo Titel")
         self.assertEqual(args[3], "demo")
         self.assertEqual(args[4], "")
         self.assertEqual(kwargs.get("spiel"), "Fortnite")

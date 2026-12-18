@@ -422,7 +422,11 @@ class FinalizeInfoRegressionTests(unittest.TestCase):
             info_pfad = os.path.splitext(dst)[0] + "_info.json"
             self.assertTrue(os.path.exists(info_pfad), r.stdout)
             with open(info_pfad, encoding="utf-8") as f:
-                self.assertEqual(json.load(f), {"untertitel": False})
+                info = json.load(f)
+            self.assertEqual(info["untertitel"], False)
+            self.assertFalse(info["intro_gebaut"])
+            self.assertEqual(info["transkript_anfang"], "")
+            self.assertIn("abgeschaltet", info["intro_fehler"])
 
 
 class WeitereRegressionTests(unittest.TestCase):

@@ -29,7 +29,9 @@ Schreibt review.json (mit "sprache" = Sprachcode aus latest.json; fehlt er, ist 
 "unbekannt", bleibt das Feld leer und Whisper erkennt die Sprache selbst) und (nur wenn der Clip
 behalten wird)
 trimmed.mp4. Ebenso stehen in review.json das Spiel ("spiel", leer wenn unklar; wird nicht
-geraten), der Hook-Satz ("hook_text", hoechstens 5 bis 6 Woerter) und der Start des Hoehepunkts
+geraten), das Event ("event"), der Situations-Tag ("situations_tag" aus fester Liste oder leer),
+der Gemini-Titel roh ("title_roh"), der Hook-Satz ("hook_text", hoechstens 5 bis 6 Woerter),
+der Hoehepunkt "peak_start" (Sekunden relativ zum geschnittenen Clip) und der Start des Hoehepunkts
 fuer das Intro: "intro_start" = Sekunden im geschnittenen Clip,
 "intro_start_abs" = Sekunden im VOD, "intro_quelle" = gemini|laut|zu_kurz. Liefert Gemini keinen
 Hoehepunkt, wird die lauteste Stelle ueber die Introlaenge (INTRO_LEN) des Clips genommen. Ist Gemini
@@ -48,6 +50,8 @@ import tempfile
 from beispiele import hinweis
 from gemini import ask, video_part
 from sprachen import erkannter_code, titel_hinweis, titel_sprache
+from titel import SITUATIONS_TAGS, UMLAUTE_HINWEIS, situations_tag
+import anzeigenamen
 
 raw, latest, out_json, out_mp4 = sys.argv[1:5]
 
@@ -59,12 +63,25 @@ KIND = os.environ.get("CLIP_KIND", "")
 # Name des Streamers fuer den Titel (aus dem Job-Env von auto_clips.yml). Fehlt er, wird der Titel
 # ohne Namen geschrieben; das ist kein Grund abzubrechen.
 STREAMER = os.environ.get("CLIP_STREAMER", "").strip()
+# Anzeigename: Ueberschreib-Datei bzw. Twitch-API, sonst der uebergebene Name.
+ANZEIGENAME = anzeigenamen.anzeigename(STREAMER) if STREAMER else ""
 STREAMER_HINWEIS = (
-    f'Der Name des Streamers gehoert in den Titel, am besten vorne und in ueblicher Schreibweise '
-    f'("{STREAMER}: ..."). Er heisst "{STREAMER}".'
-    if STREAMER else
+    f'Der Anzeigename des Streamers ist "{ANZEIGENAME}" (nicht der Login). Der Titel beginnt mit '
+    f'"{ANZEIGENAME}: " und danach kommt die Situation. Nur den Anzeigenamen verwenden.'
+    if ANZEIGENAME else
     "Der Name des Streamers ist nicht bekannt. Nenne im Titel keinen Namen."
 )
+# VOD-Titel und Kategorie von Twitch (Helix /videos): Quelle fuer Spiel und Event im Titel.
+VOD_INFO = anzeigenamen.vod_info(
+    vod_id=os.environ.get("VOD_ID", ""), vod_url=os.environ.get("VOD_URL", "")
+)
+VOD_INFO_HINWEIS = (
+    "Angaben von Twitch zu diesem VOD (duerfen als Quelle fuer Spiel und Event im Titel genutzt "
+    "werden):\n"
+    f"- VOD-Titel: {VOD_INFO.get('titel') or '(unbekannt)'}\n"
+    f"- Kategorie: {VOD_INFO.get('kategorie') or '(unbekannt)'}"
+)
+TAGS_LISTE = ", ".join(SITUATIONS_TAGS)
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
 MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
@@ -218,7 +235,10 @@ if os.path.getsize(preview) > 14 * 1024 * 1024:
 
 prompt = f"""Du bist ein sehr strenger Editor fuer YouTube Shorts und TikToks aus Twitch-Streams.
 Du siehst ein Video von {dur:.0f} Sekunden (Sekunde 0 = Anfang des Videos) mit Ton.
-{TITEL_HINWEIS} Daraus soll EIN Short werden.
+{TITEL_HINWEIS}
+{UMLAUTE_HINWEIS}
+{VOD_INFO_HINWEIS}
+Daraus soll EIN Short werden.
 Eine erste Auswahl hat diesen Ausschnitt vorgeschlagen:
   Zeitraum: Sekunde {plan_s:.0f} bis {plan_e:.0f}
   Titel: {TITLE}
@@ -255,16 +275,24 @@ Transkript (Zeiten in Sekunden im Video):
   mitten im Satz ist eine schwache Pointe. emotion = wie stark die Reaktion in Bild und Ton ist
   (Lachen, Schreien, Schreck). Sei streng: 8 bis 10 nur, wenn es wirklich knallt.
 - spiel: das Spiel, das im Video zu sehen ist, in ueblicher Schreibweise (zum Beispiel
-  "Fortnite" oder "GTA V"). Nur wenn es aus Bild, Ton oder Transkript sicher erkennbar ist.
-  Ist es unklar oder nicht zu sehen, gib einen leeren Text zurueck ("") und rate nichts dazu.
+  "Fortnite" oder "GTA V"). Wenn es aus Bild, Ton oder Transkript erkennbar ist, nenne es.
+  Ist es wirklich unklar oder nicht zu sehen, gib einen leeren Text zurueck ("") und rate nichts
+  dazu. Den VOD-Titel und die Kategorie von Twitch darfst du als Hinweis nutzen.
+- event: Name des Events oder Formats, wenn es bekannt ist (z. B. "CraftAttack 14" oder
+  "World Cup"). Den VOD-Titel von Twitch darfst du ausdruecklich als Quelle fuer Event-Namen
+  nutzen. Keine erfundenen Events; wenn nichts bekannt ist, gib "" zurueck.
+- situations_tag: genau einer aus dieser Liste {TAGS_LISTE} oder "" (leer), wenn keiner passt.
+  Waehle den Tag, der am besten zu dem Moment passt, den du behaeltst.
 - kind: genau eines von action, reaktion, witz, story, gespraech.
-- title: Titel in {TITEL_SPRACHE}, hoechstens 9 Woerter und hoechstens 60 Zeichen (kuerzer ist
-  besser, damit mit den Hashtags nichts abgeschnitten wird). Regeln:
+- title: Titel in {TITEL_SPRACHE}, reiner Text ohne Hashtags hoechstens 60 Zeichen. Regeln:
   - {STREAMER_HINWEIS}
-  - Danach der konkrete Anlass aus dem von dir gewaehlten Zeitraum: Spiel, Event oder die genaue
-    Handlung, aber nur wenn er aus Bild, Ton oder Transkript erkennbar ist. Keine erfundenen
-    Namen, Spiele oder Events.
+  - Aufbau: "<Anzeigename>: <Situation>". Die Situation mit ein bis zwei starken Adjektiven oder
+    Verben leicht uebertrieben, aber immer wahr sein: es muss wirklich im Clip passieren.
+  - Spiel oder Event gehoert in den Titel, wenn es bekannt ist (z. B. "... bei CraftAttack 14").
+    Keine erfundenen Namen, Spiele oder Events.
+  - Echte Umlaute (ä, ö, ü, ß), nie ae/oe/ue/ss als Ersatz ("hört", nicht "hoert").
   - Keine reinen Adjektive wie "Epischer", "Unfassbarer", "Absoluter".
+  - Keine Hashtags im title-Feld, die kommen automatisch dazu.
   - Er beschreibt genau das, was du in dem von dir gewaehlten Zeitraum siehst und hoerst. Wenn der
     vorgeschlagene Titel nicht passt oder in einer anderen Sprache ist, schreib einen neuen in
     {TITEL_SPRACHE}. Kein Titel, der etwas verspricht, was nicht kommt.
@@ -296,6 +324,8 @@ schema = {
         "score": {"type": "INTEGER"},
         "kind": {"type": "STRING"},
         "spiel": {"type": "STRING"},
+        "event": {"type": "STRING"},
+        "situations_tag": {"type": "STRING"},
         "title": {"type": "STRING"},
         "hook_text": {"type": "STRING"},
         "peak_start": {"type": "NUMBER"},
@@ -310,8 +340,8 @@ schema = {
         "reason": {"type": "STRING"},
     },
     "required": [
-        "keep", "score", "kind", "spiel", "title", "hook_text", "peak_start", "start", "end",
-        "start_langweilig",
+        "keep", "score", "kind", "spiel", "event", "situations_tag", "title", "hook_text",
+        "peak_start", "start", "end", "start_langweilig",
         "braucht_ueberlaenge", "hook", "verstaendlich", "pointe", "emotion", "reason",
     ],
 }
@@ -321,6 +351,8 @@ slow_start = False
 noten = {}
 hook_text = ""
 spiel = ""
+event = ""
+situations_tag_gewaehlt = ""
 peak = None
 try:
     # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
@@ -333,6 +365,11 @@ try:
     if spiel.lower() in ("unbekannt", "unklar", "keine", "keins", "n/a", "?", "-"):
         spiel = ""
     spiel = spiel[:60]
+    event = str(ans.get("event") or "").strip()
+    if event.lower() in ("unbekannt", "unklar", "keine", "keins", "n/a", "?", "-"):
+        event = ""
+    event = event[:60]
+    situations_tag_gewaehlt = situations_tag(ans.get("situations_tag"))
     try:
         peak = float(ans["peak_start"])
     except (KeyError, TypeError, ValueError):
@@ -365,9 +402,13 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     s, e = plan
     hook_text = ""  # ohne Gemini kein Hook; intro.py nimmt dann den Titel
     spiel = ""      # ohne Gemini kein Spiel (nichts raten)
+    event = ""
+    situations_tag_gewaehlt = ""
     peak = None     # ohne Gemini die lauteste Stelle in Introlaenge fuer das Intro
 
 intro_start, intro_quelle = intro_punkt(peak, s, e, raw)
+# peak_start relativ zum geschnittenen Clip (Sekunde 0 = Clipanfang), None ohne Gemini-Hoehepunkt.
+peak_start_rel = None if peak is None else round(min(max(0.0, peak - s), max(0.0, e - s)), 2)
 
 result = {
     "sprache": LANG_ERKANNT,
@@ -377,12 +418,16 @@ result = {
     "kind": kind,
     "einzelnoten": noten,
     "spiel": spiel,
+    "event": event,
+    "situations_tag": situations_tag_gewaehlt,
     "title": title,
+    "title_roh": title,
     "hook_text": hook_text,
     "title_vorher": TITLE,
     "reason": reason,
     "start_langweilig": slow_start,
     "start_verschoben": round(s - plan_s, 1),  # positiv = Anfang wurde gekuerzt
+    "peak_start": peak_start_rel,
     "intro_start": intro_start,
     "intro_start_abs": round(SEG_START + s + intro_start, 2),
     "intro_quelle": intro_quelle,

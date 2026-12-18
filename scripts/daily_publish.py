@@ -24,13 +24,19 @@ auswahl:
 gruppe:
   Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache";
   fehlt sie, ist sie leer oder "unbekannt", bleibt sie leer und Whisper erkennt die Sprache selbst;
-  bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Jeder
-  YouTube-Titel bekommt am Ende #<streamer> und #<spiel> (fehlt das Spiel, nur #<streamer>) und
-  bleibt insgesamt hoechstens 100 Zeichen lang; vorhandene Hashtags fliegen vorher raus.
-  Die Beschreibung nennt Hook, Streamer und Spiel, den ganzen Stream mit Sprungmarke aus
-  start_abs und den Kanal; fehlende Werte lassen die Zeile bzw. den Hashtag weg.
+  bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Titel und
+  Hashtags: "<Anzeigename>: <Situation>" (reiner Text hoechstens 60 Zeichen) plus hoechstens 3
+  Hashtags (#Anzeigename, #SpielOderEvent wenn bekannt, Situations-Tag aus fester Liste);
+  generische Hashtags fliegen raus, der ganze Titel bleibt hoechstens 100 Zeichen.
+  Die Beschreibung beginnt mit "<Anzeigename> <Situation> in <Spiel/Event> – Twitch Clip", danach
+  der ganze Stream mit Sprungmarke aus start_abs und der Kanal, am Ende dieselben Hashtags.
+  API-Tags: Anzeigename, Spiel/Event, Situations-Tag, Twitch, Clip.
   Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname);
-  die Variante heisst dann "v3-intro" bzw. "v3-ohne-intro". Vor jedem Rendern wird git pull
+  die Variante heisst "v3-intro" nur, wenn das Intro wirklich gebaut wurde (intro_gebaut aus
+  _info.json), sonst "v3-ohne-intro". Pro Upload werden intro_angefordert, intro_gebaut,
+  intro_fehler, peak_start, intro_start, vorlauf_s, nachlauf_s, hook_text, titel_roh,
+  anzeigename, spiel, event, situations_tag, kind und transkript_anfang gespeichert.
+  Vor jedem Rendern wird git pull
   gemacht; die Sperre aus data/upload_limit.json gilt bis zur naechsten Mitternacht Pacific Time,
   dann rendert die Gruppe nicht und der Lauf
   bleibt pending. Vor jedem Upload wird
@@ -87,6 +93,8 @@ from datetime import datetime, timedelta, timezone
 
 import stand
 import tiktok
+import anzeigenamen
+import titel as titel_regeln
 from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +113,7 @@ SLOT_VORLAUF_MIN = 20   # ein Clip-Termin muss so weit vorn liegen, sonst ist de
 KONTINGENT_STUNDEN = 24
 PUBLISH_VORLAUF_MIN = 10  # weniger Vorlauf beim Upload = sofort oeffentlich statt geplant
 YT_TITLE_MAX = 100  # laenger darf ein YouTube-Titel nicht sein
+INTRO_LEN = 2.5  # so lang ist das Intro vor dem Hauptteil (nur fuer vorlauf_s)
 AUSWAHL_JSON = "auswahl.json"
 YT_PFLICHT = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 
@@ -133,40 +142,25 @@ def title_of(base, meta):
 
 
 def hashtag(wert):
-    """Ein brauchbarer YouTube-Hashtag aus Streamer oder Spiel, oder "" wenn nichts uebrig bleibt.
+    """Ein brauchbarer YouTube-Hashtag aus Anzeigename, Spiel/Event oder Tag, oder "".
 
-    YouTube erlaubt in Hashtags keine Leerzeichen und keine Sonderzeichen. Aus "GTA V" wird
-    deshalb "#GTAV".
+    YouTube erlaubt in Hashtags keine Leerzeichen und keine Sonderzeichen. Aus "Montana Black"
+    wird deshalb "#MontanaBlack", aus "GTA V" wird "#GTAV".
     """
-    text = "".join(ch for ch in str(wert or "") if ch.isalnum())
-    return f"#{text}" if text else ""
+    return titel_regeln.hashtag(wert)
 
 
-def youtube_titel(titel, streamer="", spiel=""):
-    """Titel fuer YouTube: vorhandene Hashtags raus, #<streamer> und #<spiel> hinten dran.
+def youtube_titel(titel, anzeigename="", spiel="", situations_tag=""):
+    """Titel fuer YouTube: "<Anzeigename>: <Situation>" plus hoechstens 3 Hashtags.
 
-    Der ganze Titel bleibt hoechstens 100 Zeichen lang. Gekuerzt wird nur der Text davor, an einer
-    Wortgrenze; die Hashtags bleiben immer vollstaendig. Fehlt das Spiel, faellt sein Hashtag weg;
-    fehlt auch der Streamer, bleibt der Titel ohne Hashtags.
+    Vorhandene (auch generische) Hashtags fliegen raus. Der reine Text bleibt hoechstens 60
+    Zeichen, der ganze Titel hoechstens 100 Zeichen. Hashtags: Anzeigename, Spiel/Event (wenn
+    bekannt), Situations-Tag (wenn einer passt).
     """
-    text = re.sub(r"(?:^|\s)#\S+", " ", str(titel or ""))
-    text = re.sub(r"\s+", " ", text).strip()
-    tags = [t for t in (hashtag(streamer), hashtag(spiel)) if t]
-    # Auch die Hashtags allein duerfen 100 Zeichen nicht sprengen: erst den letzten Tag
-    # weglassen, dann den verbleibenden kuerzen (der Doppelkreuz bleibt stehen).
-    while tags and len(" " + " ".join(tags)) > YT_TITLE_MAX:
-        if len(tags) == 1:
-            tags[0] = tags[0][:YT_TITLE_MAX - 1]
-            break
-        tags.pop()
-    hinten = (" " + " ".join(tags)) if tags else ""
-    frei = max(0, YT_TITLE_MAX - len(hinten))
-    if len(text) > frei:
-        schnitt = text.rfind(" ", 0, frei + 1)
-        text = (text[:schnitt] if schnitt > 0 else text[:frei]).rstrip(" ,;:-")
-    if not text:
-        return hinten.strip()
-    return text + hinten
+    _text, voll, _tags = titel_regeln.titel_mit_tags(
+        titel, anzeigename=anzeigename, spiel_oder_event=spiel, situation_tag=situations_tag
+    )
+    return voll
 
 
 def zeitmarke(start_abs):
@@ -182,43 +176,39 @@ def zeitmarke(start_abs):
     return f"{std}h{minuten}m{sek}s"
 
 
-def beschreibung(hook_text, streamer, spiel, vod_url, start_abs):
-    """Beschreibung fuer YouTube. Fehlende Werte lassen die Zeile bzw. den Hashtag weg.
+def beschreibung(hook_text, anzeigename, situation="", spiel_event="", vod_url="", start_abs=None,
+                 tags=None, login=""):
+    """Beschreibung fuer YouTube mit Suchbegriffen in der ersten Zeile.
 
     Format:
-      {hook_text} 👀
-      {Streamer} in {Spiel}
+      <Anzeigename> <Situation> in <Spiel/Event> – Twitch Clip
 
       Ganzer Stream: {vod_url}?t={marke}   (aus start_abs)
-      Kanal: twitch.tv/{streamer}
+      Kanal: twitch.tv/{login}
 
-      #{streamer} #{spiel} #shorts
+      #Anzeigename #SpielOderEvent #SituationsTag   (dieselben Hashtags wie im Titel)
+
+    hook_text bleibt im Aufruf, steht aber nicht mehr in der Beschreibung. Fehlende Werte lassen
+    die Zeile bzw. den Hashtag weg.
     """
-    hook = str(hook_text or "").strip()
-    streamer = str(streamer or "").strip()
-    spiel = str(spiel or "").strip()
-    bloecke = []
-    if hook:
-        bloecke.append(f"{hook} 👀")
-    if streamer and spiel:
-        bloecke.append(f"{streamer} in {spiel}")
-    elif streamer:
-        bloecke.append(streamer)
-    elif spiel:
-        bloecke.append(spiel)
+    anzeigename = str(anzeigename or "").strip()
+    situation = str(situation or "").strip()
+    spiel_event = str(spiel_event or "").strip()
+    login = str(login or "").strip() or anzeigename
+    bloecke = [titel_regeln.suchsatz(anzeigename, situation, spiel_event)]
 
     zeilen = []
     url = str(vod_url or "").strip()
     if url:
         marke = zeitmarke(start_abs)
         zeilen.append(f"Ganzer Stream: {url}" + (f"?t={marke}" if marke else ""))
-    if streamer:
-        zeilen.append(f"Kanal: twitch.tv/{streamer}")
+    if login:
+        zeilen.append(f"Kanal: twitch.tv/{login}")
     if zeilen:
         bloecke.append("\n".join(zeilen))
 
-    tags = [hashtag(streamer), hashtag(spiel), "#shorts"]
-    tags = [t for t in tags if t]
+    if tags is None:
+        tags = titel_regeln.tags_fuer(anzeigename, spiel_event)
     if tags:
         bloecke.append(" ".join(tags))
     return "\n\n".join(bloecke)
@@ -769,14 +759,16 @@ def auswahl():
 # ---------- Gruppe: Endfassung bauen und hochladen ----------
 
 def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text="", vod_url="",
-                   start_abs=None):
+                   start_abs=None, anzeigename="", situation="", spiel_event="",
+                   situations_tag=""):
     """Laedt hoch. Gibt (status, video_id, grund) zurueck:
        hochgeladen | abgelehnt | quota | auth | unklar
 
-    Titel und Beschreibung entstehen aus Titel, Streamer, Spiel, Hook-Text, VOD-Link und
-    start_abs (Sprungmarke). publish_at ist die Slot-Zeit aus auswahl.json. Liegt sie weit genug
-    in der Zukunft, wird der Clip privat hochgeladen und von YouTube zur Slot-Zeit
-    veroeffentlicht; sonst gilt PRIVACY.
+    Titel und Beschreibung entstehen aus Gemini-Titel (titel), Anzeigename, Situation,
+    Spiel/Event, Situations-Tag, VOD-Link und start_abs (Sprungmarke). API-Tags: Anzeigename,
+    Spiel/Event, Situations-Tag, Twitch, Clip. publish_at ist die Slot-Zeit aus auswahl.json.
+    Liegt sie weit genug in der Zukunft, wird der Clip privat hochgeladen und von YouTube zur
+    Slot-Zeit veroeffentlicht; sonst gilt PRIVACY.
 
     Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
     abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
@@ -792,18 +784,25 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
     except Exception as e:  # noqa: BLE001
         return "auth", None, "YouTube-Bibliothek fehlt: " + stand.kurz(e, 200)
 
-    tag = "".join(ch for ch in streamer if ch.isalnum())
     geplant = planbare_zeit(publish_at)
     status = {"privacyStatus": PRIVACY, "selfDeclaredMadeForKids": False}
     if geplant:
         # Geplant: privat hochladen, YouTube veroeffentlicht zur Slot-Zeit.
         status.update({"privacyStatus": "private", "publishAt": geplant})
-    tags = [t for t in (tag, hashtag(spiel).lstrip("#")) if t]
-    tags += ["Clips", "Twitch", "Shorts"]
+    name = str(anzeigename or "").strip() or str(streamer or "").strip()
+    spiel_event = str(spiel_event or spiel or "").strip()
+    tag = titel_regeln.situations_tag(situations_tag)
+    text, voll, hashtags = titel_regeln.titel_mit_tags(
+        titel, anzeigename=name, login=streamer, spiel_oder_event=spiel_event, situation_tag=tag
+    )
+    if not situation:
+        situation = titel_regeln.situation_aus_titel(text, name, streamer)
+    tags = titel_regeln.api_tags(name, spiel_event, tag)
     body = {
         "snippet": {
-            "title": youtube_titel(titel, streamer, spiel),
-            "description": beschreibung(hook_text, streamer, spiel, vod_url, start_abs),
+            "title": voll,
+            "description": beschreibung(hook_text, name, situation, spiel_event, vod_url, start_abs,
+                                        tags=hashtags, login=streamer),
             "tags": tags,
             "categoryId": "20",
         },
@@ -1013,7 +1012,20 @@ def gruppe(datei):
             print(f"wird nicht hochgeladen ({grund}): {base}")
             merken(ergebnis_eintrag(stand.STATUS_FEHLER, "", grund=grund))
             continue
-        titel = title_of(base, meta)
+        # Anzeigename (data/anzeigenamen.json, sonst Twitch-API, sonst Login) fuer Titel, Hashtags
+        # und Beschreibung. titel_roh ist der Gemini-Titel vor der Nachbearbeitung.
+        anzeigename = anzeigenamen.anzeigename(streamer) or streamer or ""
+        titel_roh = str(meta.get("titel_roh") or meta.get("title") or "").strip() \
+            or title_of(base, meta)
+        spiel = str(meta.get("spiel") or "").strip()
+        event = str(meta.get("event") or "").strip()
+        spiel_event = spiel or event
+        situations_tag = titel_regeln.situations_tag(meta.get("situations_tag"))
+        titel_plain, titel, _titel_tags = titel_regeln.titel_mit_tags(
+            titel_roh, anzeigename=anzeigename, login=streamer,
+            spiel_oder_event=spiel_event, situation_tag=situations_tag,
+        )
+        situation = titel_regeln.situation_aus_titel(titel_plain, anzeigename, streamer)
         # NAME.json ist review.json aus auto_clips.yml (plus signale); review_clips.py schreibt
         # "sprache" hinein. Fehlt sie, ist sie leer oder "unbekannt", bleibt FINAL_WHISPER_LANG
         # leer: finalize.py laesst Whisper dann die Sprache selbst erkennen (statt "de").
@@ -1047,9 +1059,13 @@ def gruppe(datei):
         mit_intro = e.get("intro")
         if not isinstance(mit_intro, bool):
             mit_intro = intro_gewuenscht(run_id, clip)
-        spiel = str(meta.get("spiel") or "").strip()
         hook_text = str(meta.get("hook_text") or "").strip()
+        intro_angefordert = bool(mit_intro)
+        intro_gebaut = False
+        intro_fehler = ""
+        transkript_anfang = ""
         if not os.path.exists(src):
+            intro_fehler = "Quelldatei fehlt"
             print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
         else:
             print(f"Endfassung: {titel} (Sprache {sprache or 'automatisch'}, "
@@ -1057,10 +1073,10 @@ def gruppe(datei):
             env = dict(os.environ)
             env["FINAL_WHISPER_LANG"] = sprache
             # Hook-Text und Hoehepunkt aus NAME.json (= review.json): daraus baut finalize.py das
-            # Intro (2 s vom Hoehepunkt mit weissem Kasten). Fehlt der Hook-Text, nimmt intro.py
+            # Intro (2,5 s vom Hoehepunkt mit weissem Kasten). Fehlt der Hook-Text, nimmt intro.py
             # den Titel; fehlt der Hoehepunkt, beginnt das Intro am Clippanfang.
             env["FINAL_HOOK_TEXT"] = hook_text
-            env["FINAL_TITLE"] = titel
+            env["FINAL_TITLE"] = titel_plain
             env["FINAL_INTRO_PEAK"] = str(meta.get("intro_start") or "")
             # "0" schaltet das Intro ab (feste Haelfte ohne Intro).
             env["FINAL_INTRO"] = "1" if mit_intro else "0"
@@ -1073,13 +1089,44 @@ def gruppe(datei):
             if r.returncode == 0 and os.path.exists(final):
                 datei, untertitel = final, True
                 info = stand.read_json(os.path.splitext(final)[0] + "_info.json", {})
-                if isinstance(info, dict) and "untertitel" in info:
-                    untertitel = bool(info.get("untertitel"))
+                if isinstance(info, dict):
+                    if "untertitel" in info:
+                        untertitel = bool(info.get("untertitel"))
+                    intro_gebaut = bool(info.get("intro_gebaut"))
+                    if intro_angefordert:
+                        intro_fehler = str(info.get("intro_fehler") or "")
+                    transkript_anfang = str(info.get("transkript_anfang") or "")[:300]
+                if not intro_angefordert:
+                    intro_gebaut = False
+                    intro_fehler = ""
+                elif not intro_gebaut and not intro_fehler:
+                    intro_fehler = "Intro nicht in der Endfassung"
             else:
+                intro_gebaut = False
+                intro_fehler = f"finalize.py fehlgeschlagen (Rueckgabewert {r.returncode})"
                 print("Endfassung fehlgeschlagen, nehme den Clip ohne Untertitel:", titel)
         if not os.path.exists(datei):
             merken(ergebnis_eintrag(stand.STATUS_FEHLER, titel, untertitel, grund="Videodatei fehlt"))
             continue
+
+        # peak_start und intro_start kommen aus review.json (Sekunden relativ zum Clip).
+        # vorlauf_s: Introende ist in der Endfassung der Beginn des Hauptteils; von dort bis zum
+        # Hoehepunkt sind es peak_start Sekunden (ohne Intro vom Clipanfang aus genauso).
+        # nachlauf_s: Ende des Clips minus peak_start.
+        peak_start = meta.get("peak_start")
+        if peak_start is None:
+            peak_start = meta.get("intro_start")
+        intro_start = meta.get("intro_start")
+        vorlauf_s = nachlauf_s = None
+        try:
+            if peak_start is not None:
+                intro_ende = INTRO_LEN if intro_gebaut else 0.0  # Ende des Intros = Beginn Hauptteil
+                peak_im_final = intro_ende + float(peak_start)
+                vorlauf_s = round(peak_im_final - intro_ende, 1)
+                if meta.get("laenge") is not None:
+                    nachlauf_s = round(float(meta["laenge"]) - float(peak_start), 1)
+        except (TypeError, ValueError):
+            vorlauf_s = nachlauf_s = None
 
         if lauf_test:
             print(f"Testlauf: wuerde hochladen ({'mit' if untertitel else 'ohne'} Untertitel), tue es nicht")
@@ -1105,8 +1152,21 @@ def gruppe(datei):
             "einzelnoten": meta.get("einzelnoten") or None,
             "signale": meta.get("signale") or None,
             "publish_at": geplant,
-            "variante": varianten_name(mit_intro),
+            "variante": varianten_name(intro_gebaut),
             "spiel": spiel or None,
+            "intro_angefordert": intro_angefordert,
+            "intro_gebaut": bool(intro_gebaut),
+            "intro_fehler": intro_fehler or "",
+            "peak_start": peak_start,
+            "intro_start": intro_start,
+            "vorlauf_s": vorlauf_s,
+            "nachlauf_s": nachlauf_s,
+            "hook_text": hook_text or None,
+            "titel_roh": titel_roh,
+            "anzeigename": anzeigename or None,
+            "event": event or None,
+            "situations_tag": situations_tag or None,
+            "transkript_anfang": transkript_anfang or None,
         }
         upload_datei = dict(zeile)
         upload_datei.update({
@@ -1127,8 +1187,9 @@ def gruppe(datei):
         ziel = f", geplant fuer {geplant}" if geplant else ""
         print(f"lade hoch: {titel} ({'mit' if untertitel else 'ohne'} Untertitel){ziel}")
         status, video_id, fehler = youtube_upload(
-            datei, titel, streamer, publish_at, spiel=spiel, hook_text=hook_text,
-            vod_url=vod_url, start_abs=meta.get("start_abs"),
+            datei, titel_roh, streamer, publish_at, spiel=spiel, hook_text=hook_text,
+            vod_url=vod_url, start_abs=meta.get("start_abs"), anzeigename=anzeigename,
+            situation=situation, spiel_event=spiel_event, situations_tag=situations_tag,
         )
 
         if status == stand.STATUS_HOCHGELADEN:
@@ -1153,7 +1214,7 @@ def gruppe(datei):
             # TikTok nur direkt nach erfolgreichem YouTube-Upload. Jeder Fehler hier bleibt
             # folgenlos fuer YouTube-Status, clip_zustand, uploads.jsonl und die Gruppe.
             try:
-                tr = tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at,
+                tr = tiktok_nach_youtube(up_pfad, datei, titel_plain, streamer, publish_at,
                                          spiel=spiel, lauf_test=lauf_test, gestoppt=tiktok_stopp)
                 res["tiktok_status"] = tr.get("tiktok_status", "uebersprungen")
                 res["tiktok_id"] = tr.get("tiktok_id")

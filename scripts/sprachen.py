@@ -164,3 +164,25 @@ def titel_sprache(wert):
     if name:
         return name
     return "der im Transkript gesprochenen Sprache"
+
+
+def streamer_liste():
+    """Logins aus streamers.txt (klein geschrieben); leere Menge, wenn die Datei fehlt."""
+    import os
+
+    pfad = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "streamers.txt")
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            return {z.strip().lower() for z in f if z.strip() and not z.startswith("#")}
+    except OSError:
+        return set()
+
+
+def ist_deutscher_streamer(login):
+    """True, wenn der Login in streamers.txt steht (die Liste der deutschen Streamer des Kanals).
+
+    Fuer diese Streamer wird die VOD-Sprache Deutsch festgelegt, auch wenn die Stichproben von
+    Whisper etwas anderes raten (etwa englisches Spiel-Audio).
+    """
+    login = str(login or "").strip().lower()
+    return bool(login) and login in streamer_liste()

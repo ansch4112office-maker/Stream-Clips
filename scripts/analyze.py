@@ -39,6 +39,8 @@ import wave
 import numpy as np
 from faster_whisper import WhisperModel
 
+from sprachen import ist_deutscher_streamer
+
 audio_path, out_path = sys.argv[1], sys.argv[2]
 
 MODEL = os.environ.get("WHISPER_MODEL", "tiny")
@@ -137,6 +139,14 @@ log(
 
 model = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=THREADS)
 language = erkenne_sprache(model, w, rate, total)
+# Streamer aus streamers.txt sind deutsche Streamer: ihre VODs sind deutsch. Die Stichproben
+# koennen bei englischem Spiel-Audio oder Musik faelschlich "en" raten; das wuerde sonst sowohl
+# die Transkription als auch die Titel auf Englisch umstellen.
+STREAMER_LOGIN = os.environ.get("STREAMER", "").strip().lower()
+if STREAMER_LOGIN and ist_deutscher_streamer(STREAMER_LOGIN):
+    if language != "de":
+        log(f"Sprache aus Stichproben war '{language}', {STREAMER_LOGIN} steht in streamers.txt: nehme 'de'.")
+    language = "de"
 log(f"Sprache fuer das ganze VOD: {language}")
 
 transcript = []  # Segmente mit Zeitstempeln

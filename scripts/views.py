@@ -3,7 +3,8 @@
 Aufruf: python scripts/views.py
 
 Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag) und data/views_bericht.md.
-Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen.
+Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen. Der Bericht gruppiert getrennt
+nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)") und nach Laenge.
 
 Als Veroeffentlichungszeit gilt publish_at aus data/uploads.jsonl, sonst snippet.publishedAt.
 Laut YouTube-Doku ist publishedAt die Zeit, zu der das Video veroeffentlicht wurde; bei einem
@@ -34,6 +35,7 @@ MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN") or "72")
 MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
 MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
 OHNE_VARIANTE = "ohne (alt)"  # Uploads von vor dem Feld "variante"
+OHNE_INTRO_ANGABE = "unbekannt (alt)"  # Uploads von vor dem Feld "intro_gebaut"
 
 
 def api(pfad, **params):
@@ -137,6 +139,17 @@ def faktoren(videos):
         v["faktor"] = (v["views"] + 1) / (basis + 1)
 
 
+def intro_gruppe(x):
+    """Gruppe nach intro_gebaut: "mit Intro", "ohne Intro" oder "unbekannt (alt)".
+
+    Alte Zeilen haben das Feld nicht; dort wird nichts geraten. Massgeblich ist intro_gebaut
+    (nicht variante), weil variante frueher auch bei gescheitertem Intro "v3-intro" hiess.
+    """
+    if isinstance(x, bool):
+        return "mit Intro" if x else "ohne Intro"
+    return OHNE_INTRO_ANGABE
+
+
 def laenge_gruppe(x):
     if x is None:
         return None
@@ -190,6 +203,8 @@ def bericht(videos, zu_jung):
                 f" ({v.get('streamer') or 'unbekannt'})" for v in liste]
     out += gruppen_tabelle("Streamer", videos, lambda v: v.get("streamer"))
     out += gruppen_tabelle("Art", videos, lambda v: v.get("kind"))
+    # Getrennte Gruppen: erst nach intro_gebaut, dann nach Laenge (nicht vermischt).
+    out += gruppen_tabelle("Intro", videos, lambda v: intro_gruppe(v.get("intro_gebaut")))
     out += gruppen_tabelle("Laenge", videos, lambda v: laenge_gruppe(v.get("laenge")))
     out += gruppen_tabelle("Veroeffentlicht um", videos, lambda v: uhrzeit_gruppe(v["veroeffentlicht"]))
     out += gruppen_tabelle("Variante", videos, lambda v: v.get("variante") or OHNE_VARIANTE)
@@ -264,7 +279,8 @@ def main():
             **v,
             "veroeffentlicht": veroeffentlicht,
             "variante": r.get("variante") or OHNE_VARIANTE,
-            **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten", "signale")},
+            **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten",
+                                     "signale", "intro_gebaut")},
         })
     text = bericht(videos, zu_jung)
     with open(BERICHT, "w", encoding="utf-8") as f:
