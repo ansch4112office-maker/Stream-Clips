@@ -321,7 +321,7 @@ def gemini_rahmen(frames, face):
             answer = ask([{"text": PROMPT.format(n=len(sub))}] + [image_part(p) for p in sub],
                          SCHEMA, temperature=0.1, attempts=1)
         except (Exception, SystemExit) as e:
-            grund = "Gemini-Aufruf fehlgeschlagen: " + str(e)[:200].replace(key, "***")
+            grund = "Gemini-Aufruf fehlgeschlagen: " + str(e).replace(key, "***")[:200]
             print(grund)
             return None, grund, aufrufe
         box = parse_gemini_box(answer)

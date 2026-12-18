@@ -75,15 +75,26 @@ def norm(body):
 def load_chat(path):
     if not path or not os.path.exists(path):
         return []
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    comments = data.get("comments")
+    if not isinstance(comments, list):
+        return []
     items = []
-    for c in data.get("comments", []):
+    for c in comments:
+        if not isinstance(c, dict):
+            continue
         try:
             t = float(c["content_offset_seconds"])
         except (KeyError, TypeError, ValueError):
             continue
-        body = str((c.get("message") or {}).get("body") or "").strip()
+        nachricht = c.get("message")
+        body = str((nachricht.get("body") if isinstance(nachricht, dict) else "") or "").strip()
         if body:
             items.append((t, body))
     items.sort(key=lambda x: x[0])

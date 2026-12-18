@@ -105,7 +105,7 @@ def fetch_viewer_clips():
     for _ in range(10):  # hoechstens 1000 Clips
         url = f"https://api.twitch.tv/helix/clips?broadcaster_id={user}&first=100&started_at={a}&ended_at={b}"
         if cursor:
-            url += "&after=" + cursor
+            url += "&after=" + urllib.parse.quote(cursor, safe="")
         res = api(url, token, cid)
         for c in res.get("data", []):
             off = c.get("vod_offset")

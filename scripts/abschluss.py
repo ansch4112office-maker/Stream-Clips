@@ -33,7 +33,7 @@ def gruppen_ergebnisse():
     # spaetere Versuche (attempt) ueberschreiben fruehere Eintraege
     out.sort(key=lambda g: (
         str(g.get("workflow_run", "")),
-        int(g.get("attempt") or 1),
+        stand.versuch_nummer(g),
         str(g.get("gruppe", "")),
     ))
     return out

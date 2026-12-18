@@ -332,9 +332,11 @@ def layout(dst_mp4, mit_untertiteln, layout_json):
 
 haupt = os.path.join(tmp, "haupt.mp4")
 haupt_layout = os.path.join(tmp, "haupt_layout.json")
-for mit_untertiteln in (bool(ass), False):
+haupt_subtitel = False
+for mit_untertiteln in dict.fromkeys((bool(ass), False)):
     try:
         layout(haupt, mit_untertiteln, haupt_layout)
+        haupt_subtitel = bool(mit_untertiteln)
         if not mit_untertiteln and ass:
             melde("Layout ohne Untertitel gebaut (die Untertitel liessen sich nicht einbrennen).")
         break
@@ -453,4 +455,6 @@ except (Exception, SystemExit, subprocess.SubprocessError) as e:
 
 if not os.path.exists(dst):
     raise SystemExit("Endfassung konnte nicht gebaut werden")
+with open(base + "_info.json", "w", encoding="utf-8") as f:
+    json.dump({"untertitel": bool(haupt_subtitel)}, f)
 print("fertig:", dst)

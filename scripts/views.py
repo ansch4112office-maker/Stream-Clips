@@ -30,7 +30,7 @@ import stand
 API = "https://www.googleapis.com/youtube/v3/"
 VIEWS_JSONL = "data/views.jsonl"
 BERICHT = "data/views_bericht.md"
-MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN", "72"))
+MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN") or "72")
 MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
 MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
 OHNE_VARIANTE = "ohne (alt)"  # Uploads von vor dem Feld "variante"
@@ -237,7 +237,13 @@ def main():
     alt = []
     if os.path.exists(VIEWS_JSONL):
         with open(VIEWS_JSONL, encoding="utf-8") as f:
-            alt = [json.loads(z) for z in f if z.strip()]
+            for z in f:
+                if not z.strip():
+                    continue
+                try:
+                    alt.append(json.loads(z))
+                except ValueError:
+                    continue
     alt = [z for z in alt if z.get("datum") != heute]
     neu = [{"datum": heute, **{k: v[k] for k in ("video_id", "views", "likes", "kommentare")}}
            for v in infos.values()]

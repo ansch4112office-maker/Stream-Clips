@@ -117,14 +117,18 @@ def facecam_crop(sw, sh, box, face):
 try:
     with open(face_json, encoding="utf-8") as f:
         face = json.load(f)
-except (OSError, json.JSONDecodeError):
+except (OSError, ValueError):
+    face = None
+if not isinstance(face, dict):
     fallback("facecam.json fehlt oder ist kaputt")
 
 if not face.get("found"):
     fallback("keine Facecam erkannt (" + str(face.get("reason", "ohne Angabe")) + ")")
 
 sw, sh = probe(src)
-box = face["box"]
+box = face.get("box")
+if not isinstance(box, (list, tuple)) or len(box) != 4:
+    fallback("Facecam-Box fehlt oder ist kaputt")
 fx0, fy0 = even(box[0] * sw), even(box[1] * sh)
 fx1, fy1 = even(box[2] * sw), even(box[3] * sh)
 if fx1 - fx0 < 64 or fy1 - fy0 < 64:

@@ -187,7 +187,7 @@ def locate(quote, around):
         # bei (fast) gleich guten Treffern, etwa bei Wiederholungen wie "nein nein nein",
         # gewinnt der, der naeher an der Zeitangabe von Gemini liegt
         if best is None or r > best[0] + 0.02 or (r >= best[0] - 0.02 and dist < best[2]):
-            best = (max(r, best[0]) if best else r, i, dist)
+            best = (r, i, dist)
     if best is None:
         return None
     r, i = best[0], best[1]
@@ -448,7 +448,8 @@ def signal_values(start, end):
     cb = chat_best(start, end)
     clip_p = zb.get("clip_points", 0.0) if zb else 0.0
     chat_f = cb.get("chat_factor", 0.0) if cb else 0.0
-    chat_p = min(3.5 * CHAT_WEIGHT, (1.0 + (chat_f - 3) * 0.5) * CHAT_WEIGHT) if chat_f >= 3 else 0.0
+    chat_p = min(3.5 * CHAT_WEIGHT,
+                 (1.0 + (chat_f - CHAT_MIN_RATIO) * 0.5) * CHAT_WEIGHT) if chat_f >= CHAT_MIN_RATIO else 0.0
     return clip_p, chat_f, max(0.0, chat_p), zb, cb
 
 
@@ -685,13 +686,13 @@ guaranteed.sort(key=lambda c: (c["clip_points"], c["views"]), reverse=True)
 rest = sorted(cands, key=lambda c: c["final"], reverse=True)
 chosen = guaranteed[:MAX_CLIPS]
 for c in rest:
+    if len(chosen) >= MAX_CLIPS:
+        break
     if c["final"] < MIN_FINAL:
         break  # Liste ist sortiert, der Rest liegt ebenfalls darunter
     if overlaps_any(c, chosen):
         continue
     chosen.append(c)
-    if len(chosen) >= MAX_CLIPS:
-        break
 
 print("Kandidaten (beste zuerst):")
 for c in sorted(cands + guaranteed, key=lambda c: (c["garantiert"], c["final"]), reverse=True):

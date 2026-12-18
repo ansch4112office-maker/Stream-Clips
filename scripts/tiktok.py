@@ -274,10 +274,7 @@ def _post_auswerten(code, roh):
                     text += " " + str(p.get("errorMessage") or "")
                 if not text.strip():
                     text = roh
-                status = _klassifiziere(None, text)
-                if status == "unklar":
-                    status = "unklar"
-                return status, None, stand.kurz(text, 300)
+                return _klassifiziere(None, text), None, stand.kurz(text, 300)
             if fehlgeschlagen:
                 text = " ".join(str(p.get("errorMessage") or "") for p in fehlgeschlagen)
                 status = _klassifiziere(None, text or roh)

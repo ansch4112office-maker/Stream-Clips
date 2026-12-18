@@ -344,6 +344,14 @@ def upload_key(d):
     return f"datei:{os.path.basename(d.get('_path', ''))}"
 
 
+def versuch_nummer(g):
+    """attempt eines Gruppen-Ergebnisses als ganze Zahl; unbrauchbare Werte zaehlen als 1."""
+    try:
+        return int(g.get("attempt") or 1)
+    except (TypeError, ValueError):
+        return 1
+
+
 def gruppen_clips():
     """Alle Clip-Ergebnisse aus data/gruppen/ (aeltere Versuche werden von spaeteren ueberschrieben)."""
     ergebnisse = []
@@ -353,7 +361,7 @@ def gruppen_clips():
             ergebnisse.append(g)
     ergebnisse.sort(key=lambda g: (
         str(g.get("workflow_run", "")),
-        int(g.get("attempt") or 1),
+        versuch_nummer(g),
         str(g.get("gruppe", "")),
     ))
     out = []
@@ -452,10 +460,10 @@ def commit_push(paths, message, retries=6):
     if not paths:
         return True
     add = sh(["git", "add", "-A", "--"] + paths)
+    if add.returncode != 0:
+        print("git add fehlgeschlagen:", kurz(add.stderr or add.stdout))
+        return False
     if sh(["git", "diff", "--cached", "--quiet"]).returncode == 0:
-        if add.returncode != 0:
-            print("git add fehlgeschlagen:", kurz(add.stderr or add.stdout))
-            return False
         return True
     c = sh(["git", "commit", "-m", message])
     if c.returncode != 0:

@@ -152,8 +152,15 @@ def youtube_titel(titel, streamer="", spiel=""):
     text = re.sub(r"(?:^|\s)#\S+", " ", str(titel or ""))
     text = re.sub(r"\s+", " ", text).strip()
     tags = [t for t in (hashtag(streamer), hashtag(spiel)) if t]
+    # Auch die Hashtags allein duerfen 100 Zeichen nicht sprengen: erst den letzten Tag
+    # weglassen, dann den verbleibenden kuerzen (der Doppelkreuz bleibt stehen).
+    while tags and len(" " + " ".join(tags)) > YT_TITLE_MAX:
+        if len(tags) == 1:
+            tags[0] = tags[0][:YT_TITLE_MAX - 1]
+            break
+        tags.pop()
     hinten = (" " + " ".join(tags)) if tags else ""
-    frei = YT_TITLE_MAX - len(hinten)
+    frei = max(0, YT_TITLE_MAX - len(hinten))
     if len(text) > frei:
         schnitt = text.rfind(" ", 0, frei + 1)
         text = (text[:schnitt] if schnitt > 0 else text[:frei]).rstrip(" ,;:-")
@@ -166,7 +173,7 @@ def zeitmarke(start_abs):
     """Sprungmarke fuer Twitch ("?t=1h2m3s") oder "" wenn start_abs fehlt oder unbrauchbar ist."""
     try:
         sekunden = int(float(start_abs))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return ""
     if sekunden < 0:
         return ""
@@ -263,7 +270,7 @@ def slot_kapazitaeten():
     """Kapazitaet je Slot aus SLOT_KAPAZITAET, in der Reihenfolge von SLOT_STUNDEN.
 
     Gueltig ist ein Wert nur als ganze Zahl ab 1. Fehlt er, ist er unbrauchbar oder passt die
-    Anzahl der Werte nicht zu den Slot-Stunden, gilt SLOT_KAPAZITAET_STANDARD (3) und es kommt
+    Anzahl der Werte nicht zu den Slot-Stunden, gilt SLOT_KAPAZITAET_STANDARD (1) und es kommt
     eine Warnung ins Log. Abgebrochen wird nie.
     """
     roh_stunden = [t.strip() for t in str(SLOT_STUNDEN).split(",")]
@@ -689,7 +696,8 @@ def auswahl():
     slots = slot_zeiten(len(chosen))  # einmal hier, nicht in den Gruppen-Jobs
     gruppen = verteile(chosen, cands, slots)
     print(f"Auswahl ({quelle}):", [(cands[i]["streamer"], cands[i]["title"]) for i in chosen])
-    print("Upload-Slots:", [(cands[i]["clip"], slots[nr]) for nr, i in enumerate(chosen)])
+    print("Upload-Slots:", [(cands[i]["clip"], slots[nr] if nr < len(slots) else None)
+                            for nr, i in enumerate(chosen)])
 
     stand.write_json(AUSWAHL_JSON, {
         "anzahl": len(chosen),
@@ -1064,6 +1072,9 @@ def gruppe(datei):
             )
             if r.returncode == 0 and os.path.exists(final):
                 datei, untertitel = final, True
+                info = stand.read_json(os.path.splitext(final)[0] + "_info.json", {})
+                if isinstance(info, dict) and "untertitel" in info:
+                    untertitel = bool(info.get("untertitel"))
             else:
                 print("Endfassung fehlgeschlagen, nehme den Clip ohne Untertitel:", titel)
         if not os.path.exists(datei):

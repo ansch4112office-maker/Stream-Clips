@@ -153,10 +153,11 @@ def kasten_lage(layout):
 
 
 def baue(src, face_json, peak, text, dst):
-    laenge = min(INTRO_LEN, probe_duration(src))
+    quelle_dur = probe_duration(src)
+    laenge = min(INTRO_LEN, quelle_dur)
     if laenge < MIN_LAENGE:
         raise SystemExit(f"Quelle zu kurz fuer ein Intro ({laenge:.1f} s)")
-    start = min(max(0.0, float(peak or 0.0)), max(0.0, probe_duration(src) - laenge))
+    start = min(max(0.0, float(peak or 0.0)), max(0.0, quelle_dur - laenge))
     tmp = tempfile.mkdtemp()
     stumm = os.path.join(tmp, "stumm.mp4")
     ausschnitt(src, start, laenge, stumm)

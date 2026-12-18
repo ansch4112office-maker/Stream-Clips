@@ -81,7 +81,8 @@ def ask(parts, schema, temperature=0.3, attempts=4):
                 last_error = f"{model}: HTTP {e.code} {detail}"
                 if e.code in (429, 500, 503):
                     # Limit erreicht oder kurz ueberlastet: warten und nochmal
-                    time.sleep(10 * (attempt + 1))
+                    if attempt + 1 < attempts:
+                        time.sleep(10 * (attempt + 1))
                     continue
                 break  # z. B. 404 (Modell gibt es nicht): naechstes Modell
             except (KeyError, IndexError) as e:
@@ -94,7 +95,8 @@ def ask(parts, schema, temperature=0.3, attempts=4):
                 continue
             except (urllib.error.URLError, TimeoutError) as e:
                 last_error = f"{model}: Netzwerkfehler ({e!r})"
-                time.sleep(5)
+                if attempt + 1 < attempts:
+                    time.sleep(5)
                 continue
         print("Modell uebersprungen:", last_error)
 
