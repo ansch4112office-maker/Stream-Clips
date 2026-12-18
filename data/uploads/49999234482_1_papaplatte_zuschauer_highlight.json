@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-18T07:53:11+00:00",
+ "video_id": "yL6_Q8vN_Vw",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2960334395",
  "title": "papaplatte: Trymacs bricht komplett ab",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-18T19:01:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-18",
- "youtube_id": null,
+ "youtube_id": "yL6_Q8vN_Vw",
  "run_id": 49999234482,
  "clip": "1_papaplatte_zuschauer_highlight",
  "vod_id": "v2960334395"
