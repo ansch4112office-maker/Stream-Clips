@@ -46,6 +46,16 @@ def probe_bilder(pfad):
     return int(json.loads(out)["streams"][0]["nb_read_frames"])
 
 
+def probe_masse(pfad):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height", "-of", "json", pfad],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    s = json.loads(out)["streams"][0]
+    return int(s["width"]), int(s["height"])
+
+
 class SchnittRegelnTests(unittest.TestCase):
     def test_zeit_neu_und_zeiten_neu(self):
         schnitte = [{"von": 3.0, "bis": 5.0}, {"von": 10.0, "bis": 12.0}]
@@ -291,6 +301,12 @@ class FinalizeLoopTests(unittest.TestCase):
         self.assertEqual(info["intro_fehler"], "")
         self.assertEqual(info["peak_start"], 8.4)  # von 8,6 auf Satzende 8,4 gezogen
         self.assertAlmostEqual(probe_dauer(dst), 12.0, delta=0.6)
+        self.assertEqual(probe_masse(dst), (1080, 1920))
+        # Das Ranking-Artefakt ist das volle Box-Video (1000x1200, volle Cliplaenge).
+        haupt_ranking = os.path.join(self.dir, "end_haupt.mp4")
+        self.assertTrue(os.path.exists(haupt_ranking), r.stdout)
+        self.assertEqual(probe_masse(haupt_ranking), (1000, 1200))
+        self.assertAlmostEqual(probe_dauer(haupt_ranking), 12.0, delta=0.5)
         # Loop: genauso viele Bilder wie die Quelle (Intro + Hauptteil teilen die Frames exakt).
         self.assertEqual(probe_bilder(dst), probe_bilder(src))
         # Am Ende des Hauptteils kein Fade-out: der Ton ist in den letzten 0,4 s noch da.

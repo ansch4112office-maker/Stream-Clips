@@ -26,15 +26,17 @@ jobs:
       - name: Tools installieren
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install yt-dlp
+          pip install yt-dlp pillow
 
       - name: Ausschnitt laden
         run: |
           yt-dlp --download-sections "*${{ github.event.inputs.start }}-${{ github.event.inputs.end }}" \
             -f "best[height<=1080]/best" -o raw.mp4 "${{ github.event.inputs.vod_url }}"
 
-      - name: Auf 9:16 bringen
-        run: python scripts/to_vertical.py raw.mp4 "${{ github.event.inputs.name }}.mp4"
+      - name: Box-Layout und Canvas bauen
+        run: |
+          python scripts/to_vertical.py raw.mp4 box.mp4
+          python scripts/karte.py box.mp4 "${{ github.event.inputs.name }}.mp4" ""
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,27 +1,31 @@
-"""Baut die Endfassung eines Gewinner-Clips: Pausen kuerzen, Untertitel, Layout, Intro, Lautheit.
+"""Baut die Endfassung eines Gewinner-Clips im Box-Design: Pausen kuerzen, Untertitel, Layout,
+Ueberschrift, Intro, Lautheit.
 
 Aufruf: python scripts/finalize.py quelle.mp4 facecam.json ausgabe.mp4
 
 quelle.mp4 ist der geschnittene 16:9-Clip OHNE Layout und Untertitel (trimmed.mp4 aus dem Clip-Job).
 Ablauf:
   1. Clip mit dem besten Modell transkribieren (Wortzeiten) -> Pausen kuerzen
-  2. Untertitel (.ass) aus den neuen Wortzeiten
-  3. Hauptteil: Layout oben Facecam (672 px) / unten Gameplay, Untertitel eingebrannt
-  4. Intro: klassisch 2,5 s ab dem Hoehepunkt, gleiches Layout, ohne Untertitel, mit weissem
-     Hook-Kasten; oder als Loop-Intro (Modus "loop"): Intro-Stueck = Clip von peak_start bis
-     Clipende, danach Hauptteil von Clipanfang bis genau peak_start. Beim Wiederholen springt das
-     Video nahtlos in den Hoehepunkt. Loop nur, wenn peak_start vorhanden ist, Clipende minus
-     peak_start zwischen 2 und 5 s liegt und der Hauptteil mindestens 8 s lang ist; sonst (oder
-     wenn der Loop-Aufbau scheitert) klassisches Intro bzw. kein Intro. peak_start wird dafuer
-     hoechstens 0,5 s auf eine Sprechpause oder ein Satzende gezogen.
+  2. Untertitel (.ass) aus den neuen Wortzeiten in Box-Koordinaten (1000x1200)
+  3. Hauptteil: Box-Video mit Facecam (560 px) / Gameplay (640 px), Untertitel eingebrannt.
+     karte.py setzt das Box-Video auf den 1080x1920-Canvas (BG_FARBE, abgerundete Ecken) und
+     brennt die Ueberschrift (FINAL_HOOK_TEXT, sonst FINAL_TITLE) oben ein.
+  4. Intro: klassisch 2,5 s ab dem Hoehepunkt, gleiches Box-Layout, ohne Untertitel, mit
+     Ueberschrift oben und Whoosh an der Naht; oder als Loop-Intro (Modus "loop"): Intro-Stueck =
+     Clip von peak_start bis Clipende, danach Hauptteil von Clipanfang bis genau peak_start. Beim
+     Wiederholen springt das Video nahtlos in den Hoehepunkt. Loop nur, wenn peak_start vorhanden
+     ist, Clipende minus peak_start zwischen 2 und 5 s liegt und der Hauptteil mindestens 8 s lang
+     ist; sonst (oder wenn der Loop-Aufbau scheitert) klassisches Intro bzw. kein Intro.
+     peak_start wird dafuer hoechstens 0,5 s auf eine Sprechpause oder ein Satzende gezogen.
   5. Whoosh an der Naht Intro -> Hauptteil, beide Teile zusammenfuegen, Ton auf -14 LUFS normalisieren.
      Am Ende des Hauptteils gibt es kein Fade-out und keine Lautstaerkeabsenkung.
 
 Der Clip kommt bereits geschnitten an (clipschnitt.py in review_clips.py); transkribiert und mit
 Untertiteln gerendert wird also das geschnittene Video.
 
-Faellt etwas aus, wird trotzdem eine Fassung gebaut und im Log gemeldet: ohne Untertitel geht das
-Intro weiter, ohne Intro der Rest, ganz ohne alles bleibt der geschnittene Clip.
+Faellt etwas aus, wird trotzdem eine 1080x1920-Fassung im neuen Design gebaut und im Log gemeldet:
+ohne Untertitel geht das Intro weiter, ohne Intro der Rest, ohne karte.py gibt es ein einfaches
+Canvas-Layout (dunkler Hintergrund, Box an derselben Stelle).
 
 Pausen (vor dem Rendern): Stellen ohne Woerter, die laenger als PAUSE_MAX (0,7 s) sind, werden auf
 PAUSE_ZIEL (0,25 s) gekuerzt, aber nur wenn der Ton dort leise ist und die Stelle nicht in den
@@ -36,7 +40,7 @@ Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_WHISPER_LANG   Sprache des Clips. Fehlt die Variable, gilt "de"; ist sie leer, erkennt
                        Whisper die Sprache selbst. daily_publish.py setzt sie pro Clip aus
                        NAME.json ("sprache"), leer bei fehlend/leer/"unbekannt".
-  FINAL_HOOK_TEXT      Hook-Satz fuer den Kasten im Intro (aus NAME.json "hook_text").
+  FINAL_HOOK_TEXT      Ueberschrift auf dem Canvas (aus NAME.json "hook_text").
   FINAL_TITLE          Titel des Clips; wird genommen, wenn kein Hook-Text da ist.
   FINAL_INTRO_PEAK     Start des Hoehepunkts im Clip in Sekunden (aus NAME.json "intro_start").
   FINAL_PEAK_START     peak_start im Clip (aus NAME.json "peak_start"), Grundlage fuer das Loop-Intro.
@@ -48,9 +52,10 @@ Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_PAUSEN         "0" oder "false" schaltet das Pausenkuerzen ab (Standard: an).
   WHISPER_THREADS      Rechenkerne, Standard: alle
 
-Schreibt zusaetzlich den vollen Hauptteil <clip>_haupt.mp4 (9:16-Layout, Untertitel, ohne Intro,
-ohne "_final" im Namen, ohne Whoosh, volle Cliplaenge) fuer das taegliche Ranking. Schlaegt das
-fehl, bleibt die Endfassung trotzdem bestehen (das Ranking laesst den Clip dann aus).
+Schreibt zusaetzlich den vollen Hauptteil <clip>_haupt.mp4 als BOX-VIDEO (1000x1200, Untertitel
+eingebrannt, ohne Intro, ohne Ueberschrift, ohne Hintergrund, ohne "_final" im Namen, ohne
+Whoosh, volle Cliplaenge) fuer das taegliche Ranking. Schlaegt das fehl, bleibt die Endfassung
+trotzdem bestehen (das Ranking laesst den Clip dann aus).
 
 Schreibt neben die Endfassung <name>_info.json mit "untertitel", "intro_gebaut" (nur true, wenn
 intro.py Erfolg meldete und das Intro wirklich im Video steckt), "intro_modus" ("loop",
@@ -68,6 +73,8 @@ import subprocess
 import sys
 import tempfile
 
+import karte as karte_modul
+import layout
 import loopintro
 
 src, face_json, dst = sys.argv[1:4]
@@ -96,7 +103,7 @@ def schalter(name, standard=True):
 INTRO_AN = schalter("FINAL_INTRO", True)
 PAUSEN_AN = schalter("FINAL_PAUSEN", True)
 
-W, H = 1080, 1920
+W, H = layout.W, layout.H
 SR = 48000
 LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"
 INTRO_LEN = 2.5  # Laenge des klassischen Intros in Sekunden
@@ -373,30 +380,121 @@ def untertitel_bauen(woerter, laenge):
     return ass
 
 
-def layout_bauen(quelle, ziel, mit_untertiteln, layout_json, ass_pfad):
-    """Baut das 9:16-Layout (erst mit Untertiteln, sonst ohne, sonst einfaches Layout)."""
+def box_bauen(quelle, ziel, mit_untertiteln, layout_json, ass_pfad):
+    """Baut das 1000x1200-Box-Video (mit Untertiteln, sonst ohne, sonst einfaches Box-Layout).
+
+    Gibt True zurueck, wenn die Untertitel im Box-Video stecken.
+    """
     for versuch in dict.fromkeys((bool(mit_untertiteln and ass_pfad), False)):
         try:
             subprocess.run(
                 [sys.executable, os.path.join(HERE, "to_split.py"), quelle, ziel, face_json,
                  ass_pfad if versuch else "", layout_json], check=True,
             )
+            if not os.path.exists(ziel):
+                raise RuntimeError("to_split.py hat kein Box-Video geschrieben")
             if not versuch and mit_untertiteln and ass_pfad:
                 melde("Layout ohne Untertitel gebaut (die Untertitel liessen sich nicht einbrennen).")
             return versuch
         except (Exception, SystemExit) as e:
             melde(f"Layout {'mit' if versuch else 'ohne'} Untertitel fehlgeschlagen: "
                   f"{str(e)[:200]}")
-    # letzter Ausweg: wenigstens das 9:16-Layout ohne Facecam-Bereich
-    melde("Layout fehlgeschlagen, baue das einfache 9:16-Layout.")
-    subprocess.run([sys.executable, os.path.join(HERE, "to_vertical.py"), quelle, ziel, "",
-                    layout_json], check=True)
+    # letzter Ausweg: wenigstens das einfache Box-Layout ohne Facecam-Bereich
+    melde("Layout fehlgeschlagen, baue das einfache Box-Layout.")
+    try:
+        subprocess.run([sys.executable, os.path.join(HERE, "to_vertical.py"), quelle, ziel, "",
+                        layout_json], check=True)
+        if os.path.exists(ziel):
+            return False
+        raise RuntimeError("to_vertical.py hat kein Box-Video geschrieben")
+    except (Exception, SystemExit) as e:
+        melde(f"Einfaches Box-Layout fehlgeschlagen, baue nur die Box: {str(e)[:200]}")
+    farbe = layout.hex_ffmpeg(layout.BG_FARBE)
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", quelle,
+         "-vf", (f"scale={layout.BOX_W}:{layout.BOX_H}:force_original_aspect_ratio=decrease,"
+                 f"pad={layout.BOX_W}:{layout.BOX_H}:(ow-iw)/2:(oh-ih)/2:color={farbe},setsar=1"),
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", ziel],
+        check=True,
+    )
     return False
+
+
+def _karte_mit_ffmpeg(box_pfad, ziel, rahmen_pfad=None):
+    """Einfaches Canvas-Layout ohne Ueberschrift: pad auf BG_FARBE, optional mit Rahmen."""
+    farbe = layout.hex_ffmpeg(layout.BG_FARBE)
+    teile = ["-i", box_pfad]
+    if rahmen_pfad:
+        teile += ["-i", rahmen_pfad]
+        video_filter = (
+            f"[0:v]scale={layout.BOX_W}:{layout.BOX_H},setsar=1,"
+            f"pad={layout.W}:{layout.H}:{layout.BOX_X}:{layout.BOX_Y}:color={farbe}[bg];"
+            "[bg][1:v]overlay=0:0:format=auto,format=yuv420p[v]"
+        )
+    else:
+        video_filter = (
+            f"[0:v]scale={layout.BOX_W}:{layout.BOX_H},setsar=1,"
+            f"pad={layout.W}:{layout.H}:{layout.BOX_X}:{layout.BOX_Y}:color={farbe},"
+            "format=yuv420p[v]"
+        )
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error"] + teile +
+        ["-filter_complex", video_filter, "-map", "[v]", "-map", "0:a?",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+         "-c:a", "copy", "-movflags", "+faststart", ziel],
+        check=True,
+    )
+
+
+def karte_bauen(box_pfad, ziel, text):
+    """Setzt das Box-Video per karte.py auf den Canvas; Fallbacks bleiben im neuen Design."""
+    versuche = [text]
+    if str(text or "").strip():
+        versuche.append("")
+    for titel in versuche:
+        try:
+            if os.path.exists(ziel):
+                os.remove(ziel)
+            subprocess.run(
+                [sys.executable, os.path.join(HERE, "karte.py"), box_pfad, ziel, str(titel or "")],
+                check=True,
+            )
+            if not os.path.exists(ziel):
+                raise RuntimeError("karte.py hat keine Datei geschrieben")
+            if titel != text:
+                melde("Karte ohne Ueberschrift gebaut (Ueberschrift liess sich nicht einbrennen).")
+            return True
+        except (Exception, SystemExit) as e:
+            melde(f"Karte mit Ueberschrift fehlgeschlagen: {str(e)[:200]}")
+    tmp = tempfile.mkdtemp(prefix="karte_ersatz_")
+    try:
+        rahmen = os.path.join(tmp, "rahmen.png")
+        try:
+            karte_modul.rahmen_png(rahmen)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            melde(f"Rahmen fehlgeschlagen, Canvas ohne Rahmen: {str(e)[:200]}")
+            rahmen = None
+        for mit_rahmen in ((True, False) if rahmen else (False,)):
+            try:
+                if os.path.exists(ziel):
+                    os.remove(ziel)
+                _karte_mit_ffmpeg(box_pfad, ziel, rahmen if mit_rahmen else None)
+                if os.path.exists(ziel):
+                    melde("Karte fehlgeschlagen, einfaches Canvas-Layout ohne Ueberschrift gebaut.")
+                    return False
+            except (Exception, SystemExit, subprocess.SubprocessError) as e:  # noqa: BLE001
+                melde(f"Einfaches Canvas-Layout fehlgeschlagen: {str(e)[:200]}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    raise RuntimeError("karte.py und Canvas-Fallback fehlgeschlagen")
 
 
 def baue_haupt(quelle, woerter, laenge):
     ass_pfad = untertitel_bauen(woerter, laenge)
-    return layout_bauen(quelle, haupt, True, haupt_layout, ass_pfad)
+    ok = box_bauen(quelle, haupt_box, True, haupt_layout, ass_pfad)
+    karte_bauen(haupt_box, haupt, text)
+    return ok
 
 
 def baue_intro_klassisch(quelle, peak_wert):
@@ -416,6 +514,7 @@ def baue_intro_klassisch(quelle, peak_wert):
 
 
 haupt = os.path.join(tmp, "haupt.mp4")
+haupt_box = os.path.join(tmp, "haupt_box.mp4")
 haupt_layout = os.path.join(tmp, "haupt_layout.json")
 intro = os.path.join(tmp, "intro.mp4")
 whoosh = os.path.join(tmp, "intro_whoosh.wav")
@@ -597,18 +696,19 @@ except (Exception, SystemExit, subprocess.SubprocessError) as e:
 if not os.path.exists(dst):
     raise SystemExit("Endfassung konnte nicht gebaut werden")
 
-# Vollen Hauptteil (1080x1920, Untertitel, ohne Intro) fuer das Ranking sichern. Beim Loop-Intro
-# ist haupt nur der Teil bis peak_start; dafuer wird der volle Clip noch einmal mit Untertiteln
-# gerendert. Fehler hier duerfen die Endfassung nicht kaputt machen.
+# Vollen Hauptteil als BOX-VIDEO (1000x1200, Untertitel, ohne Intro, ohne Ueberschrift, ohne
+# Hintergrund) fuer das Ranking sichern. Beim Loop-Intro ist haupt_box nur der Teil bis
+# peak_start; dafuer wird der volle Clip noch einmal mit Untertiteln als Box gerendert. Fehler
+# hier duerfen die Endfassung nicht kaputt machen.
 haupt_ranking = hauptteil_pfad(dst)
 try:
     if loop_ok:
-        voll = os.path.join(tmp, "haupt_voll.mp4")
+        voll = os.path.join(tmp, "haupt_voll_box.mp4")
         ass_voll = untertitel_bauen(words, dur)
-        layout_bauen(src, voll, True, os.path.join(tmp, "haupt_voll_layout.json"), ass_voll)
+        box_bauen(src, voll, True, os.path.join(tmp, "haupt_voll_layout.json"), ass_voll)
         shutil.copyfile(voll, haupt_ranking)
     else:
-        shutil.copyfile(haupt, haupt_ranking)
+        shutil.copyfile(haupt_box, haupt_ranking)
     melde(f"Hauptteil fuer das Ranking: {haupt_ranking}")
 except (Exception, SystemExit, subprocess.SubprocessError) as e:  # noqa: BLE001
     melde(f"Hauptteil fuer das Ranking fehlgeschlagen: {str(e)[:200]}")

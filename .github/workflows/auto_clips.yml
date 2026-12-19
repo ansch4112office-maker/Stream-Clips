@@ -10,7 +10,8 @@ run-name: Auto-Clips ${{ github.event.inputs.streamer }}
 # jeder Kandidat wird geschnitten, von Gemini als Video geprueft (behalten oder aussortieren,
 # Titel und Laenge korrigieren, langweiligen Anfang kuerzen) -> fuer jeden BEHALTENEN Clip wird
 # die Facecam neu gesucht (YuNet lokal, dann hoechstens zwei Gemini-Aufrufe) und der Clip bekommt
-# das Layout oben Facecam (672 px) / unten Gameplay, noch OHNE Untertitel -> alles in einem Download.
+# das Box-Layout (1000x1200: oben Facecam 560 px, unten Gameplay 640 px), noch OHNE Untertitel ->
+# alles in einem Download.
 # Die Untertitel (Whisper large-v3-turbo) entstehen erst in daily.yml, nur fuer die Gewinner.
 # Gibt es keine guten Clips, steht das in der Zusammenfassung des Laufs.
 
@@ -334,7 +335,7 @@ jobs:
           path: auswahl
 
       - uses: actions/download-artifact@v4
-        continue-on-error: true  # ohne Facecam-Ergebnis wird das normale 9:16-Layout gebaut
+        continue-on-error: true  # ohne Facecam-Ergebnis wird das einfache Box-Layout gebaut
         with:
           name: facecam
           path: face
@@ -389,7 +390,7 @@ jobs:
 
       # Hier noch ohne Untertitel: Die bekommen nur die Gewinner in daily.yml, mit dem besten
       # Whisper-Modell. Dafuer wandert der geschnittene 16:9-Clip (_src) mit ins Artefakt.
-      - name: Layout bauen (oben Facecam, unten Gameplay) und Quelle fuer die Endfassung ablegen
+      - name: Box-Layout bauen (oben Facecam, unten Gameplay) und Quelle fuer die Endfassung ablegen
         if: steps.review.outputs.keep == 'true'
         run: |
           mkdir -p fertig
