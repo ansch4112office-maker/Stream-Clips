@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-19T08:37:49+00:00",
+ "video_id": "dz--bhuRKds",
  "streamer": "trymacs",
  "vod_url": "https://www.twitch.tv/videos/2960280542",
  "title": "trymacs rastet komplett aus und verlässt den stream",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-19T13:00:00Z",
  "variante": "v3-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-19",
- "youtube_id": null,
+ "youtube_id": "dz--bhuRKds",
  "run_id": 50240854540,
  "clip": "1_trymacs_zuschauer_highlight",
  "vod_id": "v2960280542"
