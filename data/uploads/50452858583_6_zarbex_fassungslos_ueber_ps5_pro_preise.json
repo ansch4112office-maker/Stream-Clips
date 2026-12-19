@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-19T08:45:46+00:00",
+ "video_id": "dw_huuZrarM",
  "streamer": "zarbex",
  "vod_url": "https://www.twitch.tv/videos/2962194759",
  "title": "zarbex: Schock über PS5 Pro Preise",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-19T17:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-19",
- "youtube_id": null,
+ "youtube_id": "dw_huuZrarM",
  "run_id": 50452858583,
  "clip": "6_zarbex_fassungslos_ueber_ps5_pro_preise",
  "vod_id": "v2962194759"
