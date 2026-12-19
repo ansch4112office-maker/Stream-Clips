@@ -76,9 +76,9 @@ Optional: MAX_UPLOADS (Standard 10, Gesamtgrenze), NORMAL_MAX_UPLOADS (Standard 
           TIKTOK_PRIVACY (Standard "public"; "privat" wird zu SELF_ONLY),
           ZERNIO_TIKTOK_ACCOUNT_ID (nur bei mehreren TikTok-Accounts in Zernio noetig),
           PRIVACY (Standard public),
-          SLOT_STUNDEN (Standard "14,16,18,20", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
+          SLOT_STUNDEN (Standard "14,16,18", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
           Gewinner.
-          SLOT_KAPAZITAET (Standard "1,1,2,2", kommagetrennt in derselben Reihenfolge wie
+          SLOT_KAPAZITAET (Standard "3,3,3", kommagetrennt in derselben Reihenfolge wie
           SLOT_STUNDEN): hoechstens so viele Clips je Slot. Fehlende oder unbrauchbare Werte
           bekommen 1, mit einer Warnung im Log. Ein Platz, der weniger als 20 Minuten in der
           Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als vorbei (dann der
@@ -114,8 +114,8 @@ NORMAL_MAX_UPLOADS = int(os.environ.get("NORMAL_MAX_UPLOADS", "9"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
 VARIANTE = os.environ.get("VARIANTE", "v4").strip() or "v4"
-SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18,20")
-SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "1,1,2,2")
+SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18")
+SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "3,3,3")
 SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
 SLOT_VERSATZ_MIN = os.environ.get("SLOT_VERSATZ_MIN", "1")
 SLOT_VERSATZ_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Versatz-Werte
@@ -273,7 +273,7 @@ def slot_stunden():
             continue
         if 0 <= stunde <= 23 and stunde not in out:
             out.append(stunde)
-    return sorted(out) or [14, 16, 18, 20]
+    return sorted(out) or [14, 16, 18]
 
 
 def slot_kapazitaeten():
@@ -338,7 +338,7 @@ def belegte_slots(jetzt):
     publish_at in der Zukunft. Solche Uploads zaehlen mit ihrer Anzahl gegen die Kapazitaet ihres
     Slots, damit ein spaeterer Auswahl-Lauf am selben Tag nicht dieselbe Zeit doppelt vergibt und
     den Slot nicht ueberfuellt. Die Zuordnung zum Slot geht allein ueber Datum und Stunde in
-    Europe/Berlin: 18:03 gehoert zum Slot 18 Uhr, und ein alter Termin mit 12-Minuten-Versatz
+    Europe/Berlin: 18:02 gehoert zum Slot 18 Uhr, und ein alter Termin mit 12-Minuten-Versatz
     (18:12, 18:24) genauso.
 
     Rueckgabe: (Tag, Stunde) -> {"anzahl": n, "zeiten": {"HH:MM", ...}}.

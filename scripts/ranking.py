@@ -3,17 +3,20 @@
 Aufruf: python scripts/ranking.py  (TESTLAUF=true: nur bauen und Vorschaubilder erzeugen)
 
 Ablauf:
-  1. Kandidaten: fertige Uploads der letzten 4 Tage mit peak_start, gesichertem Hauptteil-Artefakt
+  1. Warten: Vor der Auswahl wartet der Job hoechstens 30 Minuten und bis 20 Minuten vor dem
+     20-Uhr-Slot darauf, dass laufende veroeffentlichen-Laeufe fertig sind. Erst danach wird der
+     neueste Stand geholt, damit die Hauptteil-Artefakte da sind.
+  2. Kandidaten: fertige Uploads der letzten 4 Tage mit peak_start, gesichertem Hauptteil-Artefakt
      und noch nicht in data/ranking.jsonl (oder data/ranking/*.json) verwendet. Aeltere Clips ohne
      peak_start werden ausgelassen, nichts wird geraten.
-  2. Punktzahl: Rang-Mix aus signale.views (40 %), chat_factor (30 %) und Gemini-score (30 %),
+  3. Punktzahl: Rang-Mix aus signale.views (40 %), chat_factor (30 %) und Gemini-score (30 %),
      hoechstens 2 Clips pro Streamer. Weniger als 5 Kandidaten mit Video: heute kein Ranking.
-  3. Video: Platz 2, 4, 5, 3, 1; pro Clip peak_start minus 4 s bis peak_start plus Nachlauf
+  4. Video: Platz 2, 4, 5, 3, 1; pro Clip peak_start minus 4 s bis peak_start plus Nachlauf
      (8 bis 11 s), harte Schnitte mit kurzem Whoosh aus intro.py, Lautheit -14 LUFS.
-  4. Design (ASS-Overlay): Titel "Top 5 Streamer Clips" oben mittig, links die Plaetze 1 bis 5 mit
+  5. Design (ASS-Overlay): Titel "Top 5 Streamer Clips" oben mittig, links die Plaetze 1 bis 5 mit
      grossen Zahlen; der Kurztitel erscheint beim Start des Clips (0,15 s Einblenden) und bleibt.
      Die Liste endet oberhalb der Untertitel (SUB_Y = 1250 in subtitles.py).
-  5. Upload ueber daily_publish.youtube_upload (gleiche Quota-, Token- und Slot-Logik), eigener Slot
+  6. Upload ueber daily_publish.youtube_upload (gleiche Quota-, Token- und Slot-Logik), eigener Slot
      um 20 Uhr Europe/Berlin. Daten in data/ranking.jsonl. Zusaetzlich zwei Vorschaubilder (PNG).
 
 Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GH_TOKEN (Artefakte holen),
@@ -27,6 +30,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 
 import daily_publish
@@ -55,6 +59,9 @@ RANKING_GESAMT_MAX_S = 60.0   # Gesamtlaenge hoechstens so lang
 
 # ---------- Upload ----------
 RANKING_SLOT_STUNDE = 20      # eigener Slot um 20 Uhr Europe/Berlin
+RANKING_WARTE_MAX_MIN = 30    # so lange hoechstens auf laufende veroeffentlichen-Laeufe warten
+RANKING_SLOT_VORLAUF_MIN = 20 # so viele Minuten vor dem 20-Uhr-Slot muss das Warten enden
+RANKING_WARTE_POLL_S = 15     # Abfrageabstand beim Warten in Sekunden
 RANKING_KIND = "ranking"
 RANKING_VARIANTE = "ranking-top5"
 RANKING_JSONL = stand.RANKING_JSONL
@@ -451,6 +458,60 @@ def ranking_beschreibung(clips, hashtags):
     return "\n\n".join(bloecke)
 
 
+def slot_frist(jetzt=None):
+    """Spaetester Zeitpunkt fuer Warten und Auswahl, damit der Upload vor 20 Uhr passiert."""
+    jetzt = jetzt or datetime.now(timezone.utc)
+    tag = jetzt.astimezone(stand.BERLIN).date()
+    slot = datetime(tag.year, tag.month, tag.day, RANKING_SLOT_STUNDE, 0, tzinfo=stand.BERLIN)
+    return slot - timedelta(minutes=RANKING_SLOT_VORLAUF_MIN)
+
+
+def warte_auf_veroeffentlichen(deadline, active_fn=None, state_fn=None,
+                               sleep_fn=None, now_fn=None, poll_s=None):
+    """Wartet, bis alle jetzt aktiven veroeffentlichen-Laeufe fertig sind.
+
+    So sind die Hauptteil-Artefakte da, bevor Kandidaten geladen werden. Neue Laeufe, die erst
+    waehrend des Wartens starten, verlaengern die Wartezeit nicht. Gibt True zurueck, wenn alle
+    erfassten Laeufe fertig sind, und False, wenn die Frist ablaeuft.
+    """
+    active_fn = active_fn or (lambda: stand.active_runs("veroeffentlichen.yml"))
+    state_fn = state_fn or stand.run_state
+    sleep_fn = sleep_fn or time.sleep
+    now_fn = now_fn or (lambda: datetime.now(timezone.utc))
+    poll_s = RANKING_WARTE_POLL_S if poll_s is None else poll_s
+    laeufe = active_fn()
+    if laeufe is None:
+        print("Abfrage der veroeffentlichen-Laeufe fehlgeschlagen, warte nicht.")
+        return True
+    offen = {}
+    for r in laeufe:
+        if not isinstance(r, dict):
+            continue
+        rid = str(r.get("databaseId") or r.get("id") or "").strip()
+        if rid:
+            offen[rid] = str(r.get("displayTitle") or rid)
+    if not offen:
+        return True
+    print(f"{len(offen)} veroeffentlichen-Lauf/Laeufe noch aktiv, warte auf die Hauptteile: "
+          + ", ".join(offen.values()))
+    while offen:
+        for rid in list(offen):
+            zustand = state_fn(rid)
+            if isinstance(zustand, dict) and str(zustand.get("status") or "").lower() == "completed":
+                print(f"veroeffentlichen-Lauf {rid} ist fertig.")
+                offen.pop(rid, None)
+        if not offen:
+            return True
+        jetzt = now_fn()
+        if jetzt >= deadline:
+            print("Frist erreicht, noch nicht fertig: " + ", ".join(offen.values()))
+            return False
+        warten = min(poll_s, max(0.0, (deadline - jetzt).total_seconds()))
+        if warten > 0:
+            sleep_fn(warten)
+    return True
+
+
 def ranking_slot(jetzt=None):
     """Naechster 20-Uhr-Slot (Europe/Berlin) als UTC-ISO-Text (mindestens 10 Minuten voraus)."""
     jetzt = jetzt or datetime.now(timezone.utc)
@@ -800,6 +861,26 @@ def main():
     if not testlauf:
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Ranking laeuft mit dem lokalen Stand weiter.")
+        gesperrt = stand.upload_limit_grund(jetzt)
+        if gesperrt:
+            print("Upload-Limit aktiv, kein Ranking:", gesperrt)
+            _summary(f"## Ranking {datum}\n\nKein Ranking: {gesperrt}.")
+            return 0
+        jetzt = datetime.now(timezone.utc)
+        deadline = min(jetzt + timedelta(minutes=RANKING_WARTE_MAX_MIN), slot_frist(jetzt))
+        if jetzt >= deadline:
+            print("Zu spaet vor dem 20-Uhr-Slot, heute kein Ranking.")
+            _summary(f"## Ranking {datum}\n\nKein Ranking: zu spaet vor dem 20-Uhr-Slot.")
+            return 0
+        if not warte_auf_veroeffentlichen(deadline):
+            print("veroeffentlichen-Laeufe nicht rechtzeitig fertig, heute kein Ranking.")
+            _summary(f"## Ranking {datum}\n\nKein Ranking: die Hauptteil-Artefakte waren "
+                     "vor der Frist nicht fertig.")
+            return 0
+        # Nach dem Warten den neuesten Stand holen: neue Uploads und ein moegliches Upload-Limit.
+        if not stand.git_pull():
+            print("git pull fehlgeschlagen, Ranking laeuft mit dem lokalen Stand weiter.")
+        jetzt = datetime.now(timezone.utc)
         gesperrt = stand.upload_limit_grund(jetzt)
         if gesperrt:
             print("Upload-Limit aktiv, kein Ranking:", gesperrt)

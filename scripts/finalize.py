@@ -48,9 +48,9 @@ Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_PAUSEN         "0" oder "false" schaltet das Pausenkuerzen ab (Standard: an).
   WHISPER_THREADS      Rechenkerne, Standard: alle
 
-Schreibt zusaetzlich den vollen Hauptteil <name>_haupt.mp4 (9:16-Layout, Untertitel, ohne Intro,
-ohne Whoosh, volle Cliplaenge) fuer das taegliche Ranking. Schlaegt das fehl, bleibt die
-Endfassung trotzdem bestehen (das Ranking laesst den Clip dann aus).
+Schreibt zusaetzlich den vollen Hauptteil <clip>_haupt.mp4 (9:16-Layout, Untertitel, ohne Intro,
+ohne "_final" im Namen, ohne Whoosh, volle Cliplaenge) fuer das taegliche Ranking. Schlaegt das
+fehl, bleibt die Endfassung trotzdem bestehen (das Ranking laesst den Clip dann aus).
 
 Schreibt neben die Endfassung <name>_info.json mit "untertitel", "intro_gebaut" (nur true, wenn
 intro.py Erfolg meldete und das Intro wirklich im Video steckt), "intro_modus" ("loop",
@@ -111,6 +111,14 @@ PEAK_SCHUTZ = 3.0              # die letzten 3 s vor dem Hoehepunkt bleiben unge
 tmp = tempfile.mkdtemp()
 base = os.path.splitext(dst)[0]
 words_json, ass = base + "_words.json", base + ".ass"
+
+
+def hauptteil_pfad(dst_pfad):
+    """Pfad des vollen Hauptteils fuer das Ranking: <clip>_haupt.mp4 ohne "_final"."""
+    basis = os.path.splitext(dst_pfad)[0]
+    if basis.endswith("_final"):
+        basis = basis[:-len("_final")]
+    return basis + "_haupt.mp4"
 
 
 def probe_duration(path):
@@ -592,7 +600,7 @@ if not os.path.exists(dst):
 # Vollen Hauptteil (1080x1920, Untertitel, ohne Intro) fuer das Ranking sichern. Beim Loop-Intro
 # ist haupt nur der Teil bis peak_start; dafuer wird der volle Clip noch einmal mit Untertiteln
 # gerendert. Fehler hier duerfen die Endfassung nicht kaputt machen.
-haupt_ranking = base + "_haupt.mp4"
+haupt_ranking = hauptteil_pfad(dst)
 try:
     if loop_ok:
         voll = os.path.join(tmp, "haupt_voll.mp4")
@@ -601,7 +609,7 @@ try:
         shutil.copyfile(voll, haupt_ranking)
     else:
         shutil.copyfile(haupt, haupt_ranking)
-    melde("Hauptteil fuer das Ranking:", haupt_ranking)
+    melde(f"Hauptteil fuer das Ranking: {haupt_ranking}")
 except (Exception, SystemExit, subprocess.SubprocessError) as e:  # noqa: BLE001
     melde(f"Hauptteil fuer das Ranking fehlgeschlagen: {str(e)[:200]}")
     if os.path.exists(haupt_ranking):

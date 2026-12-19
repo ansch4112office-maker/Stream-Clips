@@ -66,7 +66,7 @@ env:
   # 16 Uhr 3, 18 Uhr 3 Clips (zusammen 9 normale Clips pro Tag; 20 Uhr gehoert dem Ranking).
   # Fehlende oder unbrauchbare Werte bekommen 1, mit einer Warnung im Log.
   SLOT_KAPAZITAET: "3,3,3"
-  # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02, 18:03. Ungueltige Werte
+  # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02. Ungueltige Werte
   # (keine ganze Zahl, kleiner als 0) bekommen 1, mit einer Warnung im Log.
   SLOT_VERSATZ_MIN: "1"
   # Grundkennung der Fassung. Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per
@@ -197,8 +197,7 @@ jobs:
           shopt -s nullglob
           for f in clips/*/*_haupt.mp4; do
             rid=$(basename "$(dirname "$f")")
-            base=$(basename "$f" _haupt.mp4)
-            cp "$f" "haupt_export/${rid}_${base}_haupt.mp4"
+            cp "$f" "haupt_export/${rid}_$(basename "$f")"
           done
           ls -l haupt_export || true
 

@@ -5,10 +5,12 @@ zusaetzlich mit kurzen ffmpeg-Testvideos (testsrc2/sine). Kein Netzwerk, keine e
 Gemini-/YouTube-Aufrufe.
 Aufruf: PATH=/tmp:$PATH python3 -m unittest discover -s tests
 """
+import glob
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -30,6 +32,39 @@ from datetime import datetime as _dt  # noqa: E402
 
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
+
+
+def _fake_finalize_tools(tmp):
+    """Fake ffmpeg/ffprobe und kein Whisper, damit finalize.py schnell echt laeuft."""
+    bin_dir = os.path.join(tmp, "bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    ffprobe = f'''#!{sys.executable}
+import json, sys
+a = " ".join(sys.argv[1:])
+if "width,height" in a:
+    print(json.dumps({{"streams": [{{"width": 1920, "height": 1080}}]}}))
+elif "format=duration" in a:
+    print(json.dumps({{"format": {{"duration": "30.0"}}}}))
+elif "select_streams a" in a:
+    print("0")
+else:
+    print("{{}}")
+'''
+    ffmpeg = f'''#!{sys.executable}
+import sys
+with open(sys.argv[-1], "wb") as f:
+    f.write(b"fake-media")
+'''
+    for name, text in (("ffprobe", ffprobe), ("ffmpeg", ffmpeg)):
+        pfad = os.path.join(bin_dir, name)
+        with open(pfad, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(pfad, os.stat(pfad).st_mode | stat.S_IEXEC)
+    lib_dir = os.path.join(tmp, "lib")
+    os.makedirs(lib_dir, exist_ok=True)
+    with open(os.path.join(lib_dir, "faster_whisper.py"), "w", encoding="utf-8") as f:
+        f.write("raise ImportError('Whisper im Test absichtlich nicht verfuegbar')\n")
+    return bin_dir, lib_dir
 
 
 def cand(i, streamer="anna", views=100, chat=1.0, score=50, peak=6.0, laenge=12.0, **extra):
@@ -108,6 +143,14 @@ class RegelTests(unittest.TestCase):
         self.assertEqual([c["clip_id"] for c in liste], [ok["clip_id"]])
         self.assertEqual(liste[0]["views"], ok["views"])
         self.assertEqual(liste[0]["anzeigename"], "Anna")
+
+    def test_normale_slots_ohne_20_uhr(self):
+        with mock.patch.object(daily_publish, "SLOT_STUNDEN", "14,16,18"), \
+                mock.patch.object(daily_publish, "SLOT_KAPAZITAET", "3,3,3"):
+            self.assertEqual(daily_publish.slot_stunden(), [14, 16, 18])
+            self.assertEqual(daily_publish.slot_kapazitaeten(), {14: 3, 16: 3, 18: 3})
+        with mock.patch.object(daily_publish, "SLOT_STUNDEN", ""):
+            self.assertEqual(daily_publish.slot_stunden(), [14, 16, 18])
 
 
 class DesignTests(unittest.TestCase):
@@ -216,6 +259,118 @@ class DesignTests(unittest.TestCase):
         spaet = datetime(2026, 12, 19, 19, 55, tzinfo=timezone.utc)  # 20:55 Berlin
         slot2 = stand.parse_iso(ranking.ranking_slot(spaet)).astimezone(stand.BERLIN)
         self.assertEqual((slot2.date().isoformat(), slot2.hour), ("2026-12-20", 20))
+
+
+class TimingTests(unittest.TestCase):
+    def test_frist_ist_20_minuten_vor_20_uhr(self):
+        jetzt = datetime(2026, 12, 19, 17, 17, tzinfo=timezone.utc)
+        frist = ranking.slot_frist(jetzt).astimezone(stand.BERLIN)
+        self.assertEqual((frist.date().isoformat(), frist.hour, frist.minute), ("2026-12-19", 19, 40))
+
+    def test_wartet_auf_veroeffentlichen_bis_fertig(self):
+        start = datetime(2026, 12, 19, 17, 17, tzinfo=timezone.utc)
+        jetzt = {"wert": start}
+        zustaende = iter([{"status": "in_progress"}, {"status": "completed"}])
+        geschlafen = []
+
+        def schlaf(sekunden):
+            geschlafen.append(sekunden)
+            jetzt["wert"] += timedelta(seconds=sekunden)
+
+        ok = ranking.warte_auf_veroeffentlichen(
+            start + timedelta(minutes=30),
+            active_fn=lambda: [{"databaseId": 7, "displayTitle": "Lauf 7"}],
+            state_fn=lambda rid: next(zustaende),
+            sleep_fn=schlaf,
+            now_fn=lambda: jetzt["wert"],
+            poll_s=15,
+        )
+        self.assertTrue(ok)
+        self.assertEqual(geschlafen, [15])
+
+    def test_wartet_nicht_endlos_bei_frist(self):
+        start = datetime(2026, 12, 19, 17, 17, tzinfo=timezone.utc)
+        jetzt = {"wert": start}
+        geschlafen = []
+
+        def schlaf(sekunden):
+            geschlafen.append(sekunden)
+            jetzt["wert"] += timedelta(seconds=sekunden)
+
+        ok = ranking.warte_auf_veroeffentlichen(
+            start + timedelta(minutes=1),
+            active_fn=lambda: [{"databaseId": 7}],
+            state_fn=lambda rid: {"status": "in_progress"},
+            sleep_fn=schlaf,
+            now_fn=lambda: jetzt["wert"],
+            poll_s=30,
+        )
+        self.assertFalse(ok)
+        self.assertGreaterEqual(jetzt["wert"], start + timedelta(minutes=1))
+        self.assertEqual(sum(geschlafen), 60)
+
+    def test_ohne_aktive_laeufe_sofort_weiter(self):
+        self.assertTrue(ranking.warte_auf_veroeffentlichen(
+            datetime.now(timezone.utc) + timedelta(minutes=5),
+            active_fn=lambda: [],
+            state_fn=lambda rid: {"status": "completed"},
+        ))
+
+
+class HauptteilDateinameTests(unittest.TestCase):
+    def test_finalize_name_wird_von_workflow_und_hole_video_gefunden(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir, lib_dir = _fake_finalize_tools(tmp)
+            clip_dir = os.path.join(tmp, "clips", "123")
+            os.makedirs(clip_dir, exist_ok=True)
+            src = os.path.join(tmp, "quelle.mp4")
+            face = os.path.join(tmp, "facecam.json")
+            dst = os.path.join(clip_dir, "abc_final.mp4")
+            with open(src, "wb") as f:
+                f.write(b"video")
+            with open(face, "w", encoding="utf-8") as f:
+                f.write('{"found": false, "reason": "Test"}')
+            env = dict(os.environ)
+            env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
+            env["PYTHONPATH"] = lib_dir + os.pathsep + env.get("PYTHONPATH", "")
+            env.update({"FINAL_INTRO": "0", "FINAL_PAUSEN": "0", "FINAL_WHISPER_LANG": "de"})
+            r = subprocess.run(
+                [sys.executable, os.path.join(SCRIPTS, "finalize.py"), src, face, dst],
+                capture_output=True, text=True, env=env, cwd=tmp, timeout=120,
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            haupt = os.path.join(clip_dir, "abc_haupt.mp4")
+            self.assertTrue(os.path.exists(haupt), r.stdout + r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(clip_dir, "abc_final_haupt.mp4")))
+
+            # Export wie in veroeffentlichen.yml: <run_id>_<dateiname>_haupt.mp4.
+            with open(os.path.join(ROOT, ".github", "workflows", "veroeffentlichen.yml"),
+                      encoding="utf-8") as f:
+                workflow = f.read()
+            self.assertIn('haupt_export/${rid}_$(basename "$f")', workflow)
+            export_dir = os.path.join(tmp, "haupt_export")
+            os.makedirs(export_dir, exist_ok=True)
+            treffer = glob.glob(os.path.join(tmp, "clips", "*", "*_haupt.mp4"))
+            self.assertEqual(len(treffer), 1, treffer)
+            for f in treffer:
+                rid = os.path.basename(os.path.dirname(f))
+                shutil.copyfile(f, os.path.join(export_dir, f"{rid}_{os.path.basename(f)}"))
+            exportiert = os.path.join(export_dir, "123_abc_haupt.mp4")
+            self.assertTrue(os.path.exists(exportiert))
+
+            def fake_gh(args, timeout=180):
+                ziel = args[args.index("-D") + 1]
+                os.makedirs(ziel, exist_ok=True)
+                shutil.copyfile(exportiert, os.path.join(ziel, os.path.basename(exportiert)))
+                return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+            clip = cand(1, "anna", run_id="123", clip="abc",
+                        haupt_artefakt="haupt-clips-777-1-1", render_run_id="777")
+            with mock.patch.object(ranking.stand, "gh", fake_gh):
+                pfad = ranking.hole_video(clip, os.path.join(tmp, "download"))
+            self.assertIsNotNone(pfad)
+            self.assertEqual(os.path.basename(pfad), "123_abc_haupt.mp4")
+            self.assertTrue(os.path.exists(pfad))
 
 
 @unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe fehlen")
@@ -337,6 +492,23 @@ class AblaufTests(unittest.TestCase):
         self.assertFalse(bauen.called)
         self.assertFalse(upload.called)
 
+    def test_main_bricht_ab_wenn_veroeffentlichen_nicht_fertig_ist(self):
+        with mock.patch.object(ranking.stand, "testlauf", lambda: False), \
+                mock.patch.object(ranking.stand, "ranking_rows", lambda: []), \
+                mock.patch.object(ranking.stand, "read_json", lambda *a, **k: None), \
+                mock.patch.object(ranking.stand, "git_pull", lambda: True), \
+                mock.patch.object(ranking.stand, "upload_limit_grund", lambda *a: ""), \
+                mock.patch.object(ranking, "slot_frist", lambda jetzt: jetzt + timedelta(hours=1)), \
+                mock.patch.object(ranking, "warte_auf_veroeffentlichen", lambda *a, **k: False), \
+                mock.patch.object(ranking.stand, "summary") as summ, \
+                mock.patch.object(ranking, "lade_kandidaten") as laden, \
+                mock.patch.object(ranking.daily_publish, "youtube_upload") as upload:
+            rc = ranking.main()
+        self.assertEqual(rc, 0)
+        self.assertIn("Hauptteil-Artefakte", summ.call_args[0][0])
+        self.assertFalse(laden.called)
+        self.assertFalse(upload.called)
+
     def test_main_upload_schreibt_ranking_jsonl_und_zustand(self):
         with tempfile.TemporaryDirectory() as tmp:
             alt = os.getcwd()
@@ -373,6 +545,8 @@ class AblaufTests(unittest.TestCase):
                         mock.patch.object(ranking.stand, "testlauf", lambda: False), \
                         mock.patch.object(ranking.stand, "git_pull", lambda: True), \
                         mock.patch.object(ranking.stand, "upload_limit_grund", lambda *a: None), \
+                        mock.patch.object(ranking, "slot_frist", lambda jetzt: jetzt + timedelta(hours=1)), \
+                        mock.patch.object(ranking, "warte_auf_veroeffentlichen", lambda *a, **k: True), \
                         mock.patch.object(ranking.daily_publish, "quota_rest", lambda *a: (0, {})), \
                         mock.patch.object(ranking, "lade_kandidaten", lambda *a, **k: cands), \
                         mock.patch.object(ranking, "hole_video", lambda *a, **k: "/tmp/x_haupt.mp4"), \
