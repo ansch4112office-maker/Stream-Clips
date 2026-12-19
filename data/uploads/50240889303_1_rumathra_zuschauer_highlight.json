@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-19T08:38:58+00:00",
+ "video_id": "fRSH8KZEsQI",
  "streamer": "rumathra",
  "vod_url": "https://www.twitch.tv/videos/2961143351",
  "title": "rumathra: Chaos im Feuersturm",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-19T17:01:00Z",
  "variante": "v3-ohne-intro",
  "spiel": "ARK: Survival Evolved",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-19",
- "youtube_id": null,
+ "youtube_id": "fRSH8KZEsQI",
  "run_id": 50240889303,
  "clip": "1_rumathra_zuschauer_highlight",
  "vod_id": "v2961143351"

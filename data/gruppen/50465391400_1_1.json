@@ -57,6 +57,60 @@
    },
    "tiktok_status": "fertig",
    "tiktok_id": "6b2642629b849cb855e65814"
+  },
+  {
+   "run_id": "50240889303",
+   "clip": "1_rumathra_zuschauer_highlight",
+   "streamer": "rumathra",
+   "titel": "rumathra: Chaos im Feuersturm",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "fRSH8KZEsQI",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-19T08:38:58+00:00",
+    "video_id": "fRSH8KZEsQI",
+    "streamer": "rumathra",
+    "vod_url": "https://www.twitch.tv/videos/2961143351",
+    "title": "rumathra: Chaos im Feuersturm",
+    "kind": "reaktion",
+    "laenge": 15.5,
+    "start_abs": 17966.0,
+    "end_abs": 17981.5,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 8.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 9,
+     "emotion": 9
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 1.97,
+     "punkte_text": 0.0,
+     "punkte_clip": 1.97,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 832,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-19T17:01:00Z",
+    "variante": "v3-ohne-intro",
+    "spiel": "ARK: Survival Evolved"
+   },
+   "tiktok_status": "uebersprungen",
+   "tiktok_id": null
   }
  ]
 }
