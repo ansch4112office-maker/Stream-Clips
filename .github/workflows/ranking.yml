@@ -1,12 +1,13 @@
 name: Ranking
 
-# Baut einmal pro Tag das Ranking-Short "Top 5 Streamer Clips" aus den besten Clips der letzten
+# Baut einmal pro Tag das Ranking-Short "Top 5" aus den besten Clips der letzten
 # 4 Tage und laedt es auf dem eigenen 20-Uhr-Slot (Europe/Berlin) hoch. Normale Clips gehen ueber
 # veroeffentlichen.yml (hoechstens 9 pro Tag); das Ranking ist der 10. Upload.
 #
-# Die Hauptteile (1080x1920 mit Untertiteln, ohne Intro) liegen nach dem Rendern als
-# Workflow-Artefakt haupt-clips-<run_id>-<attempt>-<gruppe> (7 Tage) bereit. Der Job holt sie
-# per gh run download und laesst Clips ohne peak_start oder ohne ladbares Artefakt aus.
+# Die Hauptteile als Box-Video (1000x1200 mit Untertiteln, ohne Intro, ohne Ueberschrift) liegen
+# nach dem Rendern als Workflow-Artefakt haupt-clips-<run_id>-<attempt>-<gruppe> (7 Tage) bereit.
+# Der Job holt sie per gh run download und laesst Clips ohne peak_start, ohne ladbares Artefakt
+# oder mit altem Format (1080x1920) aus.
 #
 # testlauf = true: auswaehlen, Video bauen, Vorschaubilder erzeugen, nichts hochladen und nichts
 # am Stand aendern.
