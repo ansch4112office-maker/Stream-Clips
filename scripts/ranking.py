@@ -433,12 +433,12 @@ def ranking_hashtags(clips):
 
 
 def ranking_titel_voll(titel_text, hashtags):
-    """Titel mit Hashtags am Ende, solange der ganze Titel hoechstens 100 Zeichen bleibt."""
-    voll = titel_text
-    for tag in hashtags or []:
-        if len(voll) + 1 + len(tag) <= titel_regeln.TITEL_GESAMT_MAX:
-            voll = f"{voll} {tag}"
-    return voll.strip()
+    """Fertiger Titel ohne Hashtags (hoechstens 100 Zeichen).
+
+    hashtags bleibt fuer bestehende Aufrufer in der Signatur; die Hashtags stehen nur in der
+    Beschreibung, nicht im Titel.
+    """
+    return str(titel_text or "").strip()[:titel_regeln.TITEL_GESAMT_MAX]
 
 
 def ranking_api_tags(hashtags):

@@ -174,7 +174,7 @@ class UploadTests(BaseTikTokTest):
         self.assertEqual(presign["contentType"], "video/mp4")
         payload = fake.post_json()
         self.assertEqual(payload["content"],
-                         "Mein Titel #papaplatte #Fortnite #Clip #Twitch #Viral #ViralClips")
+                         "Mein Titel #papaplatte #Fortnite #Clip #Twitch")
         self.assertEqual(payload["mediaItems"],
                          [{"url": PRESIGN["publicUrl"], "type": "video"}])
         self.assertEqual(payload["platforms"],
@@ -321,11 +321,11 @@ class CaptionTests(unittest.TestCase):
     def test_kurzer_titel_mit_hashtags(self):
         self.assertEqual(
             tiktok.tiktok_caption("Kurzer Titel", "streamer", "Spiel"),
-            "Kurzer Titel #streamer #Spiel #Clip #Twitch #Viral #ViralClips",
+            "Kurzer Titel #streamer #Spiel #Clip #Twitch",
         )
         self.assertEqual(
             tiktok.tiktok_caption("Titel #Alt #Nochwas", "", ""),
-            "Titel #Clip #Twitch #Viral #ViralClips",
+            "Titel #Clip #Twitch",
         )
 
     def test_caption_kuerzung_hashtags_bleiben_komplett(self):
@@ -333,15 +333,16 @@ class CaptionTests(unittest.TestCase):
         caption = tiktok.tiktok_caption(lang, "streamer", "Spiel")
         self.assertLessEqual(len(caption), 2200)
         self.assertTrue(caption.startswith("wort wort"))
-        self.assertTrue(caption.endswith(" #streamer #Spiel #Clip #Twitch #Viral #ViralClips"))
+        self.assertTrue(caption.endswith(" #streamer #Spiel #Clip #Twitch"))
         self.assertEqual(caption, caption.strip())
         self.assertNotIn("  ", caption)
-        self.assertEqual(caption.count("#"), 6)
+        self.assertEqual(caption.count("#"), 4)
+        self.assertNotIn("viral", caption.lower())
 
     def test_caption_ohne_leerzeichen_wird_hart_gekuerzt(self):
         caption = tiktok.tiktok_caption("a" * 5000, "", "")
         self.assertEqual(len(caption), 2200)
-        self.assertTrue(caption.endswith(" #Clip #Twitch #Viral #ViralClips"))
+        self.assertTrue(caption.endswith(" #Clip #Twitch"))
 
     def test_privacy_werte(self):
         os.environ.pop("TIKTOK_PRIVACY", None)

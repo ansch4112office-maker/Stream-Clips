@@ -14,8 +14,8 @@ Start 3 bis 5 Sekunden vor dem Hoehepunkt, Ende kurz nach der Pointe
 Ausgabe pro Clip als Tabelle oder Liste:
 Start- und Endzeit (HH:MM:SS)
 Hook fuer die ersten Sekunden
-Titel mit #Shorts
-3 bis 5 Hashtags
+Titel ohne Hashtags
+3 bis 5 Hashtags (nur in der Beschreibung)
 Beschreibung mit Streamername und Original-Link
 eine Zeile Begruendung, warum der Moment funktionieren koennte
 Nutzer startet pro Clip den Workflow "Clip schneiden" mit Link, Start, Ende und Name. Die fertige 1080x1920-Datei liegt danach als Artifact beim Workflow-Lauf.

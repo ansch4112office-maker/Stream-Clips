@@ -121,9 +121,9 @@ class TitelRegelnTests(unittest.TestCase):
             situation_tag="Crashout",
         )
         self.assertEqual(text, "Hugo: Hört den Schock seines Lebens bei CraftAttack 14")
-        self.assertEqual(voll, text + " #Hugo #CraftAttack14 #Crashout")
+        self.assertEqual(voll, text)
         self.assertEqual(tags, ["#Hugo", "#CraftAttack14", "#Crashout"])
-        self.assertNotIn("#viral", voll)
+        self.assertNotIn("#", voll)
         self.assertNotIn("letshugotv", voll)
 
     def test_login_am_anfang_wird_durch_anzeigename_ersetzt(self):
@@ -142,7 +142,8 @@ class TitelRegelnTests(unittest.TestCase):
         self.assertLessEqual(len(text), 60)
         self.assertLessEqual(len(voll), 100)
         self.assertLessEqual(len(tags), 3)
-        self.assertEqual(voll, text + " #Trymacs #Minecraft #Action")
+        self.assertEqual(voll, text)
+        self.assertNotIn("#", voll)
 
     def test_generisches_faellt_weg_und_max_3(self):
         self.assertEqual(titel.tags_fuer("Hugo", "Minecraft", "Fail"),
@@ -355,8 +356,7 @@ class UploadFelderTests(CwdMixin, unittest.TestCase):
         self.assertEqual(upload["kind"], "reaktion")
         self.assertEqual(upload["situations_tag"], "Crashout")
         self.assertIn("Verruecktes", upload["transkript_anfang"])
-        self.assertEqual(upload["title"],
-                         "Montana Black: Rastet komplett aus #MontanaBlack #Minecraft #Crashout")
+        self.assertEqual(upload["title"], "Montana Black: Rastet komplett aus")
         # youtube_upload bekommt rohen Titel und Regeln
         _args, kwargs = yt.call_args
         self.assertEqual(_args[1], "montanablack88: Rastet komplett aus #viral")

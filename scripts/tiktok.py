@@ -31,7 +31,7 @@ VERSUCHE_VOR_POST = 2  # presign/PUT duerfen wiederholt werden, POST /v1/posts n
 
 TIKTOK_CAPTION_MAX = 2200  # Zeichen, Videocaption laut docs.zernio.com/platforms/tiktok
 TIKTOK_VIDEO_MAX_BYTES = 4 * 1024 * 1024 * 1024  # 4 GB laut derselben Seite
-TIKTOK_FESTE_HASHTAGS = ("#Clip", "#Twitch", "#Viral", "#ViralClips")
+TIKTOK_FESTE_HASHTAGS = ("#Clip", "#Twitch")
 
 # Werte, die die Zernio-Doku fuer privacy_level auf TikTok nennt.
 PRIVACY_LEVELS = {
@@ -91,7 +91,7 @@ def tiktok_caption(titel, streamer="", spiel="", max_len=TIKTOK_CAPTION_MAX):
     """Caption fuer TikTok: wie youtube_titel, aber mit TikTok-Grenze und festen Hashtags.
 
     Vorhandene Hashtags fliegen raus, #<streamer> und #<spiel> kommen dazu (wenn vorhanden),
-    dahinter immer #Clip #Twitch #Viral #ViralClips. Der ganze Text bleibt hoechstens max_len
+    dahinter immer #Clip #Twitch. Der ganze Text bleibt hoechstens max_len
     Zeichen; gekuerzt wird nur der Text vor den Hashtags an einer Wortgrenze, die Hashtags
     bleiben vollstaendig.
     """

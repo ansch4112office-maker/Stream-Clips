@@ -25,11 +25,11 @@ gruppe:
   Baut fuer jeden Clip die Endfassung (finalize.py mit FINAL_WHISPER_LANG aus NAME.json "sprache";
   fehlt sie, ist sie leer oder "unbekannt", bleibt sie leer und Whisper erkennt die Sprache selbst;
   bei Fehler Rueckfall auf den Clip ohne Untertitel) und laedt ihn sofort hoch. Titel und
-  Hashtags: "<Anzeigename>: <Situation>" (reiner Text hoechstens 60 Zeichen) plus hoechstens 3
-  Hashtags (#Anzeigename, #SpielOderEvent wenn bekannt, Situations-Tag aus fester Liste);
-  generische Hashtags fliegen raus, der ganze Titel bleibt hoechstens 100 Zeichen.
+  Titel und Hashtags: Titel ist "<Anzeigename>: <Situation>" (reiner Text hoechstens 60 Zeichen,
+  ohne Hashtags). Die Hashtags (#Anzeigename, #SpielOderEvent wenn bekannt, Situations-Tag aus
+  fester Liste) stehen nur in der Beschreibung, nicht im Titel; generische Hashtags fliegen raus.
   Die Beschreibung beginnt mit "<Anzeigename> <Situation> in <Spiel/Event> – Twitch Clip", danach
-  der ganze Stream mit Sprungmarke aus start_abs und der Kanal, am Ende dieselben Hashtags.
+  der ganze Stream mit Sprungmarke aus start_abs und der Kanal, am Ende die Hashtags.
   API-Tags: Anzeigename, Spiel/Event, Situations-Tag, Twitch, Clip.
   Pro Tag hoechstens NORMAL_MAX_UPLOADS (Standard 9) normale Clips; das taegliche Ranking
   (scripts/ranking.py) ist der 10. Upload. Am Montag kommt das woechentliche Longform-Video
@@ -175,11 +175,11 @@ def hashtag(wert):
 
 
 def youtube_titel(titel, anzeigename="", spiel="", situations_tag=""):
-    """Titel fuer YouTube: "<Anzeigename>: <Situation>" plus hoechstens 3 Hashtags.
+    """Titel fuer YouTube: "<Anzeigename>: <Situation>" ohne Hashtags, hoechstens 60 Zeichen.
 
-    Vorhandene (auch generische) Hashtags fliegen raus. Der reine Text bleibt hoechstens 60
-    Zeichen, der ganze Titel hoechstens 100 Zeichen. Hashtags: Anzeigename, Spiel/Event (wenn
-    bekannt), Situations-Tag (wenn einer passt).
+    Vorhandene (auch generische) Hashtags fliegen raus. Die Hashtags fuer die Beschreibung
+    (Anzeigename, Spiel/Event wenn bekannt, Situations-Tag wenn einer passt) kommen aus
+    titel_regeln.titel_mit_tags und stehen nicht im Titel.
     """
     _text, voll, _tags = titel_regeln.titel_mit_tags(
         titel, anzeigename=anzeigename, spiel_oder_event=spiel, situation_tag=situations_tag
@@ -210,7 +210,7 @@ def beschreibung(hook_text, anzeigename, situation="", spiel_event="", vod_url="
       Ganzer Stream: {vod_url}?t={marke}   (aus start_abs)
       Kanal: twitch.tv/{login}
 
-      #Anzeigename #SpielOderEvent #SituationsTag   (dieselben Hashtags wie im Titel)
+      #Anzeigename #SpielOderEvent #SituationsTag   (nur in der Beschreibung, nicht im Titel)
 
     hook_text bleibt im Aufruf, steht aber nicht mehr in der Beschreibung. Fehlende Werte lassen
     die Zeile bzw. den Hashtag weg.

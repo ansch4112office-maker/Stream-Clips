@@ -304,7 +304,7 @@ Transkript (Zeiten in Sekunden im Video):
     Keine erfundenen Namen, Spiele oder Events.
   - Echte Umlaute (ä, ö, ü, ß), nie ae/oe/ue/ss als Ersatz ("hört", nicht "hoert").
   - Keine reinen Adjektive wie "Epischer", "Unfassbarer", "Absoluter".
-  - Keine Hashtags im title-Feld, die kommen automatisch dazu.
+  - Keine Hashtags im title-Feld; die Hashtags kommen nur in die Beschreibung.
   - Er beschreibt genau das, was du in dem von dir gewaehlten Zeitraum siehst und hoerst. Wenn der
     vorgeschlagene Titel nicht passt oder in einer anderen Sprache ist, schreib einen neuen in
     {TITEL_SPRACHE}. Kein Titel, der etwas verspricht, was nicht kommt.

@@ -4,9 +4,9 @@ Gemeinsam benutzt von review_clips.py (Prompt) und daily_publish.py (Nachbearbei
 Upload). Alles reine Textlogik ohne Netzwerk.
 
 Aufbau eines Titels:
-  <Anzeigename>: <Situation> [ #Anzeigename #SpielOderEvent #SituationsTag ]
-- Reiner Text vor den Hashtags: hoechstens 60 Zeichen.
-- Ganzer Titel: hoechstens 100 Zeichen (YouTube-Grenze).
+  <Anzeigename>: <Situation>
+- Reiner Text ohne Hashtags: hoechstens 60 Zeichen.
+- Hashtags stehen nur in der Beschreibung, nicht im Titel.
 - Hoechstens 3 Hashtags: Anzeigename, Spiel oder Event, Situations-Tag.
 - Generische Hashtags (#viral, #clips, #shorts, #fyp ...) werden entfernt.
 """
@@ -122,25 +122,15 @@ def situation_aus_titel(text, anzeigename="", login=""):
 
 
 def titel_mit_tags(titel_roh, anzeigename="", login="", spiel_oder_event="", situation_tag=""):
-    """Baut den fertigen YouTube-Titel.
+    """Baut den fertigen YouTube-Titel und die Hashtags fuer die Beschreibung.
 
-    Rueckgabe: (reiner_text, voller_titel, tags). reiner_text hoechstens 60 Zeichen,
-    voller_titel hoechstens 100 Zeichen, tags hoechstens 3 Hashtags.
+    Rueckgabe: (reiner_text, voller_titel, tags). Reiner Text und voller Titel sind gleich:
+    ohne Hashtags und hoechstens 60 Zeichen. Die tags sind hoechstens 3 Hashtags und kommen
+    nur in die Beschreibung, nicht in den Titel.
     """
     text = titel_text(titel_roh, anzeigename, login)
     tags = tags_fuer(anzeigename, spiel_oder_event, situation_tag)
-    # Auch die Hashtags allein duerfen 100 Zeichen nicht sprengen.
-    while tags and len(" " + " ".join(tags)) > TITEL_GESAMT_MAX:
-        if len(tags) == 1:
-            tags[0] = tags[0][:TITEL_GESAMT_MAX - 1]
-            break
-        tags.pop()
-    hinten = (" " + " ".join(tags)) if tags else ""
-    frei = max(0, TITEL_GESAMT_MAX - len(hinten))
-    if len(text) > frei:
-        text = kuerzen(text, frei)
-    voll = (text + hinten).strip() if text else hinten.strip()
-    return text, voll, tags
+    return text, text, tags
 
 
 def suchsatz(anzeigename, situation, spiel_oder_event=""):

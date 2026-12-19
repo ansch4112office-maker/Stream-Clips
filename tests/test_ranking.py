@@ -183,7 +183,8 @@ class DesignTests(unittest.TestCase):
         self.assertNotIn("#SpielA", tags)
         voll = ranking.ranking_titel_voll(titel, tags)
         self.assertLessEqual(len(voll), 100)
-        self.assertTrue(voll.startswith(titel))
+        self.assertEqual(voll, titel)
+        self.assertNotIn("#", voll)
 
         beschr = ranking.ranking_beschreibung(clips, tags)
         zeilen = beschr.split("\n\n")[0].splitlines()
@@ -721,13 +722,13 @@ class AblaufTests(unittest.TestCase):
             open(datei, "wb").close()
             status, vid, grund = daily_publish.youtube_upload(
                 datei, "Fallback", "anna", publish_at="",
-                titel_voll="Top 5 Twitch Clips der Woche: Anna, Bob, Carla #Anna",
+                titel_voll="Top 5 Twitch Clips der Woche: Anna, Bob, Carla",
                 beschreibung_text="1. Anna: Kurz – Ganzer Stream: https://twitch.tv/videos/1?t=1h",
                 tags_liste=["#Anna", "Twitch", "Clip"],
             )
         self.assertEqual((status, vid, grund), ("hochgeladen", "YT999", ""))
         snip = erfasst["body"]["snippet"]
-        self.assertEqual(snip["title"], "Top 5 Twitch Clips der Woche: Anna, Bob, Carla #Anna")
+        self.assertEqual(snip["title"], "Top 5 Twitch Clips der Woche: Anna, Bob, Carla")
         self.assertEqual(snip["description"],
                          "1. Anna: Kurz – Ganzer Stream: https://twitch.tv/videos/1?t=1h")
         self.assertEqual(snip["tags"], ["#Anna", "Twitch", "Clip"])
