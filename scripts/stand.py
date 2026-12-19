@@ -31,6 +31,10 @@ UPLOADS_JSONL = "data/uploads.jsonl"
 # Statusdatei pro Tag in data/ranking/ (wie data/uploads/ fuer normale Clips).
 RANKING_JSONL = "data/ranking.jsonl"
 RANKING_DIR = "data/ranking"
+# Woechentliches Longform-Video: eine Zeile pro Clip in data/longform.jsonl (Woche, Clip-ID,
+# video_id, Wiederholung) und eine Statusdatei pro Lauf in data/longform/ (wie data/ranking/).
+LONGFORM_JSONL = "data/longform.jsonl"
+LONGFORM_DIR = "data/longform"
 
 # Letzter bekannter Upload-Stopp von YouTube (uploadLimitExceeded/quotaExceeded). Bis zum Ende
 # der Sperre (siehe upload_limit_ende) wird weder ausgewaehlt noch gerendert.
@@ -480,6 +484,64 @@ def ranking_files():
             d["_path"] = path
             out.append(d)
     return out
+
+
+def longform_rows():
+    """Zeilen aus data/longform.jsonl (kaputte Zeilen und fehlende Datei werden toleriert)."""
+    rows = []
+    try:
+        with open(LONGFORM_JSONL, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        pass
+    return rows
+
+
+def append_longform_rows(rows):
+    """Haengt mehrere Zeilen an data/longform.jsonl an (eine JSON-Zeile pro Clip)."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    if not rows:
+        return
+    os.makedirs(os.path.dirname(LONGFORM_JSONL) or ".", exist_ok=True)
+    with open(LONGFORM_JSONL, "a", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def append_longform_row(row):
+    append_longform_rows([row])
+
+
+def longform_files():
+    out = []
+    for path in sorted(glob.glob(os.path.join(LONGFORM_DIR, "*.json"))):
+        d = read_json(path, None)
+        if isinstance(d, dict):
+            d["_path"] = path
+            out.append(d)
+    return out
+
+
+def append_upload_row(row):
+    """Haengt eine Upload-Zeile (z. B. Longform) an data/uploads.jsonl an, falls die video_id fehlt."""
+    if not isinstance(row, dict):
+        return False
+    vid = row.get("video_id")
+    if vid and any(str(r.get("video_id")) == str(vid) for r in jsonl_rows()):
+        return False
+    os.makedirs(os.path.dirname(UPLOADS_JSONL) or ".", exist_ok=True)
+    with open(UPLOADS_JSONL, "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return True
 
 
 # ---------- Git: committen und pushen, bei Konflikt pull --rebase und erneut ----------

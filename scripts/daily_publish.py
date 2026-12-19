@@ -32,7 +32,11 @@ gruppe:
   der ganze Stream mit Sprungmarke aus start_abs und der Kanal, am Ende dieselben Hashtags.
   API-Tags: Anzeigename, Spiel/Event, Situations-Tag, Twitch, Clip.
   Pro Tag hoechstens NORMAL_MAX_UPLOADS (Standard 9) normale Clips; das taegliche Ranking
-  (scripts/ranking.py) ist der 10. Upload. MAX_UPLOADS bleibt 10 (Gesamtgrenze).
+  (scripts/ranking.py) ist der 10. Upload. Am Montag kommt das woechentliche Longform-Video
+  (scripts/longform.py, 14:00 Europe/Berlin) dazu, deshalb waehlt der Code montags hoechstens 8
+  normale Clips (MAX_UPLOADS bleibt 10 als Gesamtgrenze, normale_clips_max berechnet den Rest).
+  Montags reserviert der 14-Uhr-Slot 14:00 fuer das Longform; normale Clips starten dort ab 14:01
+  im ueblichen Minutenabstand.
   Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname).
   Fuer Clips mit Intro waehlt finalize.py per LOOP_ANTEIL (Standard 0,5, Hash der Clip-ID) zwischen
   Loop-Intro und klassischem Intro; _info.json nennt intro_modus ("loop", "klassisch", "kein"),
@@ -114,6 +118,13 @@ NORMAL_MAX_UPLOADS = int(os.environ.get("NORMAL_MAX_UPLOADS", "9"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
 VARIANTE = os.environ.get("VARIANTE", "v4").strip() or "v4"
+# Longform-Slot: jeden Montag 14:00 Europe/Berlin. Er zaehlt als ein Upload des Tages und
+# reserviert an Montagen 14:00, damit normale Clips sich nicht mit ihm ueberschneiden.
+LONGFORM_WOCHENTAG = 0         # date.weekday(): 0 = Montag
+LONGFORM_SLOT_STUNDE = 14
+LONGFORM_SLOT_MINUTE = 0
+RANKING_UPLOADS_PRO_TAG = 1
+LONGFORM_UPLOADS_PRO_TAG = 1
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18")
 SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "3,3,3")
 SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
@@ -359,6 +370,27 @@ def belegte_slots(jetzt):
     return belegt
 
 
+def normale_clips_max(jetzt=None):
+    """So viele normale Clips darf veroeffentlichen heute hoechstens auswaehlen.
+
+    Gesamtgrenze MAX_UPLOADS (Standard 10) minus Ranking (1) und am Montag minus Longform (1):
+    montags also 8, sonst 9, hoechstens NORMAL_MAX_UPLOADS. Das wird im Code berechnet, nicht
+    von Hand in der Workflow-Datei gesetzt.
+    """
+    jetzt = jetzt or datetime.now(timezone.utc)
+    tag = jetzt.astimezone(stand.BERLIN).date()
+    extra = RANKING_UPLOADS_PRO_TAG
+    if tag.weekday() == LONGFORM_WOCHENTAG:
+        extra += LONGFORM_UPLOADS_PRO_TAG
+    return max(0, min(NORMAL_MAX_UPLOADS, MAX_UPLOADS - extra))
+
+
+def _longform_slot_reserviert(zeit):
+    """True fuer Montag 14:00 Europe/Berlin (Longform-Slot, nur fuer normale Clips gesperrt)."""
+    return (zeit.weekday() == LONGFORM_WOCHENTAG
+            and zeit.hour == LONGFORM_SLOT_STUNDE and zeit.minute == LONGFORM_SLOT_MINUTE)
+
+
 def slot_zeiten(anzahl, jetzt=None):
     """publish_at (UTC, ISO 8601) fuer `anzahl` Clips, in der Reihenfolge der Gewinner.
 
@@ -385,11 +417,15 @@ def slot_zeiten(anzahl, jetzt=None):
             eintrag = belegt.get((tag.isoformat(), stunde)) or {}
             schon = eintrag.get("zeiten", set())
             plaetze = kapazitaet - int(eintrag.get("anzahl", 0))  # belegte zaehlen mit
-            for versatz in range(kapazitaet):
-                if plaetze <= 0:  # Slot voll (auch mit schon belegten Terminen)
-                    break
+            versatz = 0
+            # Am Montag ist 14:00 vom Longform belegt; normale Clips ruecken im Minutenabstand
+            # dahinter (14:01, 14:02, ...). Deshalb ein paar Stellen mehr durchsuchen.
+            while plaetze > 0 and versatz <= kapazitaet + 2:
                 zeit = basis + timedelta(minutes=versatz_minuten * versatz)
+                versatz += 1
                 if zeit < fruehstens or zeit.strftime("%H:%M") in schon:
+                    continue
+                if _longform_slot_reserviert(zeit):
                     continue
                 if len(zeiten) >= anzahl:
                     return zeiten
@@ -690,8 +726,9 @@ def auswahl():
         print(f"{vorher - len(cands)} Clips waren schon dran und werden nicht erneut gewaehlt")
 
     gesamt_heute, pro_heute = quota_rest()
-    # Normale Clips hoechstens NORMAL_MAX_UPLOADS pro Tag; Platz 10 bleibt fuer das Ranking.
-    normal_grenze = min(MAX_UPLOADS, NORMAL_MAX_UPLOADS)
+    # Normale Clips hoechstens NORMAL_MAX_UPLOADS pro Tag; Platz 10 bleibt fuer das Ranking,
+    # montags zusaetzlich fuer das Longform (normale_clips_max = 8).
+    normal_grenze = normale_clips_max()
     frei = max(0, normal_grenze - gesamt_heute)
 
     if not cands:
@@ -1032,7 +1069,7 @@ def gruppe(datei):
         # denselben freien Platz und schieben zusammen mehr Uploads raus, als YouTube erlaubt.
         # Dann wird gar nicht erst gerendert, der Lauf bleibt pending.
         belegt, _ = quota_rest()
-        normal_grenze = min(MAX_UPLOADS, NORMAL_MAX_UPLOADS)
+        normal_grenze = normale_clips_max()
         if belegt >= normal_grenze:
             grund_stopp = (f"Kontingent erschoepft: {belegt} von {normal_grenze} normalen Uploads in "
                            f"den letzten {KONTINGENT_STUNDEN} h (Platz 10 bleibt fuer das Ranking)")

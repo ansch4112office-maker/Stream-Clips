@@ -55,7 +55,8 @@ env:
   # FINAL_WHISPER_LANG wird hier absichtlich nicht gesetzt: daily_publish.py setzt sie pro Clip
   # aus NAME.json ("sprache", erkannt von analyze.py), damit keine feste Sprache die Erkennung
   # ueberschreibt.
-  # Gesamtgrenze pro Tag: 9 normale Clips (NORMAL_MAX_UPLOADS) + 1 Ranking-Short = 10.
+  # Gesamtgrenze pro Tag: 10. Montags kommen Longform (14:00) und Ranking dazu, deshalb waehlt
+  # daily_publish.py montags nur 8 normale Clips aus (normale_clips_max im Code, nicht hier).
   MAX_UPLOADS: "10"
   MAX_PER_STREAMER: "3"
   # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
@@ -186,9 +187,10 @@ jobs:
       - name: Endfassung bauen und hochladen
         run: python scripts/daily_publish.py gruppe gruppe.json
 
-      # Die vollen Hauptteile (1080x1920 mit Untertiteln, ohne Intro) fuer den taeglichen
-      # Ranking-Job sichern. 7 Tage Aufbewahrung (mindestens 5 Tage); der Ranking-Job holt sie
-      # per gh run download ueber haupt_artefakt/render_run_id aus der Upload-Datei.
+      # Die vollen Hauptteile (1080x1920 mit Untertiteln, ohne Intro) fuer Ranking und Longform
+      # sichern. 28 Tage Aufbewahrung, damit das woechentliche Longform-Video die letzten 3
+      # Kalenderwochen erreicht; Ranking und Longform holen sie per gh run download ueber
+      # haupt_artefakt/render_run_id aus der Upload-Datei.
       - name: Hauptteile fuer das Ranking bereitstellen
         if: ${{ always() }}
         continue-on-error: true
@@ -208,7 +210,7 @@ jobs:
         with:
           name: haupt-clips-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.gruppe.nr }}
           path: haupt_export/*.mp4
-          retention-days: 7
+          retention-days: 28
           if-no-files-found: ignore
 
 

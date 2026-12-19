@@ -6,7 +6,8 @@ Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag) und data/views_ber
 Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen. Der Bericht gruppiert getrennt
 nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)"), nach intro_modus
 (loop/klassisch/kein, alte Uploads als "unbekannt (alt)") und nach Laenge. Die taeglichen
-Ranking-Shorts aus data/ranking.jsonl werden getrennt im Abschnitt "Ranking" ausgewertet.
+Ranking-Shorts aus data/ranking.jsonl und die woechentlichen Longform-Videos (variante
+"longform" in data/uploads.jsonl) werden getrennt in "Ranking" und "Longform" ausgewertet.
 
 Als Veroeffentlichungszeit gilt publish_at aus data/uploads.jsonl, sonst snippet.publishedAt.
 Laut YouTube-Doku ist publishedAt die Zeit, zu der das Video veroeffentlicht wurde; bei einem
@@ -38,6 +39,8 @@ MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
 MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
 OHNE_VARIANTE = "ohne (alt)"  # Uploads von vor dem Feld "variante"
 OHNE_INTRO_ANGABE = "unbekannt (alt)"  # Uploads von vor dem Feld "intro_gebaut"
+LONGFORM_VARIANTE = "longform"
+LONGFORM_KIND = "longform"
 
 
 def api(pfad, **params):
@@ -213,11 +216,32 @@ def ranking_bericht(videos, zu_jung=0):
     return out
 
 
-def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0):
+def longform_bericht(videos, zu_jung=0):
+    """Eigener Abschnitt fuer die woechentlichen Longform-Videos, getrennt von den Shorts."""
+    out = ["", "## Longform", ""]
+    if not videos:
+        out.append("Noch keine Longform-Videos ausgewertet"
+                   + (f" ({zu_jung} juenger als {MIN_ALTER:.0f} h)." if zu_jung else "."))
+        return out
+    out.append(f"{len(videos)} Longform-Videos ausgewertet, {zu_jung} sind juenger als "
+               f"{MIN_ALTER:.0f} h und fehlen noch.")
+    median = statistics.median(v["views"] for v in videos)
+    out.append(f"Median: {median:.0f} Views.")
+    out += ["", "| Datum | Video | Views | Likes | Kommentare |", "|---|---|---|---|---|"]
+    for v in sorted(videos, key=lambda v: v.get("veroeffentlicht", ""), reverse=True):
+        out.append(f"| {str(v.get('veroeffentlicht') or '')[:10]} | "
+                   f"[{v['titel']}](https://youtu.be/{v['video_id']}) | {v['views']} | "
+                   f"{v['likes']} | {v['kommentare']} |")
+    return out
+
+
+def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
+            longform_videos=None, longform_zu_jung=0):
     out = [f"# Views-Auswertung vom {stand.berlin_today()}", "",
            f"{len(videos)} Videos ausgewertet, {zu_jung} sind juenger als {MIN_ALTER:.0f} h und fehlen noch."]
     if not videos:
         out += ranking_bericht(ranking_videos or [], ranking_zu_jung)
+        out += longform_bericht(longform_videos or [], longform_zu_jung)
         return "\n".join(out) + "\n"
     faktoren(videos)
     if len(videos) < MIN_GESAMT:
@@ -258,6 +282,7 @@ def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0):
                 "| Merkmal | Zusammenhang | Videos |", "|---|---|---|"]
         out += [f"| {k} | {r:+.2f} | {n} |" for r, k, n in korr]
     out += ranking_bericht(ranking_videos or [], ranking_zu_jung)
+    out += longform_bericht(longform_videos or [], longform_zu_jung)
     return "\n".join(out) + "\n"
 
 
@@ -267,7 +292,10 @@ def main():
         return 1
     rows = {r["video_id"]: r for r in stand.jsonl_rows() if r.get("video_id")}
     rank_rows = {str(z["video_id"]): z for z in stand.ranking_rows() if z.get("video_id")}
+    lang_rows = {str(z.get("longform_video_id")): z for z in stand.longform_rows()
+                 if z.get("longform_video_id")}
     alle_ids = list(rows) + [vid for vid in rank_rows if vid not in rows]
+    alle_ids += [vid for vid in lang_rows if vid not in rows and vid not in rank_rows]
     if not alle_ids:
         print("Keine Uploads in data/uploads.jsonl und keine Ranking-Videos in data/ranking.jsonl.")
         return 0
@@ -301,9 +329,14 @@ def main():
 
     videos, zu_jung = [], 0
     ranking_videos, ranking_zu_jung = [], 0
+    longform_videos, longform_zu_jung = [], 0
     for vid, v in infos.items():
-        ist_ranking = vid in rank_rows or rows.get(vid, {}).get("kind") == "ranking"
         r = rows.get(vid) or rank_rows.get(vid) or {}
+        ist_ranking = vid in rank_rows or r.get("kind") == "ranking"
+        ist_longform = (not ist_ranking) and (
+            vid in lang_rows or r.get("kind") == LONGFORM_KIND
+            or r.get("variante") == LONGFORM_VARIANTE
+        )
         # Bezieht sich auf die Veroeffentlichung, nicht auf den Upload (siehe
         # veroeffentlichungszeit): ein geplanter Clip ist erst ab seiner Slot-Zeit alt genug.
         veroeffentlicht = veroeffentlichungszeit(v["veroeffentlicht"], r)
@@ -323,6 +356,23 @@ def main():
                 "clips": r.get("clips") or [],
             })
             continue
+        if ist_longform:
+            if zu_jung_dieses:
+                longform_zu_jung += 1
+                continue
+            lang = lang_rows.get(vid) or {}
+            longform_videos.append({
+                **v,
+                "veroeffentlicht": veroeffentlicht,
+                "ist_longform": True,
+                "kind": LONGFORM_KIND,
+                "variante": r.get("variante") or LONGFORM_VARIANTE,
+                "streamer": r.get("streamer") or "Longform",
+                "laenge": r.get("laenge"),
+                "longform_woche": lang.get("longform_woche") or lang.get("woche"),
+                "clips": [lang] if lang else [],
+            })
+            continue
         if zu_jung_dieses:
             zu_jung += 1
             continue
@@ -333,7 +383,8 @@ def main():
             **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten",
                                      "signale", "intro_gebaut", "intro_modus")},
         })
-    text = bericht(videos, zu_jung, ranking_videos, ranking_zu_jung)
+    text = bericht(videos, zu_jung, ranking_videos, ranking_zu_jung,
+                   longform_videos, longform_zu_jung)
     with open(BERICHT, "w", encoding="utf-8") as f:
         f.write(text)
     print(text)
