@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-19T08:41:27+00:00",
+ "video_id": "V9h_dpUj70M",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2962192747",
  "title": "letshugotv: Disqualifikation im Turnier?",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-19T15:00:00Z",
  "variante": "v3-intro",
  "spiel": "Fortnite",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-19",
- "youtube_id": null,
+ "youtube_id": "V9h_dpUj70M",
  "run_id": 50452864356,
  "clip": "6_letshugotv_disqualifikation_im_turnier",
  "vod_id": "v2962192747"
