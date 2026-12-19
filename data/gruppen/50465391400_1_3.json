@@ -57,6 +57,60 @@
    },
    "tiktok_status": "fertig",
    "tiktok_id": "6b26443e5766eccd4602f597"
+  },
+  {
+   "run_id": "50240924093",
+   "clip": "1_rewinside_zuschauer_highlight",
+   "streamer": "rewinside",
+   "titel": "rewinside: Revi stirbt in der Lava",
+   "status": "hochgeladen",
+   "untertitel": true,
+   "video_id": "ckJvfbisJPM",
+   "grund": "",
+   "zeile": {
+    "uploaded_at": "2026-12-19T08:47:05+00:00",
+    "video_id": "ckJvfbisJPM",
+    "streamer": "rewinside",
+    "vod_url": "https://www.twitch.tv/videos/2961215937",
+    "title": "rewinside: Revi stirbt in der Lava",
+    "kind": "reaktion",
+    "laenge": 15.0,
+    "start_abs": 18408.0,
+    "end_abs": 18423.0,
+    "untertitel": true,
+    "privacy": "public",
+    "score": 7.0,
+    "einzelnoten": {
+     "hook": 8,
+     "verstaendlich": 8,
+     "pointe": 8,
+     "emotion": 7
+    },
+    "signale": {
+     "gemini_text_score": null,
+     "punkte": 1.87,
+     "punkte_text": 0.0,
+     "punkte_clip": 1.87,
+     "punkte_chat": 0.0,
+     "punkte_laut": 0.0,
+     "abzug": 0.0,
+     "clips": 1,
+     "clip_creators": 1,
+     "views": 415,
+     "chat_factor": 0.0,
+     "loud_peak": 0.0,
+     "loud_windows": 0,
+     "start_geprueft": false,
+     "end_geprueft": false,
+     "kind_erste_runde": "unbekannt",
+     "garantiert": true
+    },
+    "publish_at": "2026-12-19T19:01:00Z",
+    "variante": "v3-intro",
+    "spiel": "ARK"
+   },
+   "tiktok_status": "uebersprungen",
+   "tiktok_id": null
   }
  ]
 }

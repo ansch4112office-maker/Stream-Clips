@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-19T08:47:05+00:00",
+ "video_id": "ckJvfbisJPM",
  "streamer": "rewinside",
  "vod_url": "https://www.twitch.tv/videos/2961215937",
  "title": "rewinside: Revi stirbt in der Lava",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-19T19:01:00Z",
  "variante": "v3-intro",
  "spiel": "ARK",
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-19",
- "youtube_id": null,
+ "youtube_id": "ckJvfbisJPM",
  "run_id": 50240924093,
  "clip": "1_rewinside_zuschauer_highlight",
  "vod_id": "v2961215937"
