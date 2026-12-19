@@ -1,0 +1,77 @@
+name: Ranking
+
+# Baut einmal pro Tag das Ranking-Short "Top 5 Streamer Clips" aus den besten Clips der letzten
+# 4 Tage und laedt es auf dem eigenen 20-Uhr-Slot (Europe/Berlin) hoch. Normale Clips gehen ueber
+# veroeffentlichen.yml (hoechstens 9 pro Tag); das Ranking ist der 10. Upload.
+#
+# Die Hauptteile (1080x1920 mit Untertiteln, ohne Intro) liegen nach dem Rendern als
+# Workflow-Artefakt haupt-clips-<run_id>-<attempt>-<gruppe> (7 Tage) bereit. Der Job holt sie
+# per gh run download und laesst Clips ohne peak_start oder ohne ladbares Artefakt aus.
+#
+# testlauf = true: auswaehlen, Video bauen, Vorschaubilder erzeugen, nichts hochladen und nichts
+# am Stand aendern.
+
+on:
+  schedule:
+    - cron: "17 17 * * *"   # 18:17 Uhr Berlin im Winter, 19:17 Uhr im Sommer (vor dem 20-Uhr-Slot)
+  workflow_dispatch:
+    inputs:
+      testlauf:
+        description: "Nur bauen und Vorschaubilder erzeugen (nichts hochladen, nichts am Stand aendern)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write   # data/ranking/ und data/ranking.jsonl schreiben
+  actions: read     # Hauptteil-Artefakte der Render-Laeufe laden
+
+concurrency:
+  group: ranking
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+  YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+  YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+  YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  # Gesamtgrenze pro Tag (9 normale Clips + 1 Ranking).
+  MAX_UPLOADS: "10"
+  TESTLAUF: ${{ github.event.inputs.testlauf }}
+
+jobs:
+  ranking:
+    name: Ranking bauen und hochladen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main        # immer der neueste Stand, nicht der vom Ausloesen
+          fetch-depth: 0   # fuer pull --rebase beim Push
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tools installieren
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install pillow google-api-python-client google-auth
+          mkdir -p ~/.local/share/fonts
+          cp assets/fonts/*.ttf ~/.local/share/fonts/
+          command -v fc-cache >/dev/null && fc-cache -f || true
+
+      - name: Ranking auswaehlen, bauen und hochladen
+        run: python scripts/ranking.py
+
+      - name: Vorschaubilder zum Pruefen
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ranking-vorschau-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ranking_out/*.png
+          retention-days: 14
+          if-no-files-found: ignore

@@ -27,6 +27,10 @@ GRUPPEN_DIR = "data/gruppen"
 VERSUCHE = "data/versuche.json"
 PROCESSED = "data/processed_vods.txt"
 UPLOADS_JSONL = "data/uploads.jsonl"
+# Taegliches Ranking: eine Zeile pro hochgeladenem Ranking-Video (data/ranking.jsonl) und eine
+# Statusdatei pro Tag in data/ranking/ (wie data/uploads/ fuer normale Clips).
+RANKING_JSONL = "data/ranking.jsonl"
+RANKING_DIR = "data/ranking"
 
 # Letzter bekannter Upload-Stopp von YouTube (uploadLimitExceeded/quotaExceeded). Bis zum Ende
 # der Sperre (siehe upload_limit_ende) wird weder ausgewaehlt noch gerendert.
@@ -440,6 +444,42 @@ def write_jsonl(rows):
     with open(UPLOADS_JSONL, "w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def ranking_rows():
+    """Zeilen aus data/ranking.jsonl (kaputte Zeilen und fehlende Datei werden toleriert)."""
+    rows = []
+    try:
+        with open(RANKING_JSONL, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        pass
+    return rows
+
+
+def append_ranking_row(row):
+    os.makedirs(os.path.dirname(RANKING_JSONL) or ".", exist_ok=True)
+    with open(RANKING_JSONL, "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def ranking_files():
+    out = []
+    for path in sorted(glob.glob(os.path.join(RANKING_DIR, "*.json"))):
+        d = read_json(path, None)
+        if isinstance(d, dict):
+            d["_path"] = path
+            out.append(d)
+    return out
 
 
 # ---------- Git: committen und pushen, bei Konflikt pull --rebase und erneut ----------

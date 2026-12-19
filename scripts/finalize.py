@@ -48,6 +48,10 @@ Einstellungen ueber Umgebungsvariablen (alle optional):
   FINAL_PAUSEN         "0" oder "false" schaltet das Pausenkuerzen ab (Standard: an).
   WHISPER_THREADS      Rechenkerne, Standard: alle
 
+Schreibt zusaetzlich den vollen Hauptteil <name>_haupt.mp4 (9:16-Layout, Untertitel, ohne Intro,
+ohne Whoosh, volle Cliplaenge) fuer das taegliche Ranking. Schlaegt das fehl, bleibt die
+Endfassung trotzdem bestehen (das Ranking laesst den Clip dann aus).
+
 Schreibt neben die Endfassung <name>_info.json mit "untertitel", "intro_gebaut" (nur true, wenn
 intro.py Erfolg meldete und das Intro wirklich im Video steckt), "intro_modus" ("loop",
 "klassisch" oder "kein", immer passend zu dem, was wirklich im Video steckt), "intro_fehler"
@@ -584,6 +588,24 @@ except (Exception, SystemExit, subprocess.SubprocessError) as e:
 
 if not os.path.exists(dst):
     raise SystemExit("Endfassung konnte nicht gebaut werden")
+
+# Vollen Hauptteil (1080x1920, Untertitel, ohne Intro) fuer das Ranking sichern. Beim Loop-Intro
+# ist haupt nur der Teil bis peak_start; dafuer wird der volle Clip noch einmal mit Untertiteln
+# gerendert. Fehler hier duerfen die Endfassung nicht kaputt machen.
+haupt_ranking = base + "_haupt.mp4"
+try:
+    if loop_ok:
+        voll = os.path.join(tmp, "haupt_voll.mp4")
+        ass_voll = untertitel_bauen(words, dur)
+        layout_bauen(src, voll, True, os.path.join(tmp, "haupt_voll_layout.json"), ass_voll)
+        shutil.copyfile(voll, haupt_ranking)
+    else:
+        shutil.copyfile(haupt, haupt_ranking)
+    melde("Hauptteil fuer das Ranking:", haupt_ranking)
+except (Exception, SystemExit, subprocess.SubprocessError) as e:  # noqa: BLE001
+    melde(f"Hauptteil fuer das Ranking fehlgeschlagen: {str(e)[:200]}")
+    if os.path.exists(haupt_ranking):
+        os.remove(haupt_ranking)
 
 
 def transkript_anfang_10s(woerter, sekunden=10.0, max_zeichen=300):

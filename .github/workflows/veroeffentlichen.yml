@@ -55,16 +55,17 @@ env:
   # FINAL_WHISPER_LANG wird hier absichtlich nicht gesetzt: daily_publish.py setzt sie pro Clip
   # aus NAME.json ("sprache", erkannt von analyze.py), damit keine feste Sprache die Erkennung
   # ueberschreibt.
-  MAX_UPLOADS: "6"
+  # Gesamtgrenze pro Tag: 9 normale Clips (NORMAL_MAX_UPLOADS) + 1 Ranking-Short = 10.
+  MAX_UPLOADS: "10"
   MAX_PER_STREAMER: "3"
   # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
   # im Job "auswahl" (je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von
   # SLOT_VERSATZ_MIN Minuten), damit die parallelen Gruppen keine Zeit doppelt belegen.
-  SLOT_STUNDEN: "14,16,18,20"
-  # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 1,
-  # 16 Uhr 1, 18 Uhr 2, 20 Uhr 2 Clips (zusammen 6 pro Tag, wie MAX_UPLOADS). Fehlende oder
-  # unbrauchbare Werte bekommen 1, mit einer Warnung im Log.
-  SLOT_KAPAZITAET: "1,1,2,2"
+  SLOT_STUNDEN: "14,16,18"
+  # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 3,
+  # 16 Uhr 3, 18 Uhr 3 Clips (zusammen 9 normale Clips pro Tag; 20 Uhr gehoert dem Ranking).
+  # Fehlende oder unbrauchbare Werte bekommen 1, mit einer Warnung im Log.
+  SLOT_KAPAZITAET: "3,3,3"
   # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02, 18:03. Ungueltige Werte
   # (keine ganze Zahl, kleiner als 0) bekommen 1, mit einer Warnung im Log.
   SLOT_VERSATZ_MIN: "1"
@@ -184,6 +185,32 @@ jobs:
       # (data/uploads/, Status "laeuft") committet und gepusht; klappt das nicht, wird nicht geladen.
       - name: Endfassung bauen und hochladen
         run: python scripts/daily_publish.py gruppe gruppe.json
+
+      # Die vollen Hauptteile (1080x1920 mit Untertiteln, ohne Intro) fuer den taeglichen
+      # Ranking-Job sichern. 7 Tage Aufbewahrung (mindestens 5 Tage); der Ranking-Job holt sie
+      # per gh run download ueber haupt_artefakt/render_run_id aus der Upload-Datei.
+      - name: Hauptteile fuer das Ranking bereitstellen
+        if: ${{ always() }}
+        continue-on-error: true
+        run: |
+          mkdir -p haupt_export
+          shopt -s nullglob
+          for f in clips/*/*_haupt.mp4; do
+            rid=$(basename "$(dirname "$f")")
+            base=$(basename "$f" _haupt.mp4)
+            cp "$f" "haupt_export/${rid}_${base}_haupt.mp4"
+          done
+          ls -l haupt_export || true
+
+      - name: Hauptteil-Artefakt hochladen
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: haupt-clips-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.gruppe.nr }}
+          path: haupt_export/*.mp4
+          retention-days: 7
+          if-no-files-found: ignore
 
 
   abschluss:

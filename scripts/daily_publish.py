@@ -31,6 +31,8 @@ gruppe:
   Die Beschreibung beginnt mit "<Anzeigename> <Situation> in <Spiel/Event> – Twitch Clip", danach
   der ganze Stream mit Sprungmarke aus start_abs und der Kanal, am Ende dieselben Hashtags.
   API-Tags: Anzeigename, Spiel/Event, Situations-Tag, Twitch, Clip.
+  Pro Tag hoechstens NORMAL_MAX_UPLOADS (Standard 9) normale Clips; das taegliche Ranking
+  (scripts/ranking.py) ist der 10. Upload. MAX_UPLOADS bleibt 10 (Gesamtgrenze).
   Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname).
   Fuer Clips mit Intro waehlt finalize.py per LOOP_ANTEIL (Standard 0,5, Hash der Clip-ID) zwischen
   Loop-Intro und klassischem Intro; _info.json nennt intro_modus ("loop", "klassisch", "kein"),
@@ -40,6 +42,8 @@ gruppe:
   intro_angefordert, intro_gebaut, intro_modus, intro_fehler, peak_start, intro_start, vorlauf_s,
   nachlauf_s, hook_text, titel_roh, anzeigename, spiel, event, situations_tag, kind,
   transkript_anfang sowie schnitte, laenge_vor_schnitt und laenge_nach_schnitt gespeichert.
+  Fuer das Ranking wird der volle Hauptteil (<clip>_haupt.mp4) als Workflow-Artefakt gesichert
+  (Name in der Upload-Datei: haupt_artefakt, render_run_id); der Ranking-Job holt ihn von dort.
   Vor jedem Rendern wird git pull
   gemacht; die Sperre aus data/upload_limit.json gilt bis zur naechsten Mitternacht Pacific Time,
   dann rendert die Gruppe nicht und der Lauf
@@ -66,7 +70,8 @@ gruppe:
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY,
           ZERNIO_API_KEY (optional fuer TikTok; fehlt er, wird TikTok uebersprungen)
-Optional: MAX_UPLOADS (Standard 6, im Workflow 6), MAX_PER_STREAMER (Standard 3),
+Optional: MAX_UPLOADS (Standard 10, Gesamtgrenze), NORMAL_MAX_UPLOADS (Standard 9 fuer normale
+          Clips pro Tag), MAX_PER_STREAMER (Standard 3),
           TIKTOK_AKTIV (Standard "true"; "false" schaltet TikTok ab),
           TIKTOK_PRIVACY (Standard "public"; "privat" wird zu SELF_ONLY),
           ZERNIO_TIKTOK_ACCOUNT_ID (nur bei mehreren TikTok-Accounts in Zernio noetig),
@@ -104,7 +109,8 @@ import titel as titel_regeln
 from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "6"))
+MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "10"))
+NORMAL_MAX_UPLOADS = int(os.environ.get("NORMAL_MAX_UPLOADS", "9"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
 VARIANTE = os.environ.get("VARIANTE", "v4").strip() or "v4"
@@ -684,7 +690,9 @@ def auswahl():
         print(f"{vorher - len(cands)} Clips waren schon dran und werden nicht erneut gewaehlt")
 
     gesamt_heute, pro_heute = quota_rest()
-    frei = max(0, MAX_UPLOADS - gesamt_heute)
+    # Normale Clips hoechstens NORMAL_MAX_UPLOADS pro Tag; Platz 10 bleibt fuer das Ranking.
+    normal_grenze = min(MAX_UPLOADS, NORMAL_MAX_UPLOADS)
+    frei = max(0, normal_grenze - gesamt_heute)
 
     if not cands:
         print("Keine geprueften Clips, nichts auszuwaehlen.")
@@ -774,7 +782,7 @@ def auswahl():
 
 def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text="", vod_url="",
                    start_abs=None, anzeigename="", situation="", spiel_event="",
-                   situations_tag=""):
+                   situations_tag="", titel_voll=None, beschreibung_text=None, tags_liste=None):
     """Laedt hoch. Gibt (status, video_id, grund) zurueck:
        hochgeladen | abgelehnt | quota | auth | unklar
 
@@ -783,6 +791,9 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
     Spiel/Event, Situations-Tag, Twitch, Clip. publish_at ist die Slot-Zeit aus auswahl.json.
     Liegt sie weit genug in der Zukunft, wird der Clip privat hochgeladen und von YouTube zur
     Slot-Zeit veroeffentlicht; sonst gilt PRIVACY.
+
+    Fuer das Ranking koennen titel_voll, beschreibung_text und tags_liste fertig uebergeben
+    werden; dann gelten genau diese Texte (gleiche Quota-, Token- und Slot-Logik).
 
     Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
     abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
@@ -803,20 +814,26 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
     if geplant:
         # Geplant: privat hochladen, YouTube veroeffentlicht zur Slot-Zeit.
         status.update({"privacyStatus": "private", "publishAt": geplant})
-    name = str(anzeigename or "").strip() or str(streamer or "").strip()
-    spiel_event = str(spiel_event or spiel or "").strip()
-    tag = titel_regeln.situations_tag(situations_tag)
-    text, voll, hashtags = titel_regeln.titel_mit_tags(
-        titel, anzeigename=name, login=streamer, spiel_oder_event=spiel_event, situation_tag=tag
-    )
-    if not situation:
-        situation = titel_regeln.situation_aus_titel(text, name, streamer)
-    tags = titel_regeln.api_tags(name, spiel_event, tag)
+    if titel_voll is not None or beschreibung_text is not None or tags_liste is not None:
+        voll = str(titel_voll or titel or "").strip()[:YT_TITLE_MAX]
+        beschreibung_text = str(beschreibung_text or "")
+        tags = [str(x).strip() for x in (tags_liste or []) if str(x).strip()]
+    else:
+        name = str(anzeigename or "").strip() or str(streamer or "").strip()
+        spiel_event = str(spiel_event or spiel or "").strip()
+        tag = titel_regeln.situations_tag(situations_tag)
+        text, voll, hashtags = titel_regeln.titel_mit_tags(
+            titel, anzeigename=name, login=streamer, spiel_oder_event=spiel_event, situation_tag=tag
+        )
+        if not situation:
+            situation = titel_regeln.situation_aus_titel(text, name, streamer)
+        tags = titel_regeln.api_tags(name, spiel_event, tag)
+        beschreibung_text = beschreibung(hook_text, name, situation, spiel_event, vod_url, start_abs,
+                                         tags=hashtags, login=streamer)
     body = {
         "snippet": {
             "title": voll,
-            "description": beschreibung(hook_text, name, situation, spiel_event, vod_url, start_abs,
-                                        tags=hashtags, login=streamer),
+            "description": beschreibung_text,
             "tags": tags,
             "categoryId": "20",
         },
@@ -1015,9 +1032,10 @@ def gruppe(datei):
         # denselben freien Platz und schieben zusammen mehr Uploads raus, als YouTube erlaubt.
         # Dann wird gar nicht erst gerendert, der Lauf bleibt pending.
         belegt, _ = quota_rest()
-        if belegt >= MAX_UPLOADS:
-            grund_stopp = (f"Kontingent erschoepft: {belegt} von {MAX_UPLOADS} Uploads in den "
-                           f"letzten {KONTINGENT_STUNDEN} h")
+        normal_grenze = min(MAX_UPLOADS, NORMAL_MAX_UPLOADS)
+        if belegt >= normal_grenze:
+            grund_stopp = (f"Kontingent erschoepft: {belegt} von {normal_grenze} normalen Uploads in "
+                           f"den letzten {KONTINGENT_STUNDEN} h (Platz 10 bleibt fuer das Ranking)")
             print(grund_stopp + ", Gruppe hoert auf.")
             break
 
@@ -1208,6 +1226,9 @@ def gruppe(datei):
             "laenge_nach_schnitt": laenge_nach_schnitt,
         }
         upload_datei = dict(zeile)
+        # Arbeitslauf und Artefaktname fuer den Ranking-Job (Hauptteil als Workflow-Artefakt).
+        arbeits_run = os.environ.get("GITHUB_RUN_ID", "").strip()
+        arbeits_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1").strip() or "1"
         upload_datei.update({
             "status": stand.STATUS_LAEUFT,
             "datum": stand.berlin_today(),
@@ -1215,6 +1236,9 @@ def gruppe(datei):
             "run_id": int(run_id),
             "clip": clip,
             "vod_id": vod_id,
+            "haupt_artefakt": (f"haupt-clips-{arbeits_run}-{arbeits_attempt}-{nr}"
+                               if arbeits_run else None),
+            "render_run_id": arbeits_run or None,
         })
         stand.write_json(up_pfad, upload_datei)
         if not stand.commit_push([up_pfad], f"Upload vormerken: {streamer} {clip}"):
