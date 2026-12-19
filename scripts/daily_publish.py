@@ -31,11 +31,15 @@ gruppe:
   Die Beschreibung beginnt mit "<Anzeigename> <Situation> in <Spiel/Event> – Twitch Clip", danach
   der ganze Stream mit Sprungmarke aus start_abs und der Kanal, am Ende dieselben Hashtags.
   API-Tags: Anzeigename, Spiel/Event, Situations-Tag, Twitch, Clip.
-  Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname);
-  die Variante heisst "v3-intro" nur, wenn das Intro wirklich gebaut wurde (intro_gebaut aus
-  _info.json), sonst "v3-ohne-intro". Pro Upload werden intro_angefordert, intro_gebaut,
-  intro_fehler, peak_start, intro_start, vorlauf_s, nachlauf_s, hook_text, titel_roh,
-  anzeigename, spiel, event, situations_tag, kind und transkript_anfang gespeichert.
+  Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname).
+  Fuer Clips mit Intro waehlt finalize.py per LOOP_ANTEIL (Standard 0,5, Hash der Clip-ID) zwischen
+  Loop-Intro und klassischem Intro; _info.json nennt intro_modus ("loop", "klassisch", "kein"),
+  passend zu dem, was wirklich im Video steckt. Die Variante ist "v4-loop", "v4-klassisch"
+  bzw. "v4-ohne-intro" (Grundkennung VARIANTE) und bekommt zusaetzlich "-schnitt" wenn
+  Leerlauf-Schnitte angewendet wurden, sonst "-ohne-schnitt". Pro Upload werden
+  intro_angefordert, intro_gebaut, intro_modus, intro_fehler, peak_start, intro_start, vorlauf_s,
+  nachlauf_s, hook_text, titel_roh, anzeigename, spiel, event, situations_tag, kind,
+  transkript_anfang sowie schnitte, laenge_vor_schnitt und laenge_nach_schnitt gespeichert.
   Vor jedem Rendern wird git pull
   gemacht; die Sperre aus data/upload_limit.json gilt bis zur naechsten Mitternacht Pacific Time,
   dann rendert die Gruppe nicht und der Lauf
@@ -77,9 +81,11 @@ Optional: MAX_UPLOADS (Standard 6, im Workflow 6), MAX_PER_STREAMER (Standard 3)
           SLOT_VERSATZ_MIN (Standard 1): jeder weitere Clip im selben Slot rueckt um so viele
           Minuten weiter (18:00, 18:01, 18:02, ...). Unbrauchbare Werte (keine ganze Zahl, kleiner
           als 0) bekommen 1, mit einer Warnung im Log.
-          VARIANTE (Standard "v3"): Grundkennung der Fassung. Dazu kommt "-intro" oder
-          "-ohne-intro", je nachdem, ob dieser Clip ein Intro bekommt. Der Wert landet in der
-          Upload-Datei und in der Zeile fuer data/uploads.jsonl.
+          VARIANTE (Standard "v4"): Grundkennung der Fassung. Dazu kommt der Intro-Modus
+          ("-loop", "-klassisch" oder "-ohne-intro") und "-schnitt" bzw. "-ohne-schnitt". Der
+          Wert landet in der Upload-Datei und in der Zeile fuer data/uploads.jsonl.
+          LOOP_ANTEIL (Standard "0.5"): Anteil der Clips mit Intro, die ein Loop-Intro bekommen
+          (stabile Zufallsentscheidung per Hash der Clip-ID, siehe finalize.py).
           TESTLAUF ("true": nichts hochladen, nichts am Stand aendern), GRUPPE_NR (nur fuer den Namen)
 """
 import glob
@@ -101,7 +107,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_UPLOADS = int(os.environ.get("MAX_UPLOADS", "6"))
 MAX_PER = int(os.environ.get("MAX_PER_STREAMER", "3"))
 PRIVACY = os.environ.get("PRIVACY", "public")
-VARIANTE = os.environ.get("VARIANTE", "v3").strip() or "v3"
+VARIANTE = os.environ.get("VARIANTE", "v4").strip() or "v4"
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18,20")
 SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "1,1,2,2")
 SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
@@ -236,9 +242,17 @@ def intro_gewuenscht(run_id, clip):
     return int(clip_hash(run_id, clip), 16) % 2 == 0
 
 
-def varianten_name(mit_intro):
-    """"v3-intro" bzw. "v3-ohne-intro" (VARIANTE ist die Grundkennung)."""
-    return f"{VARIANTE}-intro" if mit_intro else f"{VARIANTE}-ohne-intro"
+def varianten_name(mit_intro, intro_modus="kein", geschnitten=False):
+    """Kennung der Fassung: "<VARIANTE>-loop|klassisch|ohne-intro" plus Schnitt-Status.
+
+    "-schnitt" steht dafuer, dass Leerlauf-Schnitte wirklich angewendet wurden, "-ohne-schnitt"
+    fuer Clips ohne Schnitte (oder mit abgeschaltetem SCHNITT).
+    """
+    if mit_intro:
+        modus = intro_modus if intro_modus in ("loop", "klassisch") else "klassisch"
+    else:
+        modus = "ohne-intro"
+    return f"{VARIANTE}-{modus}-{'schnitt' if geschnitten else 'ohne-schnitt'}"
 
 # ---------- Upload-Slots ueber den Tag ----------
 
@@ -1062,8 +1076,15 @@ def gruppe(datei):
         hook_text = str(meta.get("hook_text") or "").strip()
         intro_angefordert = bool(mit_intro)
         intro_gebaut = False
+        intro_modus = "kein"
         intro_fehler = ""
         transkript_anfang = ""
+        info_peak = info_intro_start = None
+        # Leerlauf-Schnitte aus review.json (= NAME.json); Zeiten beziehen sich auf den geschnittenen Clip.
+        schnitte = meta.get("schnitte") if isinstance(meta.get("schnitte"), list) else []
+        laenge_vor_schnitt = meta.get("laenge_vor_schnitt")
+        laenge_nach_schnitt = meta.get("laenge_nach_schnitt")
+        geschnitten = bool(schnitte)
         if not os.path.exists(src):
             intro_fehler = "Quelldatei fehlt"
             print(f"Keine Quelldatei fuer die Endfassung ({src}), nehme den Clip ohne Untertitel.")
@@ -1078,6 +1099,9 @@ def gruppe(datei):
             env["FINAL_HOOK_TEXT"] = hook_text
             env["FINAL_TITLE"] = titel_plain
             env["FINAL_INTRO_PEAK"] = str(meta.get("intro_start") or "")
+            env["FINAL_PEAK_START"] = str(meta.get("peak_start") or "")
+            # Stabile Clip-Kennung fuer die Loop-Zufallsentscheidung (Hash der Clip-ID).
+            env["FINAL_CLIP_ID"] = f"{run_id}/{clip}"
             # "0" schaltet das Intro ab (feste Haelfte ohne Intro).
             env["FINAL_INTRO"] = "1" if mit_intro else "0"
             # Hotwords fuer Whisper: Streamername und Spiel.
@@ -1093,30 +1117,41 @@ def gruppe(datei):
                     if "untertitel" in info:
                         untertitel = bool(info.get("untertitel"))
                     intro_gebaut = bool(info.get("intro_gebaut"))
+                    intro_modus = str(info.get("intro_modus") or
+                                      ("klassisch" if intro_gebaut else "kein"))
+                    info_peak = info.get("peak_start")
+                    info_intro_start = info.get("intro_start")
                     if intro_angefordert:
                         intro_fehler = str(info.get("intro_fehler") or "")
                     transkript_anfang = str(info.get("transkript_anfang") or "")[:300]
                 if not intro_angefordert:
                     intro_gebaut = False
+                    intro_modus = "kein"
                     intro_fehler = ""
-                elif not intro_gebaut and not intro_fehler:
-                    intro_fehler = "Intro nicht in der Endfassung"
+                elif not intro_gebaut:
+                    intro_modus = "kein"
+                    if not intro_fehler:
+                        intro_fehler = "Intro nicht in der Endfassung"
+                elif intro_modus not in ("loop", "klassisch"):
+                    intro_modus = "klassisch"
             else:
                 intro_gebaut = False
+                intro_modus = "kein"
                 intro_fehler = f"finalize.py fehlgeschlagen (Rueckgabewert {r.returncode})"
                 print("Endfassung fehlgeschlagen, nehme den Clip ohne Untertitel:", titel)
         if not os.path.exists(datei):
             merken(ergebnis_eintrag(stand.STATUS_FEHLER, titel, untertitel, grund="Videodatei fehlt"))
             continue
 
-        # peak_start und intro_start kommen aus review.json (Sekunden relativ zum Clip).
+        # peak_start und intro_start kommen aus review.json (Sekunden relativ zum Clip), bei
+        # gebautem Loop/Intro aus _info.json (tatsaechlich benutzte, ggf. gezogene Zeitmarke).
         # vorlauf_s: Introende ist in der Endfassung der Beginn des Hauptteils; von dort bis zum
         # Hoehepunkt sind es peak_start Sekunden (ohne Intro vom Clipanfang aus genauso).
         # nachlauf_s: Ende des Clips minus peak_start.
-        peak_start = meta.get("peak_start")
+        peak_start = info_peak if info_peak is not None else meta.get("peak_start")
         if peak_start is None:
             peak_start = meta.get("intro_start")
-        intro_start = meta.get("intro_start")
+        intro_start = info_intro_start if info_intro_start is not None else meta.get("intro_start")
         vorlauf_s = nachlauf_s = None
         try:
             if peak_start is not None:
@@ -1152,10 +1187,11 @@ def gruppe(datei):
             "einzelnoten": meta.get("einzelnoten") or None,
             "signale": meta.get("signale") or None,
             "publish_at": geplant,
-            "variante": varianten_name(intro_gebaut),
+            "variante": varianten_name(intro_gebaut, intro_modus, geschnitten),
             "spiel": spiel or None,
             "intro_angefordert": intro_angefordert,
             "intro_gebaut": bool(intro_gebaut),
+            "intro_modus": intro_modus,
             "intro_fehler": intro_fehler or "",
             "peak_start": peak_start,
             "intro_start": intro_start,
@@ -1167,6 +1203,9 @@ def gruppe(datei):
             "event": event or None,
             "situations_tag": situations_tag or None,
             "transkript_anfang": transkript_anfang or None,
+            "schnitte": schnitte,
+            "laenge_vor_schnitt": laenge_vor_schnitt,
+            "laenge_nach_schnitt": laenge_nach_schnitt,
         }
         upload_datei = dict(zeile)
         upload_datei.update({

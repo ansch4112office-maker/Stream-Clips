@@ -37,12 +37,22 @@ fuer das Intro: "intro_start" = Sekunden im geschnittenen Clip,
 Hoehepunkt, wird die lauteste Stelle ueber die Introlaenge (INTRO_LEN) des Clips genommen. Ist Gemini
 nicht erreichbar, bleibt "hook_text" leer (dann nimmt das Intro den Titel). Das Skript bricht
 deswegen nicht ab.
+
+Schnitte im Clip (Modul clipschnitt.py, Umschalter SCHNITT, Standard an): Gemini darf in "schnitte"
+hoechstens 2 Leerlauf-Stellen nennen (auf der Zeitachse des Videos, also wie start/end/peak_start).
+Der Code rechnet sie auf den Clip um, rastet die Grenzen auf Wortgrenzen/Sprechpausen ein und
+prueft die Regeln (mindestens 2,0 s, Schutz um peak_start, letzte 3 s, Rest mindestens 12 s).
+Danach wird das Video per ffmpeg geschnitten (kurze Audio-Blenden von 0,06 s) und ERST DANACH von
+finalize.py transkribiert und mit Untertiteln gerendert. Alle Zeitwerte in review.json
+(peak_start, intro_start, laenge) beziehen sich danach auf die neue Zeitachse; zusaetzlich stehen
+"schnitte", "laenge_vor_schnitt" und "laenge_nach_schnitt" in review.json.
 """
 from array import array
 from itertools import accumulate
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +62,7 @@ from gemini import ask, video_part
 from sprachen import erkannter_code, titel_hinweis, titel_sprache
 from titel import SITUATIONS_TAGS, UMLAUTE_HINWEIS, situations_tag
 import anzeigenamen
+import clipschnitt
 
 raw, latest, out_json, out_mp4 = sys.argv[1:5]
 
@@ -88,6 +99,7 @@ MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
 MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 45.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
 INTRO_LEN = 2.5  # so lang ist das Intro vor jedem fertigen Clip
+SCHNITT_AN = clipschnitt.schnitt_an()  # Leerlauf-Schnitte im Clip (Standard: an)
 MAX_VORLAUF = 10.0  # hoechstens so viele Sekunden vor dem Hoehepunkt beginnen
 ZIEL_VORLAUF = 8.0  # etwa so viele Sekunden vor dem Hoehepunkt beginnen
 
@@ -314,6 +326,14 @@ Transkript (Zeiten in Sekunden im Video):
   Laenger nie wegen Leerlauf, und der Anfang liegt trotzdem hoechstens {MAX_VORLAUF:.0f} Sekunden vor
   peak_start.
 - start_langweilig: true, wenn der vorgeschlagene Anfang langweilig war und du ihn gekuerzt hast.
+- schnitte: Liste von Stellen, die du aus dem Clip herausschneiden willst, weil sie echter
+  Leerlauf sind: Warten, Fuellgeplauder ohne Handlung, Wiederholungen, Stille, Ladebildschirme.
+  Keine Handlung, keine Pointe und keinen Aufbau hineinschneiden, den ein Fremder fuer die Pointe
+  braucht. Jede Stelle ist ein Objekt {{"von": Sekunde, "bis": Sekunde, "grund": kurzer Text}}.
+  "von" und "bis" sind Sekunden im Video (Sekunde 0 = Anfang des Videos, dieselbe Zeitachse wie
+  start, end und peak_start). Hoechstens 2 Stellen, jede mindestens 2,0 Sekunden lang. Keine Stelle
+  im Bereich peak_start minus 1,5 Sekunden bis peak_start plus 3 Sekunden und keine in den letzten
+  3 Sekunden des Clips. Wenn nichts wirklich Leerlauf ist, gib eine leere Liste [] zurueck.
 - reason: ein Satz, was im Clip passiert und warum du so entschieden hast.
 """
 
@@ -333,6 +353,18 @@ schema = {
         "end": {"type": "NUMBER"},
         "start_langweilig": {"type": "BOOLEAN"},
         "braucht_ueberlaenge": {"type": "BOOLEAN"},
+        "schnitte": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "von": {"type": "NUMBER"},
+                    "bis": {"type": "NUMBER"},
+                    "grund": {"type": "STRING"},
+                },
+                "required": ["von", "bis", "grund"],
+            },
+        },
         "hook": {"type": "INTEGER"},
         "verstaendlich": {"type": "INTEGER"},
         "pointe": {"type": "INTEGER"},
@@ -342,7 +374,8 @@ schema = {
     "required": [
         "keep", "score", "kind", "spiel", "event", "situations_tag", "title", "hook_text",
         "peak_start", "start", "end", "start_langweilig",
-        "braucht_ueberlaenge", "hook", "verstaendlich", "pointe", "emotion", "reason",
+        "braucht_ueberlaenge", "schnitte", "hook", "verstaendlich", "pointe", "emotion",
+        "reason",
     ],
 }
 
@@ -354,6 +387,7 @@ spiel = ""
 event = ""
 situations_tag_gewaehlt = ""
 peak = None
+schnitte_roh = []
 try:
     # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
     ans = ask([{"text": prompt}, video_part(preview)], schema, temperature=0.2, attempts=2)
@@ -376,6 +410,8 @@ try:
         peak = None  # dann nimmt intro_punkt die lauteste Stelle in Introlaenge
     reason = str(ans.get("reason", ""))
     slow_start = bool(ans.get("start_langweilig"))
+    roh = ans.get("schnitte")
+    schnitte_roh = roh if isinstance(roh, list) else []
     noten = {
         name: min(10, max(1, int(ans[name])))
         for name in ("hook", "verstaendlich", "pointe", "emotion")
@@ -405,10 +441,77 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     event = ""
     situations_tag_gewaehlt = ""
     peak = None     # ohne Gemini die lauteste Stelle in Introlaenge fuer das Intro
+    schnitte_roh = []
 
-intro_start, intro_quelle = intro_punkt(peak, s, e, raw)
+intro_start_alt, intro_quelle_alt = intro_punkt(peak, s, e, raw)
+laenge_vor = max(0.0, e - s)
 # peak_start relativ zum geschnittenen Clip (Sekunde 0 = Clipanfang), None ohne Gemini-Hoehepunkt.
-peak_start_rel = None if peak is None else round(min(max(0.0, peak - s), max(0.0, e - s)), 2)
+peak_clip = None if peak is None else min(max(0.0, peak - s), laenge_vor)
+
+# Wortzeitstempel relativ zum Clip (fuer das Einrasten der Schnittgrenzen); latest.json enthaelt
+# die Zeiten im VOD, deshalb SEG_START und Clipstart s abziehen.
+woerter_clip = []
+for w in d.get("words") or []:
+    if not isinstance(w, dict):
+        continue
+    try:
+        ws = float(w["start"]) - SEG_START - s
+        we = float(w["end"]) - SEG_START - s
+    except (KeyError, TypeError, ValueError):
+        continue
+    if we > 0 and ws < laenge_vor:
+        woerter_clip.append({"word": w.get("word", ""), "start": ws, "end": we})
+
+# Geminis Schnitte liegen auf der Zeitachse des Videos; auf den Clip umrechnen und pruefen.
+schnitte_kandidaten = []
+for x in schnitte_roh:
+    if not isinstance(x, dict):
+        continue
+    try:
+        von, bis = float(x.get("von")) - s, float(x.get("bis")) - s
+    except (TypeError, ValueError):
+        continue
+    schnitte_kandidaten.append({"von": round(von, 3), "bis": round(bis, 3),
+                                "grund": str(x.get("grund") or "")})
+schnitte = []
+if keep and SCHNITT_AN:
+    schnitte = clipschnitt.planen(schnitte_kandidaten, laenge_vor, peak_clip, woerter_clip)
+
+if keep:
+    roh_mp4 = os.path.join(tmp, "trim.mp4")
+    # -ss vor -i bei Neu-Kodierung schneidet bildgenau
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-ss", f"{s:.2f}", "-i", raw, "-t", f"{laenge_vor:.2f}",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+         "-c:a", "aac", "-b:a", "160k", roh_mp4],
+        check=True,
+    )
+    if schnitte:
+        try:
+            clipschnitt.anwenden(roh_mp4, out_mp4, schnitte, laenge_vor)
+        except (Exception, subprocess.SubprocessError) as ex:  # noqa: BLE001
+            print("Schnitte fehlgeschlagen, Clip bleibt ungeschnitten:", str(ex)[:200])
+            schnitte = []
+            shutil.copyfile(roh_mp4, out_mp4)
+    else:
+        shutil.copyfile(roh_mp4, out_mp4)
+
+# Alle Zeiten danach auf die neue Zeitachse umrechnen (peak_start, intro_start, Laenge).
+laenge_nach = round(max(0.0, laenge_vor - sum(c["bis"] - c["von"] for c in schnitte)), 3)
+if peak is not None:
+    peak_start_rel = round(min(max(0.0, clipschnitt.zeit_neu(peak_clip, schnitte)), laenge_nach), 2)
+    intro_start_alt = clipschnitt.zeit_neu(intro_start_alt, schnitte)
+else:
+    peak_start_rel = None
+if laenge_nach < INTRO_LEN:
+    intro_start, intro_quelle = 0.0, "zu_kurz"
+elif peak is not None:
+    intro_start = round(min(max(0.0, peak_start_rel),
+                             max(0.0, laenge_nach - INTRO_LEN)), 2)
+    intro_quelle = "gemini"
+else:
+    intro_start = round(max(0.0, min(intro_start_alt, max(0.0, laenge_nach - INTRO_LEN))), 2)
+    intro_quelle = intro_quelle_alt
 
 result = {
     "sprache": LANG_ERKANNT,
@@ -435,20 +538,18 @@ result = {
     "end_rel": round(e, 2),
     "start_abs": round(SEG_START + s, 2),
     "end_abs": round(SEG_START + e, 2),
-    "laenge": round(e - s, 1),
+    "laenge": round(laenge_nach, 1),
+    "schnitte": schnitte,
+    "laenge_vor_schnitt": round(laenge_vor, 1),
+    "laenge_nach_schnitt": round(laenge_nach, 1),
 }
 with open(out_json, "w", encoding="utf-8") as f:
     json.dump(result, f, ensure_ascii=False, indent=1)
 print(json.dumps(result, ensure_ascii=False))
 
 if keep:
-    # -ss vor -i bei Neu-Kodierung schneidet bildgenau
-    subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-ss", f"{s:.2f}", "-i", raw, "-t", f"{e - s:.2f}",
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-         "-c:a", "aac", "-b:a", "160k", out_mp4],
-        check=True,
-    )
-    print("zugeschnitten:", out_mp4, f"({e - s:.1f} s)")
+    if schnitte:
+        print(f"geschnitten: {len(schnitte)} Stelle(n), {laenge_vor:.1f} -> {laenge_nach:.1f} s")
+    print("zugeschnitten:", out_mp4, f"({laenge_nach:.1f} s)")
 else:
     print("aussortiert:", title, f"(Score {score:.0f}, Art {kind})")

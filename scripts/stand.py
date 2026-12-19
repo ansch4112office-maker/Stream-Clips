@@ -43,6 +43,8 @@ UPLOAD_LIMIT_STUNDEN = 1
 # Video steckt), intro_fehler, peak_start/intro_start (Sekunden relativ zum Clip), vorlauf_s,
 # nachlauf_s, hook_text, titel_roh (Gemini-Titel vor der Nachbearbeitung), anzeigename, event,
 # situations_tag, transkript_anfang (erste 10 s nach dem Intro, hoechstens 300 Zeichen).
+# Dazu: intro_modus (loop/klassisch/kein), schnitte (Liste {von,bis,grund} relativ zum Clip),
+# laenge_vor_schnitt und laenge_nach_schnitt (Sekunden).
 # Aeltere Zeilen haben diese Felder nicht; Leser behandeln das als "ohne (alt)" bzw.
 # "nicht geplant" bzw. "Spiel unbekannt".
 ROW_FIELDS = [
@@ -52,6 +54,7 @@ ROW_FIELDS = [
     "intro_angefordert", "intro_gebaut", "intro_fehler", "peak_start", "intro_start",
     "vorlauf_s", "nachlauf_s", "hook_text", "titel_roh", "anzeigename", "event",
     "situations_tag", "transkript_anfang",
+    "intro_modus", "schnitte", "laenge_vor_schnitt", "laenge_nach_schnitt",
 ]
 
 # Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in

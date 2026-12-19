@@ -341,7 +341,8 @@ class UploadFelderTests(CwdMixin, unittest.TestCase):
         self.assertTrue(upload["intro_angefordert"])
         self.assertTrue(upload["intro_gebaut"])
         self.assertEqual(upload["intro_fehler"], "")
-        self.assertEqual(upload["variante"], "v3-intro")
+        self.assertEqual(upload["intro_modus"], "klassisch")
+        self.assertEqual(upload["variante"], "v4-klassisch-ohne-schnitt")
         self.assertEqual(upload["peak_start"], 8.5)
         self.assertEqual(upload["intro_start"], 8.5)
         self.assertEqual(upload["vorlauf_s"], 8.5)
@@ -377,7 +378,8 @@ class UploadFelderTests(CwdMixin, unittest.TestCase):
         self.assertTrue(upload["intro_angefordert"])
         self.assertFalse(upload["intro_gebaut"])
         self.assertIn("fehlgeschlagen", upload["intro_fehler"])
-        self.assertEqual(upload["variante"], "v3-ohne-intro")
+        self.assertEqual(upload["intro_modus"], "kein")
+        self.assertEqual(upload["variante"], "v4-ohne-intro-ohne-schnitt")
         # vorlauf ohne Intro: vom Clipanfang bis peak_start
         self.assertEqual(upload["vorlauf_s"], 8.5)
 
@@ -391,7 +393,33 @@ class UploadFelderTests(CwdMixin, unittest.TestCase):
         self.assertFalse(upload["intro_angefordert"])
         self.assertFalse(upload["intro_gebaut"])
         self.assertEqual(upload["intro_fehler"], "")
-        self.assertEqual(upload["variante"], "v3-ohne-intro")
+        self.assertEqual(upload["intro_modus"], "kein")
+        self.assertEqual(upload["variante"], "v4-ohne-intro-ohne-schnitt")
+
+    def test_loop_modus_schnitte_und_variante(self):
+        fake_run, yt, tt = self._vorbereiten(True, {
+            "untertitel": True, "intro_gebaut": True, "intro_modus": "loop",
+            "intro_fehler": "", "peak_start": 9.2, "intro_start": 9.2,
+            "transkript_anfang": "Text",
+        })
+        # review.json (= NAME.json) traegt die Schnitte und Laengen aus review_clips.py.
+        meta_pfad = os.path.join("clips", "500", "1_demo.json")
+        meta = stand.read_json(meta_pfad, {})
+        meta.update({"schnitte": [{"von": 1.0, "bis": 3.5, "grund": "Warten"}],
+                     "laenge_vor_schnitt": 25.0, "laenge_nach_schnitt": 22.5,
+                     "laenge": 22.5})
+        stand.write_json(meta_pfad, meta)
+        self.assertEqual(self._lauf(fake_run, yt, tt), 0)
+        upload = stand.read_json(os.path.join("data", "uploads", "500_1_demo.json"), {})
+        self.assertEqual(upload["variante"], "v4-loop-schnitt")
+        self.assertEqual(upload["intro_modus"], "loop")
+        self.assertEqual(upload["peak_start"], 9.2)
+        self.assertEqual(upload["intro_start"], 9.2)
+        self.assertEqual(upload["schnitte"], [{"von": 1.0, "bis": 3.5, "grund": "Warten"}])
+        self.assertEqual(upload["laenge_vor_schnitt"], 25.0)
+        self.assertEqual(upload["laenge_nach_schnitt"], 22.5)
+        self.assertEqual(upload["nachlauf_s"], 13.3)
+        self.assertEqual(set(upload["schnitte"][0].keys()), {"von", "bis", "grund"})
 
 
 class ViewsIntroTests(CwdMixin, unittest.TestCase):
@@ -416,6 +444,23 @@ class ViewsIntroTests(CwdMixin, unittest.TestCase):
         self.assertIn("## Laenge", text)
         self.assertIn("| bis 20 s |", text)
         self.assertIn("| 21-35 s |", text)
+        # Intro-Modus wird getrennt ausgewertet (loop / klassisch / kein / unbekannt (alt)).
+        self.assertEqual(views.intro_modus_gruppe("loop"), "loop")
+        self.assertEqual(views.intro_modus_gruppe("klassisch"), "klassisch")
+        self.assertEqual(views.intro_modus_gruppe("kein"), "kein")
+        self.assertEqual(views.intro_modus_gruppe(None), "unbekannt (alt)")
+        modi = ["loop" if i % 3 == 0 else "klassisch" if i % 3 == 1 else "kein"
+                for i in range(20)]
+        videos2 = []
+        for i, v in enumerate(videos):
+            v2 = dict(v)
+            v2["intro_modus"] = modi[i]
+            videos2.append(v2)
+        text2 = views.bericht(videos2, 0)
+        self.assertIn("## Intro-Modus", text2)
+        self.assertIn("| loop |", text2)
+        self.assertIn("| klassisch |", text2)
+        self.assertIn("| kein |", text2)
 
 
 if __name__ == "__main__":

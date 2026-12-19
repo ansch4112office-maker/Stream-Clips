@@ -2,12 +2,14 @@
 weissen Kasten (gerundete Ecken, schwarze Schrift, hoechstens zwei Zeilen) und einem kurzen
 Whoosh an der Naht zum eigentlichen Clip.
 
-Aufruf: python scripts/intro.py quelle.mp4 facecam.json peak_sek "HOOK TEXT" intro.mp4
+Aufruf: python scripts/intro.py quelle.mp4 facecam.json peak_sek "HOOK TEXT" intro.mp4 [bis_sek]
 
 quelle.mp4 ist der geschnittene 16:9-Clip (trimmed.mp4), peak_sek der Start des Hoehepunkts
-relativ zu diesem Clip (aus review.json "intro_start"). Geschrieben werden intro.mp4 (9:16, ohne
-Untertitel) und intro_whoosh.wav neben intro.mp4. Das Zusammenfuegen mit dem Hauptteil macht
-finalize.py.
+relativ zu diesem Clip (aus review.json "intro_start"). Ohne bis_sek dauert das Intro INTRO_LEN
+(2,5 s) ab peak_sek (klassisches Intro). Mit bis_sek laeuft das Intro von peak_sek bis bis_sek
+(Loop-Intro: der Hoehepunkt bis zum Clipende, Laenge 2 bis 5 s). Geschrieben werden intro.mp4
+(9:16, ohne Untertitel) und intro_whoosh.wav neben intro.mp4. Das Zusammenfuegen mit dem
+Hauptteil macht finalize.py.
 
 Der Kasten sitzt mittig auf der Kante zwischen Facecam und Gameplay (Facecam-Bereich ist immer
 672 px hoch). Ohne Facecam sitzt er oberhalb des Videos im unscharfen Hintergrund. Die Lage
@@ -152,12 +154,17 @@ def kasten_lage(layout):
     return (H - video_h) // 4
 
 
-def baue(src, face_json, peak, text, dst):
+def baue(src, face_json, peak, text, dst, bis=None):
     quelle_dur = probe_duration(src)
-    laenge = min(INTRO_LEN, quelle_dur)
+    if bis is not None:
+        # Loop-Intro: von peak bis bis (der Hoehepunkt bis zum Clipende), nichts abschneiden
+        start = min(max(0.0, float(peak or 0.0)), quelle_dur)
+        laenge = min(max(0.0, float(bis) - start), quelle_dur - start)
+    else:
+        laenge = min(INTRO_LEN, quelle_dur)
+        start = min(max(0.0, float(peak or 0.0)), max(0.0, quelle_dur - laenge))
     if laenge < MIN_LAENGE:
         raise SystemExit(f"Quelle zu kurz fuer ein Intro ({laenge:.1f} s)")
-    start = min(max(0.0, float(peak or 0.0)), max(0.0, quelle_dur - laenge))
     tmp = tempfile.mkdtemp()
     stumm = os.path.join(tmp, "stumm.mp4")
     ausschnitt(src, start, laenge, stumm)
@@ -199,8 +206,9 @@ def main():
         print(__doc__)
         return 2
     src, face_json, peak, text, dst = sys.argv[1:6]
+    bis = sys.argv[6] if len(sys.argv) > 6 and str(sys.argv[6]).strip() else None
     try:
-        baue(src, face_json, peak, text, dst)
+        baue(src, face_json, peak, text, dst, bis)
     except (Exception, SystemExit) as e:
         print("Intro fehlgeschlagen:", str(e)[:300])
         return 1

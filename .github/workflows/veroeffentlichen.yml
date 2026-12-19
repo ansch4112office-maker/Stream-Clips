@@ -68,11 +68,16 @@ env:
   # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02, 18:03. Ungueltige Werte
   # (keine ganze Zahl, kleiner als 0) bekommen 1, mit einer Warnung im Log.
   SLOT_VERSATZ_MIN: "1"
-  # Grundkennung der Fassung. Dazu kommt "-intro" oder "-ohne-intro": die Haelfte der Clips
-  # bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname). Der ganze Wert
-  # landet in jeder Upload-Datei und in uploads.jsonl (v3-intro bzw. v3-ohne-intro), damit views.py
+  # Grundkennung der Fassung. Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per
+  # Hash aus Lauf und Clipname). Fuer Clips mit Intro waehlt finalize.py per Hash der Clip-ID
+  # zwischen Loop-Intro und klassischem Intro. Dazu kommt der Schnitt-Status ("-schnitt" bzw.
+  # "-ohne-schnitt"): der ganze Wert landet in jeder Upload-Datei und in uploads.jsonl
+  # (z. B. v4-loop-schnitt, v4-klassisch-ohne-schnitt, v4-ohne-intro-schnitt), damit views.py
   # die Fassungen gegen die alten Uploads vergleichen kann.
-  VARIANTE: ${{ vars.VARIANTE || 'v3' }}
+  VARIANTE: ${{ vars.VARIANTE || 'v4' }}
+  # Anteil der Clips mit Intro, die ein Loop-Intro bekommen (stabile Zufallsentscheidung pro Clip
+  # per Hash der Clip-ID; Standard 0,5).
+  LOOP_ANTEIL: ${{ vars.LOOP_ANTEIL || '0.5' }}
   TESTLAUF: ${{ github.event.inputs.testlauf }}
 
 jobs:

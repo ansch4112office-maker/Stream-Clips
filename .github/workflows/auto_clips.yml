@@ -349,6 +349,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          # Leerlauf-Schnitte im Clip (Standard an; "0" schaltet sie ab). Schneidet in review_clips.py
+          # schon vor dem Transkribieren und Rendern der Untertitel in finalize.py.
+          SCHNITT: ${{ vars.SCHNITT || '1' }}
           # Anzeigename des Streamers fuer den Titel; fehlt er, wird der Titel ohne Namen geschrieben.
           CLIP_STREAMER: ${{ needs.analyze.outputs.anzeigename || env.STREAMER }}
           # Twitch-API fuer VOD-Titel und Kategorie (Quelle fuer Spiel/Event im Titel).
@@ -362,7 +365,7 @@ jobs:
         run: |
           python scripts/review_clips.py raw.mp4 auswahl/data/latest.json review.json trimmed.mp4
           echo "keep=$(jq -r .keep review.json)" >> "$GITHUB_OUTPUT"
-          jq -r --arg n "$CLIP_NAME" '"**" + $n + "** (" + .title + "): " + (if .keep then "behalten, " + (.laenge|tostring) + " s" else "aussortiert" end) + " | Score " + (.score|tostring) + (if .keep and (.intro_start != null) then " | Intro ab " + (.intro_start|tostring) + " s (" + (.intro_quelle // "?") + ")" else "" end) + (if .start_langweilig then " | Anfang gekuerzt um " + (.start_verschoben|tostring) + " s" else "" end) + (if .geprueft then "" else " | NICHT geprueft, Gemini nicht erreichbar" end) + " | " + .reason + "\n"' review.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r --arg n "$CLIP_NAME" '"**" + $n + "** (" + .title + "): " + (if .keep then "behalten, " + (.laenge|tostring) + " s" else "aussortiert" end) + (if .keep and ((.schnitte // []) | length) > 0 then " | " + ((.schnitte|length)|tostring) + " Schnitt(e): " + ((.laenge_vor_schnitt // 0)|tostring) + " -> " + ((.laenge_nach_schnitt // 0)|tostring) + " s" else "" end) + " | Score " + (.score|tostring) + (if .keep and (.intro_start != null) then " | Intro ab " + (.intro_start|tostring) + " s (" + (.intro_quelle // "?") + ")" else "" end) + (if .start_langweilig then " | Anfang gekuerzt um " + (.start_verschoben|tostring) + " s" else "" end) + (if .geprueft then "" else " | NICHT geprueft, Gemini nicht erreichbar" end) + " | " + .reason + "\n"' review.json >> "$GITHUB_STEP_SUMMARY"
 
       # Die Facecam wird fuer JEDEN behaltenen Clip neu gesucht, weil der Streamer sein Layout
       # wechseln kann. Erst lokale Gesichtserkennung (YuNet, Haar nur als Rueckfall), dann ein

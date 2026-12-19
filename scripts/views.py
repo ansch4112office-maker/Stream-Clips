@@ -4,7 +4,8 @@ Aufruf: python scripts/views.py
 
 Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag) und data/views_bericht.md.
 Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen. Der Bericht gruppiert getrennt
-nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)") und nach Laenge.
+nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)"), nach intro_modus
+(loop/klassisch/kein, alte Uploads als "unbekannt (alt)") und nach Laenge.
 
 Als Veroeffentlichungszeit gilt publish_at aus data/uploads.jsonl, sonst snippet.publishedAt.
 Laut YouTube-Doku ist publishedAt die Zeit, zu der das Video veroeffentlicht wurde; bei einem
@@ -150,6 +151,13 @@ def intro_gruppe(x):
     return OHNE_INTRO_ANGABE
 
 
+def intro_modus_gruppe(x):
+    """Gruppe nach intro_modus: loop, klassisch, kein oder unbekannt (alt)."""
+    if x in ("loop", "klassisch", "kein"):
+        return str(x)
+    return OHNE_INTRO_ANGABE
+
+
 def laenge_gruppe(x):
     if x is None:
         return None
@@ -205,6 +213,7 @@ def bericht(videos, zu_jung):
     out += gruppen_tabelle("Art", videos, lambda v: v.get("kind"))
     # Getrennte Gruppen: erst nach intro_gebaut, dann nach Laenge (nicht vermischt).
     out += gruppen_tabelle("Intro", videos, lambda v: intro_gruppe(v.get("intro_gebaut")))
+    out += gruppen_tabelle("Intro-Modus", videos, lambda v: intro_modus_gruppe(v.get("intro_modus")))
     out += gruppen_tabelle("Laenge", videos, lambda v: laenge_gruppe(v.get("laenge")))
     out += gruppen_tabelle("Veroeffentlicht um", videos, lambda v: uhrzeit_gruppe(v["veroeffentlicht"]))
     out += gruppen_tabelle("Variante", videos, lambda v: v.get("variante") or OHNE_VARIANTE)
@@ -280,7 +289,7 @@ def main():
             "veroeffentlicht": veroeffentlicht,
             "variante": r.get("variante") or OHNE_VARIANTE,
             **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten",
-                                     "signale", "intro_gebaut")},
+                                     "signale", "intro_gebaut", "intro_modus")},
         })
     text = bericht(videos, zu_jung)
     with open(BERICHT, "w", encoding="utf-8") as f:
