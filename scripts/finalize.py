@@ -585,6 +585,7 @@ try:
     intro_gebaut = zusammenfuegen()
 except (Exception, SystemExit, subprocess.SubprocessError) as e:
     intro_gebaut = False
+    intro_modus = "kein"
     if not intro_fehler:
         intro_fehler = f"Zusammenfuegen fehlgeschlagen: {str(e)[:150]}"
     melde(f"Zusammenfuegen fehlgeschlagen, nehme den Hauptteil ohne Intro: {str(e)[:200]}")
@@ -593,6 +594,9 @@ except (Exception, SystemExit, subprocess.SubprocessError) as e:
     except (Exception, SystemExit, subprocess.SubprocessError) as e2:
         melde(f"Normalisieren fehlgeschlagen, kopiere den Hauptteil: {str(e2)[:200]}")
         shutil.copyfile(haupt, dst)
+
+if not intro_gebaut:
+    intro_modus = "kein"
 
 if not os.path.exists(dst):
     raise SystemExit("Endfassung konnte nicht gebaut werden")

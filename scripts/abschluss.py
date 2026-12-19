@@ -13,7 +13,8 @@ Aufgaben (Job "abschluss", laeuft mit if: always()):
     Kalendertage sind (heute und gestern zaehlen) oder kein Datum haben, werden nicht mehr
     veroeffentlicht. VOD in data/processed_vods.txt, pending-Datei loeschen, Auswahl nach
     data/verworfen/ verschieben, Eintrag in data/versuche.json entfernen.
-  - Zusammenfassung: hochgeladen mit Links, ohne Untertitel, noch pending, fehlgeschlagen, unklar.
+  - Zusammenfassung: hochgeladen mit Links, ohne Untertitel, Intro (angefordert, gebaut, Quote,
+    Verteilung loop/klassisch/kein, Fehlergruende), noch pending, fehlgeschlagen, unklar.
 
 Im Testlauf wird nur zusammengefasst, nichts am Stand geaendert.
 """
@@ -65,28 +66,136 @@ def sammle_zeilen(gruppen):
 
 
 def merge_uploads_jsonl(zeilen):
-    """Traegt fehlende Zeilen nach und entfernt doppelte video_ids. Gibt (neu, entfernt) zurueck."""
+    """Traegt fehlende Zeilen nach und entfernt doppelte video_ids. Gibt (neu, entfernt) zurueck.
+
+    Steht eine video_id schon in uploads.jsonl, bleibt die vorhandene Zeile der Kern. Fehlende
+    oder leere Felder werden aus der neuen Zeile ergaenzt (z. B. Intro-Felder, die bei einem
+    frueheren Zusammenfuehren verloren gingen). Vorhandene Werte werden nie ueberschrieben, und
+    leere Werte (None) aus alten Zeilen werden nicht eingetragen: alte Zeilen bleiben ohne
+    Intro-Angabe ("unbekannt (alt)").
+    """
     vorhanden = stand.jsonl_rows()
-    gesehen, neu = set(), []
+    gesehen, neu = {}, []
     for row in vorhanden:
         vid = row.get("video_id")
         if vid and vid in gesehen:
             continue
         if vid:
-            gesehen.add(vid)
+            gesehen[vid] = row
         neu.append(row)
     entfernt = len(vorhanden) - len(neu)
-    dazu = 0
+    dazu = ergaenzt = 0
     for row in zeilen:
-        vid = row.get("video_id")
-        if not vid or vid in gesehen:
+        if not isinstance(row, dict):
             continue
-        gesehen.add(vid)
-        neu.append(row)
-        dazu += 1
-    if dazu or entfernt:
+        vid = row.get("video_id")
+        if not vid:
+            continue
+        alt = gesehen.get(vid)
+        if alt is None:
+            gesehen[vid] = row
+            neu.append(row)
+            dazu += 1
+            continue
+        for name in stand.ROW_FIELDS:
+            if name == "video_id":
+                continue
+            wert = row.get(name)
+            if wert is not None and alt.get(name) is None:
+                alt[name] = wert
+                ergaenzt += 1
+    if dazu or entfernt or ergaenzt:
         stand.write_jsonl(neu)
     return dazu, entfernt
+
+
+INTRO_MODI = ("loop", "klassisch", "kein")
+
+
+def intro_zeilen(eigene, uploads):
+    """Upload-Zeilen der hochgeladenen Clips dieses Laufs fuer die Intro-Auswertung.
+
+    Bevorzugt die Zeile aus dem Gruppen-Ergebnis; fehlende Werte kommen aus der Upload-Datei.
+    """
+    zeilen = []
+    for g in eigene:
+        for c in g.get("clips") or []:
+            if not isinstance(c, dict) or c.get("status") != stand.STATUS_HOCHGELADEN:
+                continue
+            z = c.get("zeile") if isinstance(c.get("zeile"), dict) else {}
+            d = uploads.get((str(c.get("run_id")), str(c.get("clip"))))
+            u = stand.row_of(d) if isinstance(d, dict) else {}
+            row = dict(u)
+            for k, v in z.items():
+                if row.get(k) is None:
+                    row[k] = v
+            zeilen.append(row)
+    return zeilen
+
+
+def intro_uebersicht(zeilen):
+    """Zaehlt Intro-Anforderungen, Erfolge, Modi und Fehlergruende.
+
+    Alte Zeilen ohne Intro-Angaben zaehlen als "alt" und werden nicht geraten.
+    """
+    out = {
+        "gesamt": 0,
+        "angefordert": 0,
+        "gebaut": 0,
+        "quote": None,
+        "modi": {m: 0 for m in INTRO_MODI},
+        "fehler": {},
+        "alt": 0,
+    }
+    for row in zeilen:
+        if not isinstance(row, dict):
+            continue
+        out["gesamt"] += 1
+        angef = row.get("intro_angefordert")
+        gebaut = row.get("intro_gebaut")
+        modus = row.get("intro_modus")
+        hat_daten = (isinstance(angef, bool) or isinstance(gebaut, bool)
+                     or modus in out["modi"])
+        if not hat_daten:
+            out["alt"] += 1
+            continue
+        if angef is True:
+            out["angefordert"] += 1
+        if gebaut is True:
+            out["gebaut"] += 1
+        if modus in out["modi"]:
+            out["modi"][modus] += 1
+        grund = str(row.get("intro_fehler") or "").strip()
+        if grund:
+            out["fehler"][grund] = out["fehler"].get(grund, 0) + 1
+    if out["angefordert"]:
+        out["quote"] = round(100.0 * out["gebaut"] / out["angefordert"], 1)
+    return out
+
+
+def intro_block(zeilen):
+    """Markdown-Zeilen fuer den Block "Intro" der Lauf-Zusammenfassung."""
+    u = intro_uebersicht(zeilen)
+    out = ["", "### Intro"]
+    if not u["angefordert"] and not u["gebaut"] and not any(u["modi"].values()):
+        if u["alt"]:
+            out.append(f"Keine Intro-Angaben ({u['alt']} alte Zeile(n), unbekannt (alt)).")
+        else:
+            out.append("Keine Clips mit Intro-Angaben.")
+        return out
+    quote = f"{u['quote']:.1f} %" if u["quote"] is not None else "-"
+    out.append(f"- Angefordert: {u['angefordert']}")
+    out.append(f"- Gebaut: {u['gebaut']} (Quote {quote})")
+    out.append("- Verteilung: " + ", ".join(f"{m} {u['modi'][m]}" for m in INTRO_MODI))
+    if u["fehler"]:
+        out.append("- Fehlergruende:")
+        for grund, anzahl in sorted(u["fehler"].items(), key=lambda kv: (-kv[1], kv[0])):
+            out.append(f"  - {anzahl}x {grund}")
+    else:
+        out.append("- Fehlergruende: keine")
+    if u["alt"]:
+        out.append(f"- Unbekannt (alt): {u['alt']}")
+    return out
 
 
 def main():
@@ -221,6 +330,8 @@ def main():
         summ.append(f"### TikTok ({len(tiktok_fertig)} gepostet, {len(tiktok_fehler)} Fehler)")
         for c in tiktok_fehler:
             summ.append(f"- {c.get('tiktok_status')}: {c.get('streamer')} \"{c.get('titel')}\"")
+    if eigene:
+        summ.extend(intro_block(intro_zeilen(eigene, uploads)))
     if fehlgeschlagen:
         summ.append("")
         summ.append(f"### Fehlgeschlagen ({len(fehlgeschlagen)})")
