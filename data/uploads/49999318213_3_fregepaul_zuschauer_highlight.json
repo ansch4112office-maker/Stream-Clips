@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-19T08:42:40+00:00",
+ "video_id": "-CDPkDbXNzE",
  "streamer": "fregepaul",
  "vod_url": "https://www.twitch.tv/videos/2960329937",
  "title": "fregepaul: E-Scooter rollt gegen Auto",
@@ -39,9 +39,9 @@
  "publish_at": "2026-12-19T19:00:00Z",
  "variante": "v3-ohne-intro",
  "spiel": null,
- "status": "laeuft",
+ "status": "fertig",
  "datum": "2026-12-19",
- "youtube_id": null,
+ "youtube_id": "-CDPkDbXNzE",
  "run_id": 49999318213,
  "clip": "3_fregepaul_zuschauer_highlight",
  "vod_id": "v2960329937"
