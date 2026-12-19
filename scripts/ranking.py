@@ -1,4 +1,4 @@
-"""Taegliches Ranking-Short "Top 5 Streamer Clips" aus den besten Clips der letzten 4 Tage.
+"""Taegliches Ranking-Short "Top 5" aus den besten Clips der letzten 4 Tage.
 
 Aufruf: python scripts/ranking.py  (TESTLAUF=true: nur bauen und Vorschaubilder erzeugen)
 
@@ -13,9 +13,10 @@ Ablauf:
      hoechstens 2 Clips pro Streamer. Weniger als 5 Kandidaten mit Video: heute kein Ranking.
   4. Video: Platz 2, 4, 5, 3, 1; pro Clip peak_start minus 4 s bis peak_start plus Nachlauf
      (8 bis 11 s), harte Schnitte mit kurzem Whoosh aus intro.py, Lautheit -14 LUFS.
-  5. Design (ASS-Overlay): Titel "Top 5 Streamer Clips" oben mittig, links die Plaetze 1 bis 5 mit
-     grossen Zahlen; der Kurztitel erscheint beim Start des Clips (0,15 s Einblenden) und bleibt.
-     Die Liste endet oberhalb der Untertitel (SUB_Y = 1250 in subtitles.py).
+  5. Design (ASS-Overlay): dunkler Hintergrund BG_FARBE, Titel "Top 5" oben links, darunter fuenf
+     Zeilen mit Nummern und Platzhalter-Balken. Der Kurztitel erscheint beim Start des Clips
+     (0,15 s Einblenden) und bleibt. Clip-Box 720x864 an x=180, y=700 mit eigenem Rahmen; die
+     Untertitel stecken schon im 1000x1200-Box-Video. Nur dieses Format ist als Hauptteil gueltig.
   6. Upload ueber daily_publish.youtube_upload (gleiche Quota-, Token- und Slot-Logik), eigener Slot
      um 20 Uhr Europe/Berlin. Daten in data/ranking.jsonl. Zusaetzlich zwei Vorschaubilder (PNG).
 
@@ -34,12 +35,13 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import daily_publish
+import layout
 import stand
 import titel as titel_regeln
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONTS_DIR = os.path.normpath(os.path.join(HERE, "..", "assets", "fonts"))
-FONT_FILE = os.path.join(FONTS_DIR, "Montserrat-ExtraBold.ttf")
+FONTS_DIR = layout.FONTS_DIR
+FONT_FILE = layout.FONT_FILE
 
 # ---------- Auswahl ----------
 RANKING_VIEW_GEWICHT = 0.40   # Gewicht signale.views (Twitch-Clip-Views)
@@ -68,34 +70,43 @@ RANKING_JSONL = stand.RANKING_JSONL
 AUSGABE_ORDNER = "ranking_out"
 
 # ---------- Design (hier nachjustieren) ----------
-RANKING_TITEL_TEXT = "Top 5 Streamer Clips"
-RANKING_TITEL_GELB = "Top 5"
+RANKING_HINTERGRUND = layout.BG_FARBE
+RANKING_TITEL_TEXT = "Top 5"
 RANKING_FARBE_GELB = "#FFC700"
-RANKING_FARBE_SILBER = "#C0C0C0"
-RANKING_FARBE_BRONZE = "#CD7F32"
+RANKING_FARBE_GRAU = "#9A9A9A"
+RANKING_FARBE_PLATZHALTER = "#2B2B2B"
 RANKING_FARBE_WEISS = "#FFFFFF"
 RANKING_FARBE_SCHWARZ = "#000000"
 RANKING_SCHRIFT = "Montserrat ExtraBold"
-RANKING_TITEL_PX = 84
-RANKING_TITEL_BORD = 12
-RANKING_TITEL_Y = 54
-RANKING_ZAHL_PX = 110
-RANKING_ZAHL_BORD = 10
+RANKING_TITEL_PX = 96
+RANKING_TITEL_BORD = 0
+RANKING_TITEL_X = 56
+RANKING_TITEL_Y = 150
+RANKING_ZAHL_PX = 60
+RANKING_ZAHL_BORD = 0
 RANKING_KURZTITEL_PX = 52
-RANKING_KURZTITEL_BORD = 8
-RANKING_LISTE_X = 48
-RANKING_ZAHL_BREITE = 118
-RANKING_KURZTITEL_X = RANKING_LISTE_X + RANKING_ZAHL_BREITE + 22
-RANKING_LISTE_Y = 236
-RANKING_ZEILEN_ABSTAND = 140
-RANKING_KURZTITEL_Y_VERSATZ = 28
-RANKING_KURZTITEL_Y_VERSATZ_ZWEI = 4
-RANKING_KURZTITEL_MAX_BREITE = 1080 - RANKING_KURZTITEL_X - 40
+RANKING_KURZTITEL_BORD = 0
+RANKING_LISTE_X = 56
+RANKING_KURZTITEL_X = 146
+RANKING_LISTE_Y = 290
+RANKING_ZEILEN_ABSTAND = 78
+RANKING_KURZTITEL_Y_VERSATZ = (RANKING_ZAHL_PX - RANKING_KURZTITEL_PX) // 2
+RANKING_KURZTITEL_Y_VERSATZ_ZWEI = 7
+RANKING_KURZTITEL_MAX_BREITE = 894
 RANKING_FADE_MS = 150
-# Die Liste endet bei 236 + 4*140 + 110 = 906 px. Untertitel sitzen in subtitles.py bei
-# SUB_Y = 1250 (Schrift 88 px, Kasten etwa 1250 +- 75); dazwischen bleiben ueber 200 px Luft.
+RANKING_PLATZHALTER_H = 28
+RANKING_PLATZHALTER_RADIUS = 8
+RANKING_PLATZHALTER_BREITEN = {1: 380, 2: 320, 3: 330, 4: 250, 5: 300}
+RANKING_PLATZHALTER_Y_VERSATZ = (RANKING_ZAHL_PX - RANKING_PLATZHALTER_H) // 2
+# Clip-Box: 1000x1200-Box-Video mit Faktor 0,72 -> 720x864, an x=180, y=700.
+RANKING_BOX_W = 720
+RANKING_BOX_H = 864
+RANKING_BOX_X = 180
+RANKING_BOX_Y = 700
+RANKING_BOX_RADIUS = 32
+RANKING_BOX_ENDE_Y = RANKING_BOX_Y + RANKING_BOX_H  # 1564; darunter bleibt alles frei
 
-W, H = 1080, 1920
+W, H = layout.W, layout.H
 LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"
 SR = 48000
 
@@ -578,8 +589,19 @@ def kurztitel_layout(text):
     return 28, _ass_escape(text)
 
 
+def _ass_runde_ecken(w, h, r):
+    """ASS-Zeichenanweisung fuer ein Rechteck w x h mit Eckenradius r (Ursprung links oben)."""
+    r = max(0.0, min(r, w / 2, h / 2))
+    return (
+        f"m {r:.1f} 0 l {w - r:.1f} 0 b {w:.1f} 0 {w:.1f} 0 {w:.1f} {r:.1f} "
+        f"l {w:.1f} {h - r:.1f} b {w:.1f} {h:.1f} {w:.1f} {h:.1f} {w - r:.1f} {h:.1f} "
+        f"l {r:.1f} {h:.1f} b 0 {h:.1f} 0 {h:.1f} 0 {h - r:.1f} "
+        f"l 0 {r:.1f} b 0 0 0 0 {r:.1f} 0"
+    )
+
+
 def ranking_ass(clips, gesamt_dauer, startzeiten):
-    """ASS-Overlay: Titel oben, links Zahlen 1..5, Kurztitel erscheinen beim Clipstart."""
+    """ASS-Overlay: Titel oben links, Zahlen mit Platzhaltern, Kurztitel beim Clipstart."""
     stil = (f"Style: Ranking,{RANKING_SCHRIFT},{RANKING_ZAHL_PX},&H00FFFFFF,&H00FFFFFF,"
             f"&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,{RANKING_ZAHL_BORD},0,7,0,0,0,1")
     zeilen = [
@@ -598,44 +620,40 @@ def ranking_ass(clips, gesamt_dauer, startzeiten):
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     ende = _ts(gesamt_dauer)
-    # Titel oben mittig, "Top 5" in Gelb, dicke schwarze Kontur
-    titel = RANKING_TITEL_TEXT
-    gelb = RANKING_TITEL_GELB
-    if gelb and gelb in titel:
-        links, rechts = titel.split(gelb, 1)
-        links_text, rechts_text = _ass_escape(links), _ass_escape(rechts)
-        # Leerzeichen um den gelben Teil erhalten (_ass_escape entfernt sie am Rand).
-        if links_text and links.endswith(" "):
-            links_text += " "
-        if rechts_text and rechts.startswith(" "):
-            rechts_text = " " + rechts_text
-        titel_ass = (f"{links_text}{{\\c{_ass_farbe(RANKING_FARBE_GELB)}}}{_ass_escape(gelb)}"
-                     f"{{\\c{_ass_farbe(RANKING_FARBE_WEISS)}}}{rechts_text}")
-    else:
-        titel_ass = _ass_escape(titel)
+    # Titel "Top 5" links oben, weiss, ohne Gelb-Aufteilung.
     zeilen.append(
         f"Dialogue: 0,{_ts(0)},{ende},Ranking,,0,0,0,,"
-        f"{{\\an8\\pos({W // 2},{RANKING_TITEL_Y})\\fs{RANKING_TITEL_PX}"
-        f"\\bord{RANKING_TITEL_BORD}\\shad0\\c{_ass_farbe(RANKING_FARBE_WEISS)}}}{titel_ass}"
+        f"{{\\an7\\pos({RANKING_TITEL_X},{RANKING_TITEL_Y})\\fs{RANKING_TITEL_PX}"
+        f"\\bord{RANKING_TITEL_BORD}\\shad0\\c{_ass_farbe(RANKING_FARBE_WEISS)}}}"
+        f"{_ass_escape(RANKING_TITEL_TEXT)}"
     )
     for c in sorted(clips, key=lambda c: int(c.get("platz", 99))):
         platz = int(c["platz"])
         y = RANKING_LISTE_Y + (platz - 1) * RANKING_ZEILEN_ABSTAND
-        farbe = {1: RANKING_FARBE_GELB, 2: RANKING_FARBE_SILBER,
-                 3: RANKING_FARBE_BRONZE}.get(platz, RANKING_FARBE_WEISS)
-        # Zahl steht von Anfang an da
+        farbe = RANKING_FARBE_GELB if platz == 1 else RANKING_FARBE_GRAU
+        # Zahl mit Punkt steht von Anfang an da; nur Platz 1 ist gold, 2-5 sind grau.
         zeilen.append(
             f"Dialogue: 0,{_ts(0)},{ende},Ranking,,0,0,0,,"
             f"{{\\an7\\pos({RANKING_LISTE_X},{y})\\fs{RANKING_ZAHL_PX}\\bord{RANKING_ZAHL_BORD}"
-            f"\\shad0\\c{_ass_farbe(farbe)}}}{platz}"
+            f"\\shad0\\c{_ass_farbe(farbe)}}}{platz}."
         )
-        # Kurztitel erscheint beim Start des Clips (0,15 s einblenden) und bleibt bis zum Ende
+        start = float(startzeiten.get(platz, 0.0) or 0.0)
+        # Bis der Clip beginnt, steht an der Stelle des Kurztitels ein grauer Platzhalter-Balken.
+        if start > 0.001:
+            breite = RANKING_PLATZHALTER_BREITEN.get(platz, 300)
+            form = _ass_runde_ecken(breite, RANKING_PLATZHALTER_H, RANKING_PLATZHALTER_RADIUS)
+            zeilen.append(
+                f"Dialogue: 0,{_ts(0)},{_ts(start)},Ranking,,0,0,0,,"
+                f"{{\\an7\\pos({RANKING_KURZTITEL_X},"
+                f"{y + RANKING_PLATZHALTER_Y_VERSATZ})\\fs1\\bord0\\shad0"
+                f"\\c{_ass_farbe(RANKING_FARBE_PLATZHALTER)}\\p1}}{form}{{\\p0}}"
+            )
+        # Kurztitel erscheint beim Start des Clips (0,15 s einblenden) und bleibt bis zum Ende.
         groesse, text_ass = kurztitel_layout(c.get("kurztitel") or "")
         if not text_ass:
             continue
         y_text = y + (RANKING_KURZTITEL_Y_VERSATZ_ZWEI if "\\N" in text_ass
                       else RANKING_KURZTITEL_Y_VERSATZ)
-        start = startzeiten.get(platz, 0.0)
         zeilen.append(
             f"Dialogue: 0,{_ts(start)},{ende},Ranking,,0,0,0,,"
             f"{{\\an7\\pos({RANKING_KURZTITEL_X},{y_text})\\fs{groesse}"
@@ -663,16 +681,53 @@ def hat_audio(path):
     return bool(r.stdout.strip())
 
 
+def video_masse(path):
+    """(Breite, Hoehe) des ersten Videostreams per ffprobe."""
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height", "-of", "json", path],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    streams = json.loads(out).get("streams") or []
+    if not streams:
+        raise ValueError("kein Videobild")
+    return int(streams[0]["width"]), int(streams[0]["height"])
+
+
+def video_pruefen(clip, zielordner=None):
+    """Laedt das Hauptteil-Artefakt und prueft per ffprobe, dass es 1000x1200 ist.
+
+    Aeltere Hauptteile in 1080x1920 werden ausgelassen und geloggt. Setzt bei Erfolg
+    clip["_video_pfad"].
+    """
+    if zielordner is None:
+        zielordner = tempfile.mkdtemp(prefix="ranking_clips_")
+    pfad = hole_video(clip, zielordner)
+    if not pfad:
+        return False
+    try:
+        w, h = video_masse(pfad)
+    except (Exception, SystemExit, subprocess.SubprocessError) as e:  # noqa: BLE001
+        print(f"Hauptteil fuer {clip.get('clip_id')} nicht lesbar ({str(e)[:160]}), ausgelassen.")
+        return False
+    if (w, h) != (layout.BOX_W, layout.BOX_H):
+        print(f"Hauptteil fuer {clip.get('clip_id')} hat {w}x{h} statt "
+              f"{layout.BOX_W}x{layout.BOX_H} (altes Format), ausgelassen.")
+        return False
+    clip["_video_pfad"] = pfad
+    return True
+
+
 def _segment_schneiden(quelle, start, dauer, ziel):
-    """Schneidet dauer Sekunden ab start aus dem Hauptteil, bildschirmfuellend 1080x1920."""
+    """Schneidet dauer Sekunden ab start aus dem Box-Video und skaliert auf 720x864."""
     audio = hat_audio(quelle)
     cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-i", quelle]
     if not audio:
         cmd += ["-f", "lavfi", "-t", f"{dauer:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
     cmd += [
         "-t", f"{dauer:.3f}",
-        "-vf", (f"fps=30,scale={W}:{H}:force_original_aspect_ratio=decrease,"
-                f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"),
+        "-vf", (f"fps=30,scale={RANKING_BOX_W}:{RANKING_BOX_H}:flags=lanczos,"
+                "setsar=1,format=yuv420p"),
         "-map", "0:v",
     ]
     if audio:
@@ -728,6 +783,13 @@ def baue_video(clips, ausgabe, arbeitsordner=None, vorschau=True,
     with open(ass_pfad, "w", encoding="utf-8") as f:
         f.write(ranking_ass(clips, gesamt, startzeiten))
 
+    # Eigener Ranking-Rahmen (1080x1920, BG_FARBE, transparentes 720x864-Fenster, Radius 32).
+    import karte as karte_modul  # noqa: E402 - erst hier, damit Import ohne Pillow geht
+
+    rahmen_pfad = os.path.join(tmp, "ranking_rahmen.png")
+    karte_modul.rahmen_png(rahmen_pfad, RANKING_BOX_X, RANKING_BOX_Y, RANKING_BOX_W,
+                           RANKING_BOX_H, RANKING_BOX_RADIUS, RANKING_HINTERGRUND)
+
     # Whoosh aus intro.py fuer die harten Schnitte zwischen den Clips
     import intro as intro_modul  # noqa: E402 - erst hier, damit Import ohne Pillow geht
 
@@ -741,19 +803,25 @@ def baue_video(clips, ausgabe, arbeitsordner=None, vorschau=True,
         teile += ["-i", segmente[platz]]
     for _ in naehte:
         teile += ["-i", whoosh_pfad]
+    whoosh_idx = len(RANKING_REIHENFOLGE)
+    rahmen_idx = whoosh_idx + len(naehte)
+    teile += ["-i", rahmen_pfad]
 
     fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"
+    farbe = layout.hex_ffmpeg(RANKING_HINTERGRUND)
     f = []
     for i in range(len(RANKING_REIHENFOLGE)):
         f.append(f"[{i}:v]setsar=1,fps=30,format=yuv420p[v{i}]")
     f.append("".join(f"[v{i}]" for i in range(len(RANKING_REIHENFOLGE)))
              + f"concat=n={len(RANKING_REIHENFOLGE)}:v=1:a=0[vcat]")
-    f.append(f"[vcat]ass={ass_pfad}:fontsdir={FONTS_DIR}[vout]")
+    f.append(f"[vcat]pad={W}:{H}:{RANKING_BOX_X}:{RANKING_BOX_Y}:color={farbe}[vpad]")
+    f.append(f"[{rahmen_idx}:v]format=rgba[rahmen]")
+    f.append("[vpad][rahmen]overlay=0:0:format=auto[vframe]")
+    f.append(f"[vframe]ass={ass_pfad}:fontsdir={FONTS_DIR}[vout]")
     for i in range(len(RANKING_REIHENFOLGE)):
         f.append(f"[{i}:a]{fmt}[a{i}]")
     f.append("".join(f"[a{i}]" for i in range(len(RANKING_REIHENFOLGE)))
              + f"concat=n={len(RANKING_REIHENFOLGE)}:v=0:a=1[acat]")
-    whoosh_idx = len(RANKING_REIHENFOLGE)
     misch = ["[acat]"]
     for j, platz in enumerate(naehte):
         delay = max(0, int((startzeiten[platz] - 0.15) * 1000))
@@ -898,14 +966,10 @@ def main():
 
     dl_dir = tempfile.mkdtemp(prefix="ranking_clips_")
 
-    def video_pruefen(c):
-        pfad = hole_video(c, dl_dir)
-        if not pfad:
-            return False
-        c["_video_pfad"] = pfad
-        return True
+    def kandidat_pruefen(c):
+        return video_pruefen(c, dl_dir)
 
-    top = waehle_top5(cands, video_pruefen=video_pruefen)
+    top = waehle_top5(cands, video_pruefen=kandidat_pruefen)
     if len(top) < RANKING_MIN_CLIPS:
         print(f"Weniger als {RANKING_MIN_CLIPS} brauchbare Kandidaten, heute kein Ranking.")
         _summary(f"## Ranking {datum}\n\nHeute kein Ranking: weniger als {RANKING_MIN_CLIPS} "

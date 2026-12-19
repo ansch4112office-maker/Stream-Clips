@@ -63,7 +63,8 @@ gruppe:
   veroeffentlicht (status.publishAt); sonst wie bisher sofort mit PRIVACY. Der Hook-Text aus
   NAME.json ("hook_text", aus review.json) geht als FINAL_HOOK_TEXT an finalize.py, der Start des
   Hoehepunkts ("intro_start") als FINAL_INTRO_PEAK und der Titel als FINAL_TITLE. Daraus baut
-  finalize.py das 2-Sekunden-Intro mit dem weissen Kasten; ohne Hook-Text steht der Titel darin.
+  finalize.py das Intro (2,5 s im Box-Layout) und die Ueberschrift oben; ohne Hook-Text steht der
+  Titel als Ueberschrift oben.
   data/uploads.jsonl schreibt nur der Job abschluss.
   TikTok: Direkt nach einem erfolgreichen YouTube-Upload (Status fertig) geht dieselbe Endfassung
   zusaetzlich ueber Zernio auf TikTok (tiktok.py), mit demselben Titel und derselben Slot-Zeit.
@@ -1148,9 +1149,10 @@ def gruppe(datei):
                   f"{'mit' if mit_intro else 'ohne'} Intro)")
             env = dict(os.environ)
             env["FINAL_WHISPER_LANG"] = sprache
-            # Hook-Text und Hoehepunkt aus NAME.json (= review.json): daraus baut finalize.py das
-            # Intro (2,5 s vom Hoehepunkt mit weissem Kasten). Fehlt der Hook-Text, nimmt intro.py
-            # den Titel; fehlt der Hoehepunkt, beginnt das Intro am Clippanfang.
+            # Hook-Text und Hoehepunkt aus NAME.json (= review.json): der Hook-Text wird die
+            # Ueberschrift oben auf dem Canvas, der Hoehepunkt bestimmt das Intro (2,5 s im
+            # Box-Layout). Fehlt der Hook-Text, nimmt finalize.py den Titel; fehlt der Hoehepunkt,
+            # beginnt das Intro am Clippanfang.
             env["FINAL_HOOK_TEXT"] = hook_text
             env["FINAL_TITLE"] = titel_plain
             env["FINAL_INTRO_PEAK"] = str(meta.get("intro_start") or "")

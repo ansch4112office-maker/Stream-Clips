@@ -10,12 +10,13 @@ Aufruf: python scripts/subtitles.py data/latest.json review.json subs.ass
 
 Die Zeiten werden auf den fertig zugeschnittenen Clip umgerechnet (Start = review.json start_abs).
 Gibt es keine Wortzeiten oder keine Woerter im Clip, wird keine Datei geschrieben (der Clip bekommt
-dann einfach keine Untertitel). Der Hook-Text steht NICHT mehr hier: er sitzt im Intro-Kasten von
-intro.py, damit nie beides gleichzeitig erscheint.
+dann einfach keine Untertitel). Die Untertitel liegen in Box-Koordinaten (1000x1200) und werden
+von to_split.py bzw. to_vertical.py ins Box-Video eingebrannt. Die Ueberschrift steht separat oben
+auf dem Canvas (karte.py).
 
 Einstellungen ueber Umgebungsvariablen (alle optional):
-  SUB_Y       senkrechte Position der Untertitel im 1080x1920-Bild, Standard 1250
-  SUB_SIZE    Schriftgroesse, Standard 88
+  SUB_Y       senkrechte Position der Untertitel in der 1000x1200-Box, Standard 1000
+  SUB_SIZE    Schriftgroesse, Standard 76
   SUB_WORDS   hoechstens so viele Woerter pro Einblendung, Standard 3
   SUB_BOX     Farbe des Kastens hinter dem gesprochenen Wort als RRGGBB, Standard B26BFF
   SUB_BOX_PAD Innenabstand des Kastens in Pixeln, Standard 18
@@ -29,21 +30,24 @@ import subprocess
 import sys
 import tempfile
 
+import layout
+
 words_json, out = sys.argv[1:3]
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT_DIR = os.path.normpath(os.path.join(HERE, "..", "assets", "fonts"))
-FONT = os.path.join(FONT_DIR, "Montserrat-ExtraBold.ttf")
-FONTNAME = "Montserrat ExtraBold"
+FONT_DIR = layout.FONTS_DIR
+FONT = layout.FONT_FILE
+FONTNAME = layout.FONT_NAME
 
-SUB_Y = int(os.environ.get("SUB_Y", "1250"))
-SIZE = int(os.environ.get("SUB_SIZE", "88"))
+SUB_Y = int(os.environ.get("SUB_Y", "1000"))
+SIZE = int(os.environ.get("SUB_SIZE", "76"))
 MAX_WORDS = int(os.environ.get("SUB_WORDS", "3"))
 BOX = os.environ.get("SUB_BOX", "B26BFF").strip().lstrip("#")
 BOX_PAD = int(os.environ.get("SUB_BOX_PAD", "18"))
 PAUSE = 0.6  # ab dieser Pause (Sekunden) beginnt eine neue Einblendung
 MAX_CHARS = 16  # laengere Einblendungen passen nicht mehr in die Bildbreite
-MAX_BREITE = 960  # so breit darf eine Einblendung hoechstens werden (1080 px Bildbreite)
-BILD_W = 1080
+MAX_BREITE = 880  # so breit darf eine Einblendung hoechstens werden (1000 px Boxbreite)
+BILD_W = layout.BOX_W
+BILD_H = layout.BOX_H
 
 if not re.fullmatch(r"[0-9A-Fa-f]{6}", BOX):
     BOX = "B26BFF"
@@ -77,7 +81,7 @@ def kalibrierung():
         f.write(f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {BILD_W}
-PlayResY: 1920
+PlayResY: {BILD_H}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 
@@ -92,7 +96,7 @@ Dialogue: 0,0:00:00.00,0:00:00.10,Probe,,0,0,0,,{{\\pos({BILD_W // 2},600)}}{tex
     try:
         subprocess.run(
             ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
-             "-i", f"color=c=black:s={BILD_W}x1920:d=0.1",
+             "-i", f"color=c=black:s={BILD_W}x{BILD_H}:d=0.1",
              "-vf", f"ass={ass_pfad}:fontsdir={FONT_DIR}", "-frames:v", "1", png],
             check=True,
         )
@@ -199,7 +203,7 @@ def ts(sec):
 header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {BILD_W}
-PlayResY: 1920
+PlayResY: {BILD_H}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 

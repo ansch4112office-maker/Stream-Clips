@@ -1,26 +1,28 @@
-"""Wandelt ein 16:9-Video in 9:16 um: oben die Facecam (immer 672 px hoch, Ausschnitt aufs Gesicht
-zentriert), unten das Gameplay (leicht gezoomt, ohne Facecam im Bild). Optional werden Untertitel
-eingebrannt (Schrift aus assets/fonts, per fontsdir geladen).
+"""Wandelt ein 16:9-Video in ein 1000x1200-Box-Video um: oben die Facecam (560 px hoch,
+Ausschnitt aufs Gesicht zentriert), unten das Gameplay (640 px hoch, leicht gezoomt, ohne Facecam
+im Bild). Optional werden Untertitel in Box-Koordinaten eingebrannt (Schrift aus assets/fonts,
+per fontsdir geladen).
 
 Aufruf: python scripts/to_split.py eingabe.mp4 ausgabe.mp4 facecam.json [untertitel.ass] [layout.json]
 
-Ohne erkannte Facecam wird das alte Layout (to_vertical.py) benutzt, ebenfalls mit Untertiteln.
-layout.json (optional) beschreibt danach das tatsaechliche Layout, damit intro.py den weissen Kasten
-genau auf die Kante zwischen Facecam und Gameplay legen kann.
+Ohne erkannte Facecam wird das einfache Box-Layout (to_vertical.py) benutzt, ebenfalls mit
+Untertiteln. layout.json (optional) beschreibt danach die tatsaechlichen Masse.
 """
 import json
 import os
 import subprocess
 import sys
 
+import layout
+
 src, dst, face_json = sys.argv[1], sys.argv[2], sys.argv[3]
 ass = sys.argv[4] if len(sys.argv) > 4 and os.path.exists(sys.argv[4]) else None
 layout_json = sys.argv[5] if len(sys.argv) > 5 else None
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONTS = os.path.normpath(os.path.join(HERE, "..", "assets", "fonts"))
+FONTS = layout.FONTS_DIR
 
-W, H = 1080, 1920
-FACE_H = 672                # Facecam-Bereich: immer diese Hoehe
+W, H = layout.BOX_W, layout.BOX_H
+FACE_H = layout.BOX_FACE_H  # Facecam-Bereich: immer diese Hoehe
 MIN_ZOOM, MAX_ZOOM = 1.1, 2.2  # Gameplay mindestens leicht gezoomt
 MARGIN = 0.02               # Sicherheitsabstand zur Facecam (Anteil der Bildbreite/-hoehe)
 
@@ -93,7 +95,7 @@ def game_crop(sw, sh, face, aspect):
 
 
 def facecam_crop(sw, sh, box, face):
-    """Ausschnitt fuer den Facecam-Bereich: Seitenverhaeltnis 1080:672, auf das Gesicht zentriert.
+    """Ausschnitt fuer den Facecam-Bereich: Seitenverhaeltnis 1000:560, auf das Gesicht zentriert.
 
     Der Ausschnitt ist so gross wie das Kamerafenster (nicht kleiner), damit die Kamera den Platz
     fuellt und nichts Wichtiges abgeschnitten wird.
@@ -153,7 +155,8 @@ filter_complex = (
     f"[top][bot]vstack=inputs=2{sub_filter},format=yuv420p[v]"
 )
 
-schreibe_layout({"layout": "split", "seam": FACE_H, "facecam_h": FACE_H,
+schreibe_layout({"layout": "split", "box_w": W, "box_h": H,
+                 "facecam_h": FACE_H, "gameplay_h": bottom_h,
                  "video_top": FACE_H, "video_h": bottom_h})
 
 subprocess.run(

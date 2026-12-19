@@ -1,7 +1,7 @@
 name: Veroeffentlichen
 
 # Laedt die fertigen Clips der vorgemerkten Auto-Clips-Laeufe, waehlt die besten aus, baut die
-# Endfassung (Intro mit Hook-Kasten, Untertitel, Layout) und laedt sie auf YouTube.
+# Endfassung (Box-Layout, Ueberschrift, Intro, Untertitel) und laedt sie auf YouTube.
 #
 # Start: am Ende des letzten Auto-Clips-Laufs (Job "melden" in auto_clips.yml), am Ende von
 # Taeglich (daily.yml), per Zeitplan (alle 2 Stunden) oder von Hand per workflow_dispatch.
@@ -154,7 +154,7 @@ jobs:
       - name: Tools installieren
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          # Pillow zeichnet den weissen Kasten mit dem Hook-Text im Intro; die Schrift
+          # Pillow zeichnet den abgerundeten Rahmen um die Video-Box; die Schrift
           # (Montserrat ExtraBold + Lizenz) liegt im Repo unter assets/fonts.
           # av<19: PyAV 19 hat metadata_errors aus av.open entfernt, faster-whisper 1.2.1 ruft es
           # aber auf. Mit av 19 bricht das Transkribieren ab, deshalb hier festgehalten.
@@ -187,10 +187,11 @@ jobs:
       - name: Endfassung bauen und hochladen
         run: python scripts/daily_publish.py gruppe gruppe.json
 
-      # Die vollen Hauptteile (1080x1920 mit Untertiteln, ohne Intro) fuer Ranking und Longform
-      # sichern. 28 Tage Aufbewahrung, damit das woechentliche Longform-Video die letzten 3
-      # Kalenderwochen erreicht; Ranking und Longform holen sie per gh run download ueber
-      # haupt_artefakt/render_run_id aus der Upload-Datei.
+      # Die vollen Hauptteile als Box-Video (1000x1200 mit Untertiteln, ohne Intro, ohne
+      # Ueberschrift) fuer den taeglichen Ranking-Job und das woechentliche Longform-Video
+      # sichern. 28 Tage Aufbewahrung (mindestens 5 Tage fuer Ranking), damit das Longform-Video
+      # die letzten 3 Kalenderwochen erreicht; Ranking und Longform holen sie per gh run download
+      # ueber haupt_artefakt/render_run_id aus der Upload-Datei.
       - name: Hauptteile fuer das Ranking bereitstellen
         if: ${{ always() }}
         continue-on-error: true

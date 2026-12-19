@@ -227,30 +227,68 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(orders, [2, 4, 5, 3, 1])
         start = {2: 0.0, 4: 10.0, 5: 20.0, 3: 30.0, 1: 40.0}
         ass = ranking.ranking_ass(self.clips, 50.0, start)
-        self.assertIn("Top 5 Streamer Clips", re.sub(r"\{[^}]*\}", "", ass))
-        self.assertIn(f"Montserrat ExtraBold", ass)
-        self.assertIn("\\an8\\pos(540,54)", ass)
+        ohne_tags = re.sub(r"\{[^}]*\}", "", ass)
+        self.assertIn("Top 5", ohne_tags)
+        self.assertNotIn("Top 5 Streamer Clips", ohne_tags)
+        self.assertIn("Montserrat ExtraBold", ass)
+        self.assertIn("\\an7\\pos(56,150)", ass)
         self.assertIn(f"\\fs{ranking.RANKING_TITEL_PX}", ass)
-        self.assertIn(f"\\bord{ranking.RANKING_TITEL_BORD}", ass)
-        self.assertIn("\\c&H00C7FF&", ass)   # Gelb #FFC700 in BGR
-        self.assertIn("\\c&HC0C0C0&", ass)   # Silber #C0C0C0
-        self.assertIn("\\c&H327FCD&", ass)   # Bronze #CD7F32 in BGR
+        self.assertEqual(ranking.RANKING_TITEL_PX, 96)
+        self.assertEqual(ranking.RANKING_TITEL_TEXT, "Top 5")
         self.assertIn("\\fad(150,0)", ass)
-        # Platz 1 (gelb) startet erst bei 40 s, Platz 2 bei 0 s; Ende ist ueberall 50 s
+        # Keine alte Aufteilung mehr: Titel weiss, keine Silber/Bronze-Farben.
+        self.assertNotIn("&HC0C0C0&", ass)
+        self.assertNotIn("&H327FCD&", ass)
+        self.assertNotIn("\\an8\\pos(540,54)", ass)
         dialoge = [z for z in ass.splitlines() if z.startswith("Dialogue:")]
-        zahl1 = [z for z in dialoge if f"\\fs{ranking.RANKING_ZAHL_PX}" in z and "}1" in z][0]
-        self.assertTrue(zahl1.startswith("Dialogue: 0,0:00:00.00,0:00:50.00"))
-        self.assertIn("\\c&H00C7FF&", zahl1)
-        kurz1 = [z for z in dialoge if z.endswith("}Kurz 1")]
-        self.assertIn("0:00:40.00", kurz1[0])
-        self.assertIn(",0:00:50.00,", kurz1[0])
-        # Liste endet oberhalb der Untertitel (SUB_Y 1250, Groesse 88)
+        titel = [z for z in dialoge if z.endswith("}Top 5")]
+        self.assertEqual(len(titel), 1)
+        self.assertIn("\\c&HFFFFFF&", titel[0])
+        self.assertNotIn("\\c&H00C7FF&", titel[0])
+        # Nummern "1." bis "5." in 60 px: Platz 1 gold, 2-5 grau.
+        for platz, farbe in ((1, "&H00C7FF&"), (2, "&H9A9A9A&"), (3, "&H9A9A9A&"),
+                             (4, "&H9A9A9A&"), (5, "&H9A9A9A&")):
+            zahl = [z for z in dialoge if f"\\fs{ranking.RANKING_ZAHL_PX}" in z
+                    and z.endswith(f"}}{platz}.")]
+            self.assertEqual(len(zahl), 1, platz)
+            self.assertTrue(zahl[0].startswith("Dialogue: 0,0:00:00.00,0:00:50.00"))
+            self.assertIn(f"\\c{farbe}", zahl[0])
+            self.assertIn(f"\\pos(56,{290 + (platz - 1) * 78})", zahl[0])
+        # Platzhalter: 28 px hoch, Radius 8, Breiten je Platz, bis der Clip startet.
+        self.assertEqual(ranking.RANKING_PLATZHALTER_H, 28)
+        self.assertEqual(ranking.RANKING_PLATZHALTER_RADIUS, 8)
+        self.assertEqual(ranking.RANKING_PLATZHALTER_BREITEN,
+                         {1: 380, 2: 320, 3: 330, 4: 250, 5: 300})
+        self.assertIn("\\c&H2B2B2B&\\p1", ass)
+        platzhalter = [z for z in dialoge if "\\p1" in z]
+        self.assertEqual(len(platzhalter), 4)  # Platz 2 startet bei 0 s, also kein Balken
+        erwartet = {1: (380, "0:00:40.00"), 3: (330, "0:00:30.00"),
+                    4: (250, "0:00:10.00"), 5: (300, "0:00:20.00")}
+        for platz, (breite, ende) in erwartet.items():
+            zeile = [z for z in platzhalter if f"l {breite - ranking.RANKING_PLATZHALTER_RADIUS:.1f} 0" in z]
+            self.assertEqual(len(zeile), 1, platz)
+            self.assertTrue(zeile[0].startswith(f"Dialogue: 0,0:00:00.00,{ende}"), zeile[0])
+            self.assertIn("\\pos(146,", zeile[0])
+        # Kurztitel startet beim Clipstart, 0,15 s Einblenden, bleibt bis zum Ende.
+        for platz, startzeit in start.items():
+            kurz = [z for z in dialoge if z.endswith(f"}}Kurz {platz}")]
+            self.assertEqual(len(kurz), 1, platz)
+            self.assertIn(f",{ranking._ts(startzeit)},", kurz[0])
+            self.assertIn(",0:00:50.00,", kurz[0])
+            self.assertIn("\\pos(146,", kurz[0])
+            self.assertIn("\\fad(150,0)", kurz[0])
+        # Liste endet oberhalb der Clip-Box; Box endet bei y=1564, darunter bleibt alles frei.
         letzte_y = ranking.RANKING_LISTE_Y + 4 * ranking.RANKING_ZEILEN_ABSTAND
-        self.assertLess(letzte_y + ranking.RANKING_ZAHL_PX, 1250 - 88)
+        self.assertLess(letzte_y + ranking.RANKING_ZAHL_PX, ranking.RANKING_BOX_Y)
+        self.assertEqual((ranking.RANKING_BOX_X, ranking.RANKING_BOX_Y), (180, 700))
+        self.assertEqual((ranking.RANKING_BOX_W, ranking.RANKING_BOX_H), (720, 864))
+        self.assertEqual(ranking.RANKING_BOX_RADIUS, 32)
+        self.assertEqual(ranking.RANKING_BOX_ENDE_Y, 1564)
+        self.assertEqual(ranking.RANKING_HINTERGRUND, "#0D0D0D")
         groesse, text_ass = ranking.kurztitel_layout("Ein sehr langer Kurztitel mit vielen Wörtern")
         self.assertLessEqual(groesse, ranking.RANKING_KURZTITEL_PX)
         self.assertGreaterEqual(groesse, 28)
-        self.assertIn("\\N", text_ass)
+        self.assertLessEqual(ranking._text_breite(text_ass.replace("\\N", " "), groesse), 894)
 
     def test_slot_20_uhr_berlin(self):
         jetzt = datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc)  # 11:00 Berlin
@@ -380,7 +418,7 @@ class VideoTests(unittest.TestCase):
             basis = os.path.join(tmp, "basis.mp4")
             subprocess.run([
                 FFMPEG, "-y", "-v", "error",
-                "-f", "lavfi", "-i", "testsrc2=size=540x960:rate=30:duration=12",
+                "-f", "lavfi", "-i", "testsrc2=size=1000x1200:rate=30:duration=12",
                 "-f", "lavfi", "-i", "sine=frequency=440:duration=12",
                 "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-shortest", basis,
@@ -550,6 +588,9 @@ class AblaufTests(unittest.TestCase):
                         mock.patch.object(ranking.daily_publish, "quota_rest", lambda *a: (0, {})), \
                         mock.patch.object(ranking, "lade_kandidaten", lambda *a, **k: cands), \
                         mock.patch.object(ranking, "hole_video", lambda *a, **k: "/tmp/x_haupt.mp4"), \
+                        mock.patch.object(ranking, "video_pruefen",
+                                          lambda c, zielordner=None:
+                                          c.update(_video_pfad="/tmp/x_haupt.mp4") or True), \
                         mock.patch.object(ranking, "baue_video", fake_baue), \
                         mock.patch.object(ranking.stand, "commit_push", lambda *a, **k: True), \
                         mock.patch.object(ranking.stand, "summary"), \

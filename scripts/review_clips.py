@@ -310,8 +310,8 @@ Transkript (Zeiten in Sekunden im Video):
     {TITEL_SPRACHE}. Kein Titel, der etwas verspricht, was nicht kommt.
 - hook_text: ein kurzer Satz in {TITEL_SPRACHE} (der Sprache des VODs), hoechstens 5 bis 6
   Woerter. Er macht neugierig, verraet aber nicht, wie der Moment ausgeht, und verspricht nichts,
-  was nicht kommt. Er steht spaeter in einem weissen Kasten im Intro (Grossbuchstaben, hoechstens
-  zwei Zeilen).
+  was nicht kommt. Er steht spaeter als Ueberschrift ueber der Video-Box (normale
+  Gross-/Kleinschreibung, hoechstens zwei Zeilen).
 - peak_start: Sekunde im Video, in der der Hoehepunkt beginnt (der Ausraster, der Schreck, das
   Lachen, der Treffer). Die Stelle muss in 2,5 Sekunden etwas zeigen, ohne die Aufloesung zu
   verraten. Nicht der Anfang der Vorgeschichte und nicht das Ende der Pointe.
@@ -436,7 +436,7 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     kept_msg = "Gemini nicht erreichbar, Zeiten und Titel der ersten Auswahl"
     keep, score, kind, title, reason = True, 0.0, KIND, TITLE, kept_msg
     s, e = plan
-    hook_text = ""  # ohne Gemini kein Hook; intro.py nimmt dann den Titel
+    hook_text = ""  # ohne Gemini kein Hook; finalize.py nimmt dann den Titel als Ueberschrift
     spiel = ""      # ohne Gemini kein Spiel (nichts raten)
     event = ""
     situations_tag_gewaehlt = ""

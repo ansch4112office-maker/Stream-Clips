@@ -686,22 +686,67 @@ def hat_audio(path):
     return bool(r.stdout.strip())
 
 
+def _text_umbrechen(text, font, max_breite, max_zeilen=2):
+    woerter = text.split()
+    zeilen, cur = [], ""
+    for wort in woerter:
+        versuch = f"{cur} {wort}".strip()
+        if cur and font.getlength(versuch) > max_breite:
+            zeilen.append(cur)
+            cur = wort
+        else:
+            cur = versuch
+    if cur:
+        zeilen.append(cur)
+    if len(zeilen) > max_zeilen:
+        beste = None
+        for k in range(1, len(woerter)):
+            links, rechts = " ".join(woerter[:k]), " ".join(woerter[k:])
+            laenge = max(font.getlength(links), font.getlength(rechts))
+            if beste is None or laenge < beste[0]:
+                beste = (laenge, [links, rechts])
+        zeilen = beste[1] if beste else zeilen[:max_zeilen]
+    return zeilen
+
+
 def karte_png(satz, ziel):
     """Schwarze 16:9-Flaeche mit weissem Kasten (wie im Intro) und dem Satz."""
-    import intro as intro_modul  # noqa: E402 - erst hier, damit Import ohne Pillow geht
-    from PIL import Image  # noqa: E402
+    from PIL import Image, ImageDraw, ImageFont  # noqa: E402 - erst hier, damit Import ohne Pillow geht
 
-    kasten = ziel + ".kasten.png"
-    breite, hoehe = intro_modul.kasten_png(satz, kasten)
+    text = " ".join(str(satz or "").split()).upper()
+    if not text:
+        raise SystemExit("kein Text fuer den Kasten")
+    groesse = int(os.environ.get("INTRO_FONT_SIZE", "66"))
+    text_breite = int(os.environ.get("INTRO_BOX_BREITE", "900"))
+    rand, radius = 26, 26
+    while groesse >= 28:
+        font = ImageFont.truetype(FONT_FILE, groesse)
+        zeilen = _text_umbrechen(text, font, text_breite - 2 * rand)
+        if len(zeilen) <= 2 and max(font.getlength(z) for z in zeilen) <= text_breite - 2 * rand:
+            break
+        groesse -= 4
+    if not zeilen:
+        raise SystemExit("Text nicht unterzubringen")
+
+    masse = [font.getbbox(z) for z in zeilen]
+    hoehen = [b[3] - b[1] for b in masse]
+    abstand = int(groesse * 0.16)
+    text_w = int(max(round(font.getlength(z)) for z in zeilen))
+    text_h = sum(hoehen) + abstand * (len(zeilen) - 1)
+    breite, hoehe = text_w + 2 * rand, text_h + 2 * rand
+
+    box = Image.new("RGBA", (breite, hoehe), (0, 0, 0, 0))
+    d = ImageDraw.Draw(box)
+    d.rounded_rectangle([0, 0, breite - 1, hoehe - 1], radius=radius, fill=(255, 255, 255, 255))
+    y = rand
+    for z, b, h in zip(zeilen, masse, hoehen):
+        x = (breite - round(font.getlength(z))) / 2
+        d.text((x, y - b[1]), z, font=font, fill=(0, 0, 0, 255))
+        y += h + abstand
+
     bild = Image.new("RGB", (W, H), (0, 0, 0))
-    with Image.open(kasten) as box:
-        box = box.convert("RGBA")
-        bild.paste(box, ((W - box.width) // 2, (H - box.height) // 2), box)
+    bild.paste(box, ((W - breite) // 2, (H - hoehe) // 2), box)
     bild.save(ziel)
-    try:
-        os.remove(kasten)
-    except OSError:
-        pass
     return ziel
 
 
