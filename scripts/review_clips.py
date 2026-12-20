@@ -1,7 +1,8 @@
 """Zweite Runde: Gemini schaut sich den Kandidaten als Video an, entscheidet ueber Behalten oder
-Aussortieren, korrigiert den Titel, erkennt das Spiel und legt Anfang und Ende (15 bis 45 Sekunden,
+Aussortieren, korrigiert den Titel, erkennt das Spiel und legt Anfang und Ende (10 bis 45 Sekunden,
 nur mit braucht_ueberlaenge bis 90) endgueltig fest. Echter Leerlauf am Anfang wird abgeschnitten;
-vor dem Hoehepunkt bleiben hoechstens 10 Sekunden Aufbau stehen (Ziel etwa 8 Sekunden). Dazu
+vor dem Hoehepunkt bleiben hoechstens 8 Sekunden Aufbau stehen (Ziel etwa 6 Sekunden), nach dem
+Hoehepunkt etwa 5 Sekunden (hoechstens 8 Sekunden). Dazu
 vergibt Gemini vier Einzelnoten (hook,
 verstaendlich, pointe, emotion); hook und verstaendlich muessen mindestens REVIEW_MIN_HOOK bzw.
 REVIEW_MIN_VERSTAENDLICH erreichen, sonst wird der Clip aussortiert.
@@ -41,7 +42,7 @@ deswegen nicht ab.
 Schnitte im Clip (Modul clipschnitt.py, Umschalter SCHNITT, Standard an): Gemini darf in "schnitte"
 hoechstens 2 Leerlauf-Stellen nennen (auf der Zeitachse des Videos, also wie start/end/peak_start).
 Der Code rechnet sie auf den Clip um, rastet die Grenzen auf Wortgrenzen/Sprechpausen ein und
-prueft die Regeln (mindestens 2,0 s, Schutz um peak_start, letzte 3 s, Rest mindestens 12 s).
+prueft die Regeln (mindestens 2,0 s, Schutz um peak_start, letzte 3 s, Rest mindestens 8 s).
 Danach wird das Video per ffmpeg geschnitten (kurze Audio-Blenden von 0,06 s) und ERST DANACH von
 finalize.py transkribiert und mit Untertiteln gerendert. Alle Zeitwerte in review.json
 (peak_start, intro_start, laenge) beziehen sich danach auf die neue Zeitachse; zusaetzlich stehen
@@ -96,12 +97,14 @@ TAGS_LISTE = ", ".join(SITUATIONS_TAGS)
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
 MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
-MIN_LEN, MAX_LEN, HARD_MAX_LEN = 15.0, 45.0, 90.0
+MIN_LEN, MAX_LEN, HARD_MAX_LEN = 10.0, 45.0, 90.0
 TALK_KINDS = {"story", "gespraech"}
 INTRO_LEN = 2.5  # so lang ist das Intro vor jedem fertigen Clip
 SCHNITT_AN = clipschnitt.schnitt_an()  # Leerlauf-Schnitte im Clip (Standard: an)
-MAX_VORLAUF = 10.0  # hoechstens so viele Sekunden vor dem Hoehepunkt beginnen
-ZIEL_VORLAUF = 8.0  # etwa so viele Sekunden vor dem Hoehepunkt beginnen
+MAX_VORLAUF = 8.0  # hoechstens so viele Sekunden vor dem Hoehepunkt beginnen
+ZIEL_VORLAUF = 6.0  # etwa so viele Sekunden vor dem Hoehepunkt beginnen
+ZIEL_NACHLAUF = 5.0  # etwa so viele Sekunden nach dem Hoehepunkt enden
+MAX_NACHLAUF = 8.0  # hoechstens so viele Sekunden nach dem Hoehepunkt enden
 
 
 def probe_duration(path):
@@ -157,7 +160,7 @@ def intro_punkt(peak, s, e, path):
 
 
 def fit_length(s, e, dur, erlaubt, seg_starts):
-    """Bringt [s, e] in 15 bis erlaubt Sekunden und innerhalb von 0..dur. None, wenn es nicht geht."""
+    """Bringt [s, e] in MIN_LEN bis erlaubt Sekunden und innerhalb von 0..dur. None, wenn es nicht geht."""
     s, e = max(0.0, s), min(dur, e)
     if e - s > erlaubt:
         # zu lang: Ende behalten und vorne kuerzen, sonst faellt die Pointe weg. Wenn moeglich auf
@@ -178,7 +181,7 @@ def fit_length(s, e, dur, erlaubt, seg_starts):
 def vorlauf_kuerzen(s, e, peak, seg_starts):
     """Kuerzt den Start auf hoechstens MAX_VORLAUF Sekunden vor peak, wenn peak im Clip liegt.
 
-    Bevorzugt einen Segmentanfang zwischen peak-MAX_VORLAUF und peak-6 (moeglichst nah an
+    Bevorzugt einen Segmentanfang zwischen peak-MAX_VORLAUF und peak-4.0 (moeglichst nah an
     ZIEL_VORLAUF davor), sonst genau peak-MAX_VORLAUF. Der Clip bleibt mindestens MIN_LEN lang:
     dafuer wird der Start notfalls frueher gelassen, nicht das Ende verlaengert. Ohne gueltiges
     peak keine Aenderung.
@@ -187,12 +190,28 @@ def vorlauf_kuerzen(s, e, peak, seg_starts):
         return s
     # nicht unter MIN_LEN kuerzen; lieber den Start frueher lassen als das Ende verlaengern
     spaetestens = e - MIN_LEN
-    kandidaten = [x for x in seg_starts if peak - MAX_VORLAUF <= x <= min(peak - 6.0, spaetestens)]
+    kandidaten = [x for x in seg_starts if peak - MAX_VORLAUF <= x <= min(peak - 4.0, spaetestens)]
     if kandidaten:
         neu = min(kandidaten, key=lambda x: abs(x - (peak - ZIEL_VORLAUF)))
     else:
         neu = min(peak - MAX_VORLAUF, spaetestens)
     return max(0.0, neu)
+
+
+def nachlauf_kuerzen(e, peak, seg_ends, s=0.0):
+    """Kuerzt das Ende auf hoechstens MAX_NACHLAUF Sekunden nach peak, wenn peak im Clip liegt.
+
+    Bevorzugt das letzte Segmentende zwischen peak+ZIEL_NACHLAUF und peak+MAX_NACHLAUF, sonst
+    genau peak+MAX_NACHLAUF. s ist der Clipstart; der Clip darf durch das Kuerzen nicht unter
+    MIN_LEN fallen, sonst bleibt das Ende unveraendert. Ohne gueltiges peak keine Aenderung.
+    """
+    if peak is None or not (s <= peak <= e) or e - peak <= MAX_NACHLAUF:
+        return e
+    kandidaten = [x for x in seg_ends if peak + ZIEL_NACHLAUF <= x <= peak + MAX_NACHLAUF]
+    neu = max(kandidaten) if kandidaten else peak + MAX_NACHLAUF
+    if neu - s < MIN_LEN:
+        return e  # sonst wuerde der Clip unter MIN_LEN fallen
+    return neu
 
 
 dur = probe_duration(raw)
@@ -210,14 +229,16 @@ TITEL_SPRACHE = titel_sprache(LANG_ERKANNT)
 
 # Eigene Beispiel-Clips als Hinweis fuer den Prompt; leer, wenn data/beispiele.jsonl fehlt.
 VORBILDER = hinweis()
-lines, seg_starts = [], []
+lines, seg_starts, seg_ends = [], [], []
 for x in d["transcript"]:
     rs, re_ = x["start"] - SEG_START, x["end"] - SEG_START
     if x["text"] and re_ > 0 and rs < dur:
         lines.append(f"[{max(0, rs):.1f}-{min(dur, re_):.1f}] {x['text']}")
         if rs > 0:
             seg_starts.append(rs)
+        seg_ends.append(min(dur, re_))
 seg_starts.sort()
+seg_ends.sort()
 transcript = "\n".join(lines) or "(kein Text)"
 
 # Der Vorschlag der ersten Runde ist der Rueckfallplan (Gemini nicht erreichbar oder Zeiten
@@ -264,6 +285,9 @@ peak_start beginnen und hoechstens {MAX_VORLAUF:.0f} Sekunden vor peak_start. De
 Fremder braucht, um die Pointe zu verstehen (Ausgangslage, Plan, Ansage, Anschleichen, Verfolgung,
 steigende Spannung), gehoert nur insoweit in den Clip, wie er in diese hoechstens {MAX_VORLAUF:.0f}
 Sekunden vor peak_start passt; er darf auch ruhiger sein. Was frueher liegt, bleibt draussen.
+WICHTIG ZUM ENDE: Das Ende des Clips liegt etwa {ZIEL_NACHLAUF:.0f} Sekunden nach peak_start,
+hoechstens {MAX_NACHLAUF:.0f} Sekunden, nie mitten im Satz. Der Clip soll nicht laenger auslaufen,
+als die Pointe braucht.
 Schneide nur echten Leerlauf ab, der nichts zur Pointe beitraegt (Menue, Ladebildschirm, Warten,
 themenfremdes Reden). Der Clip soll in den ersten Sekunden neugierig machen. Setze start_langweilig
 nur auf true, wenn du echten Leerlauf entfernt hast.
@@ -320,7 +344,9 @@ Transkript (Zeiten in Sekunden im Video):
   und hoechstens {MAX_VORLAUF:.0f} Sekunden vor peak_start; der Aufbau, den ein Fremder fuer die
   Pointe braucht, gehoert nur insoweit in den Clip, wie er in dieses Zeitfenster passt. Kuerze
   lieber Leerlauf als diesen Aufbau, aber beginne nie mehr als {MAX_VORLAUF:.0f} Sekunden vor
-  peak_start. Ende kurz nach der Pointe, nie mitten im Satz.
+  peak_start. Das Ende liegt etwa {ZIEL_NACHLAUF:.0f} Sekunden nach peak_start, hoechstens
+  {MAX_NACHLAUF:.0f} Sekunden nach peak_start, nie mitten im Satz. Der Clip soll nicht laenger
+  auslaufen, als die Pointe braucht.
 - braucht_ueberlaenge: true nur, wenn die Pointe (oder was nach dem Hoehepunkt zu ihrem Verstaendnis
   noetig ist) laenger als {MAX_LEN:.0f} Sekunden braucht (bis {HARD_MAX_LEN:.0f}); sonst false.
   Laenger nie wegen Leerlauf, und der Anfang liegt trotzdem hoechstens {MAX_VORLAUF:.0f} Sekunden vor
@@ -426,6 +452,7 @@ try:
         fit = plan  # Gemini-Zeiten unbrauchbar: erste Auswahl behalten
     s, e = fit
     s = vorlauf_kuerzen(s, e, peak, seg_starts)
+    e = nachlauf_kuerzen(e, peak, seg_ends, s)
 except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     key = os.environ.get("GEMINI_API_KEY")
     msg = f"Pruefung fehlgeschlagen: {ex}"

@@ -98,13 +98,13 @@ class SchnittRegelnTests(unittest.TestCase):
         self.assertEqual([(c["von"], c["bis"], c["grund"]) for c in regeln],
                          [(4.0, 6.5, "Warten"), (26.0, 28.5, "Stille")])
 
-    def test_restlaenge_mindestens_12(self):
-        # 15 s Rest nach einem Schnitt von 3,5 s = 11,5 -> verwerfen
+    def test_restlaenge_mindestens_8(self):
+        # 11 s Rest nach einem Schnitt von 3,5 s = 7,5 -> verwerfen
         self.assertEqual(clipschnitt.planen([{"von": 1.0, "bis": 4.5, "grund": "x"}],
-                                           laenge=15.0, peak=None), [])
-        # 12,0 s Rest ist erlaubt
+                                           laenge=11.0, peak=None), [])
+        # 8,0 s Rest ist erlaubt
         bleibt = clipschnitt.planen([{"von": 1.0, "bis": 4.0, "grund": "x"}],
-                                    laenge=16.0, peak=None)
+                                    laenge=11.0, peak=None)
         self.assertEqual(len(bleibt), 1)
 
     def test_grenzen_rasten_auf_wortgrenzen_ein(self):
@@ -155,7 +155,10 @@ class LoopIntroTests(unittest.TestCase):
         self.assertTrue(loopintro.loop_moeglich(10.0, 15.0))    # genau 5 s
         self.assertFalse(loopintro.loop_moeglich(10.0, 11.9))   # 1,9 s zu kurz
         self.assertFalse(loopintro.loop_moeglich(10.0, 15.1))   # 5,1 s zu lang
-        self.assertFalse(loopintro.loop_moeglich(7.9, 11.0))    # Hauptteil unter 8 s
+        self.assertTrue(loopintro.loop_moeglich(5.0, 8.0))      # Hauptteil genau 5 s
+        self.assertFalse(loopintro.loop_moeglich(4.9, 8.0))     # Hauptteil unter 5 s
+        self.assertTrue(loopintro.loop_moeglich(7.9, 11.0))
+        self.assertTrue(loopintro.loop_moeglich(6.0, 11.0))     # peak 6 s, Laenge 11 s, Nachlauf 5 s
         self.assertFalse(loopintro.loop_moeglich(None, 14.0))
 
     def test_snap_peak_auf_satzende_oder_pause_max_halbe_sekunde(self):
@@ -400,21 +403,23 @@ class ReviewSchnittTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def _lauf(self, schnitt_an):
-        if not os.path.exists(os.path.join(self.dir, "raw.mp4")):
+    def _lauf(self, schnitt_an, antwort_aenderung=None, transcript=None,
+              clip_start="2", clip_end="18", dauer=20):
+        raw = os.path.join(self.dir, f"raw_{dauer}.mp4")
+        if not os.path.exists(raw):
             subprocess.run([
                 "ffmpeg", "-y", "-v", "error",
-                "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=20",
-                "-f", "lavfi", "-i", "sine=frequency=440:duration=20",
+                "-f", "lavfi", "-i", f"testsrc2=size=320x180:rate=25:duration={dauer}",
+                "-f", "lavfi", "-i", f"sine=frequency=440:duration={dauer}",
                 "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "96k", "-shortest",
-                os.path.join(self.dir, "raw.mp4"),
+                raw,
             ], check=True)
         latest = os.path.join(self.dir, "latest.json")
         with open(latest, "w", encoding="utf-8") as f:
             json.dump({
                 "language": "de",
-                "transcript": [
+                "transcript": transcript if transcript is not None else [
                     {"start": 2.0, "end": 5.0, "text": "Hallo zusammen"},
                     {"start": 9.0, "end": 12.0, "text": "Und dann passiert es"},
                     {"start": 12.0, "end": 17.0, "text": "Alle lachen"},
@@ -429,6 +434,8 @@ class ReviewSchnittTests(unittest.TestCase):
             "schnitte": [{"von": 3.0, "bis": 5.5, "grund": "Warten"}],
             "hook": 8, "verstaendlich": 8, "pointe": 8, "emotion": 8, "reason": "Test",
         }
+        if antwort_aenderung:
+            antwort.update(antwort_aenderung)
         lib = os.path.join(self.dir, "lib")
         os.makedirs(lib, exist_ok=True)
         with open(os.path.join(lib, "gemini.py"), "w", encoding="utf-8") as f:
@@ -442,7 +449,7 @@ def video_part(pfad):
         env = dict(os.environ)
         env["PYTHONPATH"] = lib + os.pathsep + env.get("PYTHONPATH", "")
         env.update({
-            "SEG_START_SEC": "0", "CLIP_START_SEC": "2", "CLIP_END_SEC": "18",
+            "SEG_START_SEC": "0", "CLIP_START_SEC": clip_start, "CLIP_END_SEC": clip_end,
             "CLIP_TITLE": "demo: Test", "CLIP_KIND": "action", "SCHNITT": "1" if schnitt_an else "0",
             "TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": "", "VOD_ID": "", "VOD_URL": "",
         })
@@ -459,8 +466,7 @@ def video_part(pfad):
             f"runpy.run_path({skript!r}, run_name='__main__')\n"
         )
         r = subprocess.run(
-            [sys.executable, "-c", starter, os.path.join(self.dir, "raw.mp4"), latest,
-             review, out_mp4],
+            [sys.executable, "-c", starter, raw, latest, review, out_mp4],
             capture_output=True, text=True, env=env, cwd=self.dir, timeout=180,
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -486,6 +492,72 @@ def video_part(pfad):
         self.assertEqual(daten["laenge_nach_schnitt"], 16.0)
         self.assertEqual(daten["peak_start"], 8.0)
         self.assertAlmostEqual(probe_dauer(mp4), 16.0, delta=0.3)
+
+    def test_vorlauf_kuerzen_hoechstens_acht_moeglichst_nah_an_sechs(self):
+        # Segmentanfang 14,2 liegt zwischen peak-8 (12) und peak-4 (16), nah an peak-6 (14).
+        daten, _ = self._lauf(
+            False,
+            antwort_aenderung={"peak_start": 20.0, "start": 0.0, "end": 34.0, "schnitte": []},
+            transcript=[
+                {"start": 0.0, "end": 4.0, "text": "Anfang"},
+                {"start": 5.0, "end": 8.0, "text": "Fuell"},
+                {"start": 14.2, "end": 17.0, "text": "Aufbau"},
+                {"start": 20.0, "end": 24.0, "text": "Pointe"},
+                {"start": 28.0, "end": 31.0, "text": "Danach"},
+            ],
+            clip_start="0", clip_end="34", dauer=40,
+        )
+        vorlauf = 20.0 - daten["start_rel"]
+        self.assertLessEqual(vorlauf, 8.0)
+        self.assertAlmostEqual(vorlauf, 6.0, delta=0.5)
+        self.assertEqual(daten["start_rel"], 14.2)
+        self.assertEqual(daten["end_rel"], 28.0)  # peak + MAX_NACHLAUF, kein Satzende 25..28
+        # Ohne passenden Segmentanfang: genau peak - MAX_VORLAUF (8 s).
+        daten, _ = self._lauf(
+            False,
+            antwort_aenderung={"peak_start": 20.0, "start": 0.0, "end": 34.0, "schnitte": []},
+            transcript=[
+                {"start": 0.0, "end": 4.0, "text": "Anfang"},
+                {"start": 8.0, "end": 12.0, "text": "Fuell"},
+                {"start": 20.0, "end": 24.0, "text": "Pointe"},
+                {"start": 28.0, "end": 31.0, "text": "Danach"},
+            ],
+            clip_start="0", clip_end="34", dauer=40,
+        )
+        self.assertEqual(daten["start_rel"], 12.0)
+        self.assertLessEqual(20.0 - daten["start_rel"], 8.0)
+
+    def test_nachlauf_kuerzen_hoechstens_acht_und_mindestens_min_laenge(self):
+        daten, _ = self._lauf(
+            False,
+            antwort_aenderung={"peak_start": 10.0, "start": 0.0, "end": 26.0, "schnitte": []},
+            transcript=[
+                {"start": 0.0, "end": 3.0, "text": "Anfang"},
+                {"start": 4.0, "end": 9.0, "text": "Aufbau"},
+                {"start": 10.0, "end": 12.0, "text": "Pointe"},
+                {"start": 13.0, "end": 15.0, "text": "Satz eins"},
+                {"start": 15.5, "end": 17.0, "text": "Satz zwei"},
+                {"start": 20.0, "end": 24.0, "text": "Danach"},
+            ],
+            clip_start="0", clip_end="26", dauer=32,
+        )
+        self.assertLessEqual(daten["end_rel"], 18.0)  # peak 10 + MAX_NACHLAUF 8
+        self.assertEqual(daten["end_rel"], 17.0)  # letztes Satzende zwischen 15 und 18
+        self.assertGreaterEqual(daten["laenge"], 10.0)  # MIN_LEN
+        # Wuerde das Kuerzen den Clip unter MIN_LEN druecken, bleibt das Ende stehen.
+        daten, _ = self._lauf(
+            False,
+            antwort_aenderung={"peak_start": 12.0, "start": 11.0, "end": 21.0, "schnitte": []},
+            transcript=[
+                {"start": 0.0, "end": 3.0, "text": "Anfang"},
+                {"start": 11.0, "end": 14.0, "text": "Aufbau"},
+                {"start": 14.5, "end": 16.0, "text": "Pointe"},
+                {"start": 20.0, "end": 21.0, "text": "Ende"},
+            ],
+            clip_start="11", clip_end="21", dauer=22,
+        )
+        self.assertEqual(daten["end_rel"], 21.0)
+        self.assertGreaterEqual(daten["laenge"], 10.0)
 
 
 if __name__ == "__main__":

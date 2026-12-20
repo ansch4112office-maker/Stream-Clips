@@ -11,8 +11,8 @@ Ablauf:
      peak_start werden ausgelassen, nichts wird geraten.
   3. Punktzahl: Rang-Mix aus signale.views (40 %), chat_factor (30 %) und Gemini-score (30 %),
      hoechstens 2 Clips pro Streamer. Weniger als 5 Kandidaten mit Video: heute kein Ranking.
-  4. Video: Platz 2, 4, 5, 3, 1; pro Clip peak_start minus 4 s bis peak_start plus Nachlauf
-     (8 bis 11 s), harte Schnitte mit kurzem Whoosh aus intro.py, Lautheit -14 LUFS.
+  4. Video: Platz 2, 4, 5, 3, 1; pro Clip 3,5 s vor peak_start bis 5 s nach peak_start
+     (insgesamt 8 bis 11 s), harte Schnitte mit kurzem Whoosh aus intro.py, Lautheit -14 LUFS.
   5. Design (ASS-Overlay): dunkler Hintergrund BG_FARBE, Titel "Top 5" oben links, darunter fuenf
      Zeilen mit Nummern und Platzhalter-Balken. Der Kurztitel erscheint beim Start des Clips
      (0,15 s Einblenden) und bleibt. Clip-Box 720x864 an x=180, y=700 mit eigenem Rahmen; die
@@ -53,8 +53,8 @@ RANKING_MIN_CLIPS = 5         # weniger Kandidaten: kein Ranking
 RANKING_REIHENFOLGE = (2, 4, 5, 3, 1)  # Reihenfolge im Video (Platz 1 am Ende)
 
 # ---------- Schnitt ----------
-RANKING_VORLAUF_S = 4.0       # peak_start minus so viele Sekunden
-RANKING_NACHLAUF_S = 6.0      # peak_start plus so viele Sekunden (Nachlauf)
+RANKING_VORLAUF_S = 3.5       # peak_start minus so viele Sekunden
+RANKING_NACHLAUF_S = 5.0      # peak_start plus so viele Sekunden (Nachlauf)
 RANKING_MIN_S = 8.0           # so lang muss jeder Clip im Ranking sein
 RANKING_MAX_S = 11.0          # so lang darf jeder Clip hoechstens sein
 RANKING_GESAMT_MAX_S = 60.0   # Gesamtlaenge hoechstens so lang

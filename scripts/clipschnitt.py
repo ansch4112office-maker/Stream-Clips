@@ -7,7 +7,7 @@ hier gelten unabhaengig davon:
   - kein Schnitt von peak_start - 1,5 s bis peak_start + 3 s
   - kein Schnitt in den letzten 3 s des Clips
   - Schnittgrenzen auf Wortgrenzen bzw. Sprechpausen (Wortzeitstempel, falls vorhanden)
-  - Restlaenge nach den Schnitten mindestens 12 s, sonst werden die Schnitte verworfen
+  - Restlaenge nach den Schnitten mindestens 8 s, sonst werden die Schnitte verworfen
 
 Alle Zeiten sind Sekunden relativ zum Clip (0 = Clipanfang). Der Umschalter SCHNITT ist standardmaessig
 an ("0", "false", "nein", "no" oder "aus" schaltet ihn ab).
@@ -26,7 +26,7 @@ MAX_SCHNITTE = 2        # hoechstens so viele Schnitte je Clip
 PEAK_VOR = 1.5          # Schutz vor dem Hoehepunkt (Sekunden)
 PEAK_NACH = 3.0         # Schutz nach dem Hoehepunkt (Sekunden)
 ENDE_SCHUTZ = 3.0       # die letzten Sekunden des Clips bleiben ungeschnitten
-MIN_REST = 12.0         # so lang muss der Clip nach den Schnitten bleiben
+MIN_REST = 8.0          # so lang muss der Clip nach den Schnitten bleiben
 FADE = 0.06             # Audio-Blende an jeder Schnittstelle (Sekunden)
 
 

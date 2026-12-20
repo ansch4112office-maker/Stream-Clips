@@ -7,7 +7,7 @@ Untertiteln. Beim Wiederholen springt das Video nahtlos in den Hoehepunkt.
 Voraussetzungen fuer den Modus "loop":
   - peak_start vorhanden
   - Clipende minus peak_start zwischen 2,0 und 5,0 s (damit nichts vom Nachlauf verloren geht)
-  - Hauptteil (Clipanfang bis peak_start) mindestens 8 s lang
+  - Hauptteil (Clipanfang bis peak_start) mindestens 5 s lang
 
 Die Aufteilung loop/klassisch waehlt eine stabile Zufallsentscheidung pro Clip (Hash der Clip-ID)
 mit LOOP_ANTEIL (Standard 0,5). Faellt der Loop-Aufbau aus, nimmt finalize.py das klassische Intro
@@ -21,7 +21,7 @@ import subprocess
 LOOP_ANTEIL_STANDARD = 0.5
 LOOP_MIN = 2.0          # so lang muss der Nachlauf mindestens sein
 LOOP_MAX = 5.0          # so lang darf der Nachlauf hoechstens sein
-MIN_HAUPT = 8.0         # so lang muss der Hauptteil (Clipanfang bis peak_start) mindestens sein
+MIN_HAUPT = 5.0         # so lang muss der Hauptteil (Clipanfang bis peak_start) mindestens sein
 SNAP_MAX = 0.5          # peak_start wird hoechstens so weit auf eine Sprechpause gezogen
 PAUSE_MIN = 0.12        # ab dieser Luecke zwischen zwei Woertern gilt es als Sprechpause
 

@@ -6,11 +6,11 @@ Ablauf
 Nutzer schickt VOD-Link und Streamername.
 Nutzer startet in GitHub unter Actions den Workflow "Transkribieren" mit Link und Streamer. Ergebnis landet in data/latest.json.
 data/latest.json lesen. Enthalten sind loud_moments (laute Lautstaerke-Spitzen: jedes 5-Sekunden-Fenster im Vergleich zur Baseline der 10 Minuten davor, nicht zum Median des ganzen VODs, Faktor mindestens 1.6) und transcript (Text mit Zeitstempeln).
-5 bis 10 Clips auswaehlen, jeweils 20 bis 45 Sekunden. Gute Kandidaten:
+5 bis 10 Clips auswaehlen, jeweils 10 bis 45 Sekunden. Gute Kandidaten:
 laute Reaktion plus passender Text im Transkript (Lachen, Schreien, "was?!")
 klare Pointe oder Wendung in wenigen Saetzen
 Moment, der ohne Vorwissen verstaendlich ist
-Start 3 bis 5 Sekunden vor dem Hoehepunkt, Ende kurz nach der Pointe
+Start etwa 6 Sekunden vor dem Hoehepunkt (hoechstens 8 Sekunden), Ende etwa 5 Sekunden nach dem Hoehepunkt (hoechstens 8 Sekunden), nie mitten im Satz
 Ausgabe pro Clip als Tabelle oder Liste:
 Start- und Endzeit (HH:MM:SS)
 Hook fuer die ersten Sekunden
@@ -25,8 +25,8 @@ Die Video-Box ist 1000x1200 an x=40, y=380, mit abgerundeten Ecken (Radius 44). 
 Box-Video: oben Facecam 1000x560, darunter Gameplay 1000x640. Ohne Facecam: unscharfer Hintergrund der Box plus scharfes 16:9-Video mittig. to_split.py/to_vertical.py liefern direkt das 1000x1200-Box-Video.
 Ueberschrift: Montserrat ExtraBold, weiss, linksbuendig x=52, Oberkante y=170, hoechstens 2 Zeilen, hoechstens 960 px breit. Start 76 px, bei Bedarf bis 52 px verkleinern, erst dann mit "…" kuerzen. Normale Gross-/Kleinschreibung. Text = FINAL_HOOK_TEXT, sonst FINAL_TITLE. Die Ueberschrift steht die ganze Zeit auch im Intro und Loop-Intro (karte.py, ASS-Overlay).
 Untertitel sitzen IN der Box (1000x1200): PlayResX 1000, PlayResY 1200, SUB_Y=1000, SUB_SIZE=76, maximale Breite 880. Stil bleibt weiss mit lila Kasten #B26BFF hinter dem gesprochenen Wort.
-Intro: 2,5 s Hoehepunkt im Box-Layout ohne Untertitel, mit Ueberschrift oben und Whoosh an der Naht. Der fruehere weisse Hook-Kasten ist entfernt. Loop-Intro bleibt, nur im neuen Layout.
-Ranking-Short: dunkler Hintergrund, Titel "Top 5" (Montserrat ExtraBold 96 px, weiss, x=56, y=150), Liste ab y=290 mit 78 px Zeilenabstand, Nummern 60 px (Platz 1 gold #FFC700, Plaetze 2-5 grau #9A9A9A), Kurztitel 52 px weiss ab x=146 (max. 894 px). Bis zum Clipstart steht ein grauer Platzhalter-Balken (#2B2B2B, 28 px hoch, Radius 8). Keine Verbindungslinie. Clip-Box 720x864 an x=180, y=700, Radius 32; unter y=1564 bleibt alles frei.
+Intro: 2,5 s Hoehepunkt im Box-Layout ohne Untertitel, mit Ueberschrift oben und Whoosh an der Naht. Der fruehere weisse Hook-Kasten ist entfernt. Loop-Intro bleibt, nur im neuen Layout; es braucht einen Nachlauf von 2 bis 5 Sekunden und einen Hauptteil von mindestens 5 Sekunden.
+Ranking-Short: pro Clip 3,5 s vor und 5 s nach dem Hoehepunkt (insgesamt 8 bis 11 s). Dunkler Hintergrund, Titel "Top 5" (Montserrat ExtraBold 96 px, weiss, x=56, y=150), Liste ab y=290 mit 78 px Zeilenabstand, Nummern 60 px (Platz 1 gold #FFC700, Plaetze 2-5 grau #9A9A9A), Kurztitel 52 px weiss ab x=146 (max. 894 px). Bis zum Clipstart steht ein grauer Platzhalter-Balken (#2B2B2B, 28 px hoch, Radius 8). Keine Verbindungslinie. Clip-Box 720x864 an x=180, y=700, Radius 32; unter y=1564 bleibt alles frei.
 Fuer das Ranking ist <clip>_haupt.mp4 jetzt das volle Box-Video (1000x1200, Untertitel, ohne Intro, ohne Ueberschrift, ohne Hintergrund). Aeltere Hauptteile in 1080x1920 werden ausgelassen; das Ranking pausiert, bis wieder 5 Clips im neuen Format vorliegen.
 Grenzen
 Nur Text und Ton-Daten, keine Bilder. Rein visuelle Momente werden nicht erkannt.

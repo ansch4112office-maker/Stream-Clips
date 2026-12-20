@@ -14,7 +14,7 @@ Ablauf:
      Ueberschrift oben und Whoosh an der Naht; oder als Loop-Intro (Modus "loop"): Intro-Stueck =
      Clip von peak_start bis Clipende, danach Hauptteil von Clipanfang bis genau peak_start. Beim
      Wiederholen springt das Video nahtlos in den Hoehepunkt. Loop nur, wenn peak_start vorhanden
-     ist, Clipende minus peak_start zwischen 2 und 5 s liegt und der Hauptteil mindestens 8 s lang
+     ist, Clipende minus peak_start zwischen 2 und 5 s liegt und der Hauptteil mindestens 5 s lang
      ist; sonst (oder wenn der Loop-Aufbau scheitert) klassisches Intro bzw. kein Intro.
      peak_start wird dafuer hoechstens 0,5 s auf eine Sprechpause oder ein Satzende gezogen.
   5. Whoosh an der Naht Intro -> Hauptteil, beide Teile zusammenfuegen, Ton auf -14 LUFS normalisieren.

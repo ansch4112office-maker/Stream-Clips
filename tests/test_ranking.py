@@ -113,7 +113,7 @@ class RegelTests(unittest.TestCase):
         self.assertEqual(len(ranking.waehle_top5(cs[:4])), 0)
 
     def test_fenster_acht_bis_elf_sekunden(self):
-        self.assertEqual(ranking.clip_fenster(6.0, 12.0), (2.0, 10.0))
+        self.assertEqual(ranking.clip_fenster(6.0, 12.0), (2.5, 8.5))
         start, dauer = ranking.clip_fenster(1.0, 30.0)
         self.assertEqual((start, dauer), (0.0, 8.0))
         start, dauer = ranking.clip_fenster(29.5, 30.0)
