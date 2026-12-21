@@ -1,3 +1,9 @@
+# Streamer, fuer die Clips offiziell erlaubt sind (ein Login pro Zeile, klein geschrieben).
+# Zeilen mit # sind Kommentare und gehoeren nicht zur Liste; das Format bleibt ein Login pro Zeile.
+# Optional pro Streamer eine Kommentarzeile fuer Freigabe-Datum und Art der Freigabe, z. B.:
+#   # trymacs: Freigabe 2026-01-15, Art: Clip-Freigabe per DM
+# Eine Streamer-Freigabe deckt NICHT die Rechte an Hintergrundmusik, fremden Videoausschnitten
+# oder Plattformregeln zu wiederverwendeten Inhalten ab.
 trymacs
 xrohat
 papaplatte

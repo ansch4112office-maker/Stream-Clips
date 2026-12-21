@@ -2,6 +2,7 @@ Stream-Clips
 Regeln
 Nur Streamer, die in streamers.txt stehen (Clips offiziell erlaubt). Steht der Streamer nicht drin: nicht weitermachen, Nutzer darauf hinweisen.
 Streamername und Original-Link immer in die Beschreibung jedes Clips schreiben.
+Rechte: Eine Freigabe in streamers.txt erlaubt Clips des Streamers, aber nicht automatisch alle Inhalte im VOD. Hintergrundmusik, fremde Videoausschnitte (andere Streams, Werbe- oder Spielclips) und Plattformregeln zu wiederverwendeten Inhalten koennen weiterhin Rechte Dritter oder Sperren bedeuten. Bei Musik im Hintergrund darauf hinweisen; im Zweifel Clip nicht veroeffentlichen. Freigabe-Datum und Art koennen als #-Kommentarzeile in streamers.txt stehen.
 Ablauf
 Nutzer schickt VOD-Link und Streamername.
 Nutzer startet in GitHub unter Actions den Workflow "Transkribieren" mit Link und Streamer. Ergebnis landet in data/latest.json.

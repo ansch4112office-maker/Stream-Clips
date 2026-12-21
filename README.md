@@ -2,6 +2,16 @@
 Findet Clips aus Stream-VODs, die möglichst viral gehen
 (noch nicht richtig funktionsfähig).
 
+## Rechte und Freigaben
+In `streamers.txt` stehen nur Streamer, die Clips grundsätzlich erlaubt haben. Ein Login pro Zeile; Freigabe-Datum und Art der Freigabe können als `#`-Kommentarzeile in der Liste notiert werden (das Listenformat bleibt unverändert).
+
+Die Streamer-Freigabe ist **keine** Freigabe für alle Inhalte im VOD. Weiterhin zu beachten:
+- Hintergrundmusik (Songs oder Twitch-/YouTube-Musik im Stream),
+- fremde Videoausschnitte (andere Streams, Werbe- oder Spielclips),
+- Plattformregeln zu wiederverwendeten Inhalten.
+
+Es gibt keine automatische Rechteprüfung. Im Zweifel Clip nicht veröffentlichen oder vorher klären.
+
 ## Layout (Box-Design)
 Alle fertigen Clips und das Ranking-Short nutzen dieselbe Gestaltung (Maße zentral in `scripts/layout.py`):
 
