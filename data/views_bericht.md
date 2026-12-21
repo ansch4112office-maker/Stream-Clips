@@ -1,6 +1,6 @@
-# Views-Auswertung vom 2026-12-20
+# Views-Auswertung vom 2026-12-21
 
-194 Videos ausgewertet, 24 sind juenger als 72 h und fehlen noch.
+203 Videos ausgewertet, 29 sind juenger als 72 h und fehlen noch.
 
 Median: 2 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
 
@@ -8,7 +8,7 @@ Median: 2 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 
 - 2470 Views, 14 Likes: [Hugo und Qoqsik teilen sich eine Spagetti  #twitch #viral #funny #clip](https://youtu.be/-L5zSEjpTEw) (unbekannt)
 - 1835 Views, 20 Likes: [#clips #mrbeast #viral](https://youtu.be/fr4FZeev03k) (unbekannt)
-- 1447 Views, 19 Likes: [Noreax  tötet Tridan im Hugo Manhunt #CraftAttack14 #Noty #Twitchclips #Twitch #Minecraft](https://youtu.be/fjJFpoDnPOg) (unbekannt)
+- 1452 Views, 19 Likes: [Noreax  tötet Tridan im Hugo Manhunt #CraftAttack14 #Noty #Twitchclips #Twitch #Minecraft](https://youtu.be/fjJFpoDnPOg) (unbekannt)
 - 1324 Views, 9 Likes: [Would you win against him? #clips #mrbeast #viral](https://youtu.be/2jgBqMzH4KM) (unbekannt)
 - 1321 Views, 10 Likes: [Wenn nochmal 10 sub Gift kommt!!](https://youtu.be/C3EJ5zmCzfg) (unbekannt)
 - 1090 Views, 16 Likes: [Could you win against him? #clips #mrbeast #viral](https://youtu.be/Q9IL9UVMCIE) (unbekannt)
@@ -34,65 +34,66 @@ Median: 2 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| krokoboss | 7 | 15 | 5.50 |
+| krokoboss | 7 | 16 | 5.50 |
 | clix | 6 | 4 | 2.25 |
-| xrohat | 5 | 3 | 1.17 |
+| xrohat | 6 | 4 | 1.36 |
+| letshugotv | 11 | 4 | 1.00 |
+| montanablack88 | 6 | 1 | 1.00 |
 | jynxzi | 7 | 1 | 1.00 |
-| montanablack88 | 6 | 1 | 0.90 |
-| ohnepixel | 8 | 2 | 0.87 |
-| letshugotv | 9 | 4 | 0.83 |
-| papaplatte | 7 | 2 | 0.80 |
+| ohnepixel | 8 | 2 | 0.82 |
+| papaplatte | 9 | 2 | 0.80 |
 | lacy | 6 | 1 | 0.80 |
-| zarbex | 14 | 1 | 0.71 |
-| trymacs | 7 | 1 | 0.57 |
+| zarbex | 15 | 1 | 0.75 |
+| trymacs | 8 | 2 | 0.70 |
 
 ## Art
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | action | 22 | 2 | 1.55 |
-| reaktion | 82 | 2 | 1.00 |
+| reaktion | 88 | 3 | 1.00 |
+| witz | 6 | 2 | 0.75 |
 
 ## Intro
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| unbekannt (alt) | 194 | 2 | 1.00 |
+| unbekannt (alt) | 203 | 2 | 1.00 |
 
 ## Intro-Modus
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| unbekannt (alt) | 194 | 2 | 1.00 |
+| unbekannt (alt) | 203 | 2 | 1.00 |
 
 ## Laenge
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 36-60 s | 32 | 2 | 1.20 |
-| bis 20 s | 25 | 3 | 1.00 |
-| 21-35 s | 42 | 2 | 1.00 |
-| ueber 60 s | 9 | 1 | 0.80 |
+| 36-60 s | 35 | 2 | 1.20 |
+| bis 20 s | 26 | 4 | 1.04 |
+| ueber 60 s | 11 | 2 | 1.00 |
+| 21-35 s | 44 | 2 | 1.00 |
 
 ## Veroeffentlicht um
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 18-19 Uhr | 21 | 5 | 1.20 |
-| 16-17 Uhr | 27 | 2 | 1.14 |
-| 20-21 Uhr | 29 | 4 | 1.00 |
+| 18-19 Uhr | 23 | 6 | 1.20 |
+| 16-17 Uhr | 29 | 2 | 1.08 |
+| 20-21 Uhr | 31 | 4 | 1.00 |
 | andere | 96 | 1 | 1.00 |
-| 14-15 Uhr | 21 | 1 | 1.00 |
+| 14-15 Uhr | 24 | 1 | 1.00 |
 
 ## Variante
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| v3-ohne-intro | 6 | 6 | 1.50 |
-| v1-titel-hook | 20 | 5 | 1.00 |
+| v3-ohne-intro | 9 | 6 | 1.56 |
+| v1-titel-hook | 20 | 6 | 1.00 |
+| v3-intro | 11 | 3 | 1.00 |
 | v2-intro-box | 29 | 2 | 1.00 |
-| ohne (alt) | 133 | 1 | 1.00 |
-| v3-intro | 6 | 2 | 0.79 |
+| ohne (alt) | 134 | 1 | 1.00 |
 
 ## Welche Bewertung sagt die Views voraus?
 
@@ -100,20 +101,20 @@ Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.
 
 | Merkmal | Zusammenhang | Videos |
 |---|---|---|
-| Zuschauer-Clip-Views | +0.18 | 108 |
-| Note hook | +0.17 | 108 |
-| score | +0.04 | 108 |
-| punkte_clip | +0.00 | 108 |
-| Note emotion | +0.00 | 108 |
-| clips | -0.06 | 108 |
-| Note pointe | -0.08 | 108 |
-| chat_factor | -0.10 | 108 |
-| punkte_laut | -0.10 | 108 |
-| loud_peak | -0.13 | 108 |
-| punkte_chat | -0.14 | 108 |
-| Note verstaendlich | -0.15 | 108 |
-| punkte | -0.23 | 108 |
-| punkte_text | -0.25 | 108 |
+| Zuschauer-Clip-Views | +0.15 | 116 |
+| Note hook | +0.15 | 116 |
+| score | +0.03 | 116 |
+| Note emotion | +0.02 | 116 |
+| punkte_clip | -0.02 | 116 |
+| chat_factor | -0.05 | 116 |
+| Note pointe | -0.06 | 116 |
+| clips | -0.08 | 116 |
+| punkte_laut | -0.09 | 116 |
+| punkte_chat | -0.09 | 116 |
+| Note verstaendlich | -0.11 | 116 |
+| loud_peak | -0.11 | 116 |
+| punkte | -0.18 | 116 |
+| punkte_text | -0.22 | 116 |
 
 ## Ranking
 
