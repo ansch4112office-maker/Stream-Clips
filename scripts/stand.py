@@ -63,6 +63,10 @@ ROW_FIELDS = [
     "vorlauf_s", "nachlauf_s", "hook_text", "titel_roh", "anzeigename", "event",
     "situations_tag", "transkript_anfang",
     "intro_modus", "schnitte", "laenge_vor_schnitt", "laenge_nach_schnitt",
+    # Performance-Daten (Punkt 4): clip_id = "<run_id>/<clip>", veroeffentlicht_at = tatsaechlicher
+    # Veroeffentlichungszeitpunkt (publish_at oder uploaded_at), hook_art, layout, data_quality und
+    # pruefstatus. Aeltere Zeilen haben diese Felder nicht; Leser behandeln das als unbekannt.
+    "clip_id", "veroeffentlicht_at", "hook_art", "layout", "data_quality", "pruefstatus",
 ]
 
 # Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in

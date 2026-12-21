@@ -2,7 +2,12 @@
 
 Aufruf: python scripts/views.py
 
-Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag) und data/views_bericht.md.
+Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag, neue Zeilen mit "abgerufen_at")
+und data/views_bericht.md. Zusaetzlich schreibt es data/views_fenster.jsonl: pro Video und festem
+Zeitfenster (24h, 72h, 7d, jeweils mit Toleranz von einem Tag bis zum naechsten taeglichen Abruf)
+eine Zeile mit video_id, fenster, alter_h, abgerufen_at, views, likes und kommentare. Die Zeilen
+sind ueber video_id mit data/uploads.jsonl verknuepfbar; alte Dateien/Zeilen bleiben gueltig.
+YouTube Analytics (Retention, angesehen vs. weggewischt) ist bewusst NICHT eingebaut.
 Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen. Der Bericht gruppiert getrennt
 nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)"), nach intro_modus
 (loop/klassisch/kein, alte Uploads als "unbekannt (alt)") und nach Laenge. Die taeglichen
@@ -33,7 +38,13 @@ import stand
 
 API = "https://www.googleapis.com/youtube/v3/"
 VIEWS_JSONL = "data/views.jsonl"
+FENSTER_JSONL = "data/views_fenster.jsonl"
 BERICHT = "data/views_bericht.md"
+# Feste Zeitfenster nach Veroeffentlichung (Name, Stunden). Ein taeglicher Lauf trifft ein Fenster,
+# wenn das Video zwischen Zielalter und Zielalter + Toleranz alt ist; aeltere Videos werden nicht
+# nachtraeglich mit erfundenen Zeitfenstern aufgefuellt.
+FENSTER = (("24h", 24.0), ("72h", 72.0), ("7d", 168.0))
+FENSTER_TOLERANZ_H = 24.0
 MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN") or "72")
 MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
 MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
@@ -235,6 +246,52 @@ def longform_bericht(videos, zu_jung=0):
     return out
 
 
+def jsonl_lesen(pfad):
+    """Zeilen einer JSONL-Datei; kaputte Zeilen und fehlende Datei werden toleriert."""
+    rows = []
+    if not os.path.exists(pfad):
+        return rows
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            for z in f:
+                if not z.strip():
+                    continue
+                try:
+                    row = json.loads(z)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        pass
+    return rows
+
+
+def fenster_snapshots(infos, zeitpunkte, jetzt, heute, vorhanden):
+    """Neue Zeitfenster-Zeilen fuer Videos, deren Alter in ein Fenster faellt.
+
+    vorhanden ist die Menge (video_id, fenster) bereits gespeicherter Zeilen; sie wird erweitert.
+    """
+    now_iso = stand.iso_utc(jetzt)
+    neu = []
+    for vid, v in infos.items():
+        pub = zeitpunkte.get(vid)
+        if not pub:
+            continue
+        alter_h = (jetzt - zeit(pub)).total_seconds() / 3600.0
+        for name, stunden in FENSTER:
+            if (vid, name) in vorhanden:
+                continue
+            if stunden <= alter_h <= stunden + FENSTER_TOLERANZ_H:
+                vorhanden.add((vid, name))
+                neu.append({
+                    "video_id": vid, "fenster": name, "alter_h": round(alter_h, 2),
+                    "abgerufen_at": now_iso, "datum": heute,
+                    "views": v["views"], "likes": v["likes"], "kommentare": v["kommentare"],
+                })
+    return neu
+
+
 def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
             longform_videos=None, longform_zu_jung=0):
     out = [f"# Views-Auswertung vom {stand.berlin_today()}", "",
@@ -310,22 +367,28 @@ def main():
 
     jetzt = datetime.now(timezone.utc)
     heute = stand.berlin_today()
-    alt = []
-    if os.path.exists(VIEWS_JSONL):
-        with open(VIEWS_JSONL, encoding="utf-8") as f:
-            for z in f:
-                if not z.strip():
-                    continue
-                try:
-                    alt.append(json.loads(z))
-                except ValueError:
-                    continue
-    alt = [z for z in alt if z.get("datum") != heute]
-    neu = [{"datum": heute, **{k: v[k] for k in ("video_id", "views", "likes", "kommentare")}}
+    now_iso = stand.iso_utc(jetzt)
+    alt = [z for z in jsonl_lesen(VIEWS_JSONL) if z.get("datum") != heute]
+    neu = [{"datum": heute, "abgerufen_at": now_iso,
+            **{k: v[k] for k in ("video_id", "views", "likes", "kommentare")}}
            for v in infos.values()]
     os.makedirs("data", exist_ok=True)
     with open(VIEWS_JSONL, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(z) + "\n" for z in alt + neu)
+
+    # Feste Zeitfenster (24 h, 72 h, 7 Tage): einmal pro Video und Fenster, ueber video_id mit
+    # data/uploads.jsonl verknuepfbar. Veroeffentlichungszeit wie in der Auswertung unten.
+    zeitpunkte = {}
+    for vid, v in infos.items():
+        r = rows.get(vid) or rank_rows.get(vid) or {}
+        zeitpunkte[vid] = veroeffentlichungszeit(v["veroeffentlicht"], r)
+    alt_fenster = jsonl_lesen(FENSTER_JSONL)
+    vorhanden = {(str(z.get("video_id")), str(z.get("fenster")))
+                 for z in alt_fenster if z.get("video_id") and z.get("fenster")}
+    neu_fenster = fenster_snapshots(infos, zeitpunkte, jetzt, heute, vorhanden)
+    if neu_fenster or os.path.exists(FENSTER_JSONL):
+        with open(FENSTER_JSONL, "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(z) + "\n" for z in alt_fenster + neu_fenster)
 
     videos, zu_jung = [], 0
     ranking_videos, ranking_zu_jung = [], 0
@@ -389,7 +452,10 @@ def main():
         f.write(text)
     print(text)
     stand.summary(text)
-    if os.environ.get("GITHUB_ACTIONS") and not stand.commit_push([VIEWS_JSONL, BERICHT], "Views-Auswertung"):
+    pfade = [VIEWS_JSONL, BERICHT]
+    if os.path.exists(FENSTER_JSONL):
+        pfade.append(FENSTER_JSONL)
+    if os.environ.get("GITHUB_ACTIONS") and not stand.commit_push(pfade, "Views-Auswertung"):
         return 1
     return 0
 

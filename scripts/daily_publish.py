@@ -111,6 +111,7 @@ import stand
 import tiktok
 import anzeigenamen
 import titel as titel_regeln
+from pruefstatus import ALLE as PRUEFSTATUS_WERTE, BESTANDEN, NICHT_GEPRUEFT
 from sprachen import erkannter_code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -924,6 +925,14 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
         return stand.STATUS_UNKLAR, None, msg
 
 
+def pruefstatus_aus_meta(meta):
+    """Pruefstatus aus review.json/NAME.json; alte Dateien ohne Feld werden abgeleitet."""
+    wert = str((meta or {}).get("pruefstatus") or "").strip()
+    if wert in PRUEFSTATUS_WERTE:
+        return wert
+    return BESTANDEN if (meta or {}).get("geprueft") is True else NICHT_GEPRUEFT
+
+
 def tiktok_upload(datei, titel, streamer, publish_at="", spiel=""):
     """Laedt die Endfassung zusaetzlich zu TikTok (Zernio) hoch, analog zu youtube_upload.
 
@@ -1130,6 +1139,10 @@ def gruppe(datei):
         if not isinstance(mit_intro, bool):
             mit_intro = intro_gewuenscht(run_id, clip)
         hook_text = str(meta.get("hook_text") or "").strip()
+        hook_art = str(meta.get("hook_art") or "").strip()
+        meta_pruefstatus = pruefstatus_aus_meta(meta)
+        meta_data_quality = meta.get("data_quality") if isinstance(meta.get("data_quality"), dict) else None
+        layout_wert = ""
         intro_angefordert = bool(mit_intro)
         intro_gebaut = False
         intro_modus = "kein"
@@ -1181,6 +1194,7 @@ def gruppe(datei):
                     if intro_angefordert:
                         intro_fehler = str(info.get("intro_fehler") or "")
                     transkript_anfang = str(info.get("transkript_anfang") or "")[:300]
+                    layout_wert = str(info.get("layout") or "").strip()
                 if not intro_angefordert:
                     intro_gebaut = False
                     intro_modus = "kein"
@@ -1231,6 +1245,7 @@ def gruppe(datei):
         zeile = {
             "uploaded_at": None,
             "video_id": None,
+            "clip_id": f"{run_id}/{clip}",
             "streamer": streamer,
             "vod_url": vod_url,
             "title": titel,
@@ -1263,6 +1278,13 @@ def gruppe(datei):
             "schnitte": schnitte,
             "laenge_vor_schnitt": laenge_vor_schnitt,
             "laenge_nach_schnitt": laenge_nach_schnitt,
+            # Performance-Daten (Punkt 3/4): Hook-Art, tatsaechliches Layout, Datenqualitaet,
+            # Pruefstatus und Veroeffentlichungszeitpunkt (wird nach Erfolg gesetzt).
+            "hook_art": hook_art or None,
+            "layout": layout_wert or None,
+            "data_quality": meta_data_quality,
+            "pruefstatus": meta_pruefstatus,
+            "veroeffentlicht_at": None,
         }
         upload_datei = dict(zeile)
         # Arbeitslauf und Artefaktname fuer den Ranking-Job (Hauptteil als Workflow-Artefakt).
@@ -1295,12 +1317,15 @@ def gruppe(datei):
         )
 
         if status == stand.STATUS_HOCHGELADEN:
+            upload_ab = stand.iso_now()
             upload_datei.update({
                 "status": stand.STATUS_FERTIG,
-                "uploaded_at": stand.iso_now(),
+                "uploaded_at": upload_ab,
                 "video_id": video_id,
                 "youtube_id": video_id,
                 "datum": stand.berlin_today(),
+                # Geplant: Slot-Zeit ist die Veroeffentlichung, sonst der Upload-Zeitpunkt.
+                "veroeffentlicht_at": upload_datei.get("publish_at") or upload_ab,
             })
             stand.write_json(up_pfad, upload_datei)
             link = f"https://youtu.be/{video_id}"

@@ -367,6 +367,16 @@ else:
 
 
 # ---------- 3. Untertitel und Hauptteil mit Layout ----------
+def layout_wert(pfad):
+    """Tatsaechliches Layout aus layout.json ("split" mit Facecam, "alt" ohne) oder ""."""
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    return str(d.get("layout") or "").strip() if isinstance(d, dict) else ""
+
+
 def untertitel_bauen(woerter, laenge):
     """Schreibt die .ass aus den Wortzeiten; gibt den Pfad zurueck oder None."""
     if not woerter:
@@ -743,5 +753,6 @@ with open(base + "_info.json", "w", encoding="utf-8") as f:
         "peak_start": None if peak_actual is None else round(float(peak_actual), 2),
         "intro_start": None if intro_start_actual is None else round(float(intro_start_actual), 2),
         "transkript_anfang": transkript_anfang_10s(words),
+        "layout": layout_wert(haupt_layout),
     }, f, ensure_ascii=False)
 print("fertig:", dst)
