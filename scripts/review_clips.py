@@ -98,6 +98,16 @@ VOD_INFO_HINWEIS = (
     f"- Kategorie: {VOD_INFO.get('kategorie') or '(unbekannt)'}"
 )
 TAGS_LISTE = ", ".join(SITUATIONS_TAGS)
+HOOK_ARTEN = ("Frage", "Behauptung", "Cliffhanger", "Beschreibung")
+
+
+def hook_art_wert(wert, hook_text=""):
+    """Normalisierte hook_art (Frage/Behauptung/Cliffhanger/Beschreibung) oder leer."""
+    text = str(wert or "").strip().lower()
+    for art in HOOK_ARTEN:
+        if text == art.lower():
+            return art
+    return "Beschreibung" if str(hook_text or "").strip() else ""
 def _data_quality_aus_env():
     """Datenqualitaet der ersten Runde (CLIP_DATA_QUALITY als JSON) oder {}."""
     roh = os.environ.get("CLIP_DATA_QUALITY", "").strip()
@@ -296,6 +306,15 @@ Eine erste Auswahl hat diesen Ausschnitt vorgeschlagen:
 Die erste Auswahl hat nur das Transkript (und teils Chat-Daten) gesehen und kann falsch liegen.
 Entscheide selbst, nachdem du Bild und Ton wirklich angesehen hast.
 
+BEVOR du Titel und Hook schreibst, beantworte diese Fragen fuer dich intern (nicht als eigenes
+Feld ausgeben):
+1. Was ist das Interessanteste an der Situation?
+2. Was weiss der Zuschauer am Anfang noch nicht?
+3. Was soll erst spaeter aufgeloest werden?
+Nutze diese Antworten fuer Titel und Hook. Der Hook soll Neugier erzeugen statt nur zu beschreiben
+und darf die Pointe bzw. den Ausgang nicht verraten. Der Titel soll neugierig machen, aber ebenfalls
+nichts verraten, was erst spaeter passiert.
+
 WICHTIG ZUM ANFANG: Das Video hat viel Puffer vor dem vorgeschlagenen Start. Der eigentliche Anlass
 kann VOR diesem Start liegen; such ihn auch dort. Der Clip soll etwa {ZIEL_VORLAUF:.0f} Sekunden vor
 peak_start beginnen und hoechstens {MAX_VORLAUF:.0f} Sekunden vor peak_start. Der Aufbau, den ein
@@ -350,9 +369,12 @@ Transkript (Zeiten in Sekunden im Video):
     vorgeschlagene Titel nicht passt oder in einer anderen Sprache ist, schreib einen neuen in
     {TITEL_SPRACHE}. Kein Titel, der etwas verspricht, was nicht kommt.
 - hook_text: ein kurzer Satz in {TITEL_SPRACHE} (der Sprache des VODs), hoechstens 5 bis 6
-  Woerter. Er macht neugierig, verraet aber nicht, wie der Moment ausgeht, und verspricht nichts,
-  was nicht kommt. Er steht spaeter als Ueberschrift ueber der Video-Box (normale
-  Gross-/Kleinschreibung, hoechstens zwei Zeilen).
+  Woerter. Er soll Neugier erzeugen statt nur zu beschreiben, die Pointe und den Ausgang NICHT
+  verraten und nichts versprechen, was nicht kommt. Er steht spaeter als Ueberschrift ueber der
+  Video-Box (normale Gross-/Kleinschreibung, hoechstens zwei Zeilen).
+- hook_art: genau eine Art aus {', '.join(HOOK_ARTEN)}: Frage = neugierige Frage, Behauptung =
+  ueberraschende Aussage, Cliffhanger = bricht mitten in der Spannung ab, Beschreibung = beschreibt
+  die Situation ohne Spoiler. Waehle die Art, die zu deinem hook_text passt.
 - peak_start: Sekunde im Video, in der der Hoehepunkt beginnt (der Ausraster, der Schreck, das
   Lachen, der Treffer). Die Stelle muss in 2,5 Sekunden etwas zeigen, ohne die Aufloesung zu
   verraten. Nicht der Anfang der Vorgeschichte und nicht das Ende der Pointe.
@@ -391,6 +413,7 @@ schema = {
         "situations_tag": {"type": "STRING"},
         "title": {"type": "STRING"},
         "hook_text": {"type": "STRING"},
+        "hook_art": {"type": "STRING"},
         "peak_start": {"type": "NUMBER"},
         "start": {"type": "NUMBER"},
         "end": {"type": "NUMBER"},
@@ -416,7 +439,7 @@ schema = {
     },
     "required": [
         "keep", "score", "kind", "spiel", "event", "situations_tag", "title", "hook_text",
-        "peak_start", "start", "end", "start_langweilig",
+        "hook_art", "peak_start", "start", "end", "start_langweilig",
         "braucht_ueberlaenge", "schnitte", "hook", "verstaendlich", "pointe", "emotion",
         "reason",
     ],
@@ -427,6 +450,7 @@ pruefstatus_wert = NICHT_GEPRUEFT
 slow_start = False
 noten = {}
 hook_text = ""
+hook_art_gewaehlt = ""
 spiel = ""
 event = ""
 situations_tag_gewaehlt = ""
@@ -443,6 +467,7 @@ try:
     kind = str(ans.get("kind", KIND)).strip().lower()
     title = str(ans.get("title") or TITLE).strip() or TITLE
     hook_text = str(ans.get("hook_text") or "").strip()
+    hook_art_gewaehlt = hook_art_wert(ans.get("hook_art"), hook_text)
     spiel = str(ans.get("spiel") or "").strip()
     if spiel.lower() in ("unbekannt", "unklar", "keine", "keins", "n/a", "?", "-"):
         spiel = ""
@@ -489,6 +514,7 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     keep, score, kind, title, reason = False, 0.0, KIND, TITLE, kept_msg
     s, e = plan
     hook_text = ""  # ohne Gemini kein Hook; finalize.py nimmt dann den Titel als Ueberschrift
+    hook_art_gewaehlt = ""
     spiel = ""      # ohne Gemini kein Spiel (nichts raten)
     event = ""
     situations_tag_gewaehlt = ""
@@ -592,6 +618,7 @@ result = {
     "title": title,
     "title_roh": title,
     "hook_text": hook_text,
+    "hook_art": hook_art_gewaehlt,
     "title_vorher": TITLE,
     "reason": reason,
     "start_langweilig": slow_start,

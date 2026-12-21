@@ -221,10 +221,36 @@ class ReviewClipsEndeZuEndeTests(unittest.TestCase):
         self.assertTrue(daten["keep"])
         self.assertTrue(daten["geprueft"])
         self.assertEqual(daten["pruefstatus"], "BESTANDEN")
+        self.assertEqual(daten["hook_art"], "Frage")
         self.assertEqual(len(fake.calls), 1)
         self.assertEqual(geschlafen, [])
         self.assertTrue(os.path.exists(mp4))
         self.assertIn("PRUEFSTATUS BESTANDEN", log)
+        # Prompt fragt intern nach dem Interessantesten, dem Unbekannten und der spaeteren Aufloesung
+        # und verlangt einen Hook ohne Spoiler sowie hook_art im Schema.
+        prompt = fake.calls[0][0][0]["text"]
+        schema = fake.calls[0][1]
+        self.assertIn("Was ist das Interessanteste an der Situation?", prompt)
+        self.assertIn("Was weiss der Zuschauer am Anfang noch nicht?", prompt)
+        self.assertIn("Was soll erst spaeter aufgeloest werden?", prompt)
+        self.assertIn("darf die Pointe bzw. den Ausgang nicht verraten", prompt)
+        for art in ("Frage", "Behauptung", "Cliffhanger", "Beschreibung"):
+            self.assertIn(art, prompt)
+        self.assertIn("hook_art", schema["properties"])
+        self.assertIn("hook_art", schema["required"])
+
+    def test_hook_art_wird_normalisiert_und_fehlt_bei_nicht_geprueft(self):
+        for roh, erwartet in (("frage", "Frage"), ("CLIFFHANGER", "Cliffhanger"),
+                              ("Behauptung", "Behauptung"), ("irgendwas", "Beschreibung"),
+                              ("", "Beschreibung")):
+            with self.subTest(roh=roh):
+                daten, _mp4, _fake, _geschlafen, _log = self._lauf(
+                    lambda n, r=roh: _gueltige_antwort(hook_art=r))
+                self.assertEqual(daten["hook_art"], erwartet)
+        daten, _mp4, _fake, _geschlafen, _log = self._lauf(
+            lambda n: TimeoutError("timeout"))
+        self.assertEqual(daten["hook_art"], "")
+        self.assertEqual(daten["hook_text"], "")
 
     def test_ablehnung_durch_gemini_ist_abgelehnt_und_kein_video(self):
         daten, mp4, fake, geschlafen, log = self._lauf(
