@@ -62,6 +62,10 @@ from beispiele import hinweis
 from gemini import ask, video_part
 from sprachen import erkannter_code, titel_hinweis, titel_sprache
 from titel import SITUATIONS_TAGS, UMLAUTE_HINWEIS, situations_tag
+from pruefstatus import (
+    NICHT_GEPRUEFT, darf_veroeffentlicht_werden, frage_mit_wiederholung, log_status,
+    status_aus_keep,
+)
 import anzeigenamen
 import clipschnitt
 
@@ -406,6 +410,7 @@ schema = {
 }
 
 checked = True
+pruefstatus_wert = NICHT_GEPRUEFT
 slow_start = False
 noten = {}
 hook_text = ""
@@ -415,8 +420,12 @@ situations_tag_gewaehlt = ""
 peak = None
 schnitte_roh = []
 try:
-    # attempts=2: lieber schnell weitermachen als ewig auf Gemini warten
-    ans = ask([{"text": prompt}, video_part(preview)], schema, temperature=0.2, attempts=2)
+    # Zentrale Wiederholung mit Backoff (pruefstatus.frage_mit_wiederholung): API-Fehler,
+    # Timeout, leere oder ungueltige Antworten werden bis zu VERSUCHE Mal probiert.
+    teile = [{"text": prompt}, video_part(preview)]
+    ans, pruef_fehler = frage_mit_wiederholung(ask, teile, schema)
+    if ans is None:
+        raise RuntimeError(pruef_fehler or "Gemini-Pruefung fehlgeschlagen")
     score = float(ans["score"])
     kind = str(ans.get("kind", KIND)).strip().lower()
     title = str(ans.get("title") or TITLE).strip() or TITLE
@@ -453,6 +462,7 @@ try:
     s, e = fit
     s = vorlauf_kuerzen(s, e, peak, seg_starts)
     e = nachlauf_kuerzen(e, peak, seg_ends, s)
+    pruefstatus_wert = status_aus_keep(keep)
 except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     key = os.environ.get("GEMINI_API_KEY")
     msg = f"Pruefung fehlgeschlagen: {ex}"
@@ -460,8 +470,10 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
         msg = msg.replace(key, "***")
     print(msg[:300])
     checked = False
-    kept_msg = "Gemini nicht erreichbar, Zeiten und Titel der ersten Auswahl"
-    keep, score, kind, title, reason = True, 0.0, KIND, TITLE, kept_msg
+    pruefstatus_wert = NICHT_GEPRUEFT
+    kept_msg = "Pruefung fehlgeschlagen (NICHT_GEPRUEFT), Zeiten und Titel der ersten Auswahl"
+    # NICHT_GEPRUEFT wird NIE veroeffentlicht: keep bleibt false, die Metadaten bleiben stehen.
+    keep, score, kind, title, reason = False, 0.0, KIND, TITLE, kept_msg
     s, e = plan
     hook_text = ""  # ohne Gemini kein Hook; finalize.py nimmt dann den Titel als Ueberschrift
     spiel = ""      # ohne Gemini kein Spiel (nichts raten)
@@ -469,6 +481,15 @@ except (Exception, SystemExit) as ex:  # SystemExit kommt aus gemini.ask
     situations_tag_gewaehlt = ""
     peak = None     # ohne Gemini die lauteste Stelle in Introlaenge fuer das Intro
     schnitte_roh = []
+    noten = {}
+
+if checked:
+    log_status(pruefstatus_wert)
+else:
+    log_status(pruefstatus_wert, "Gemini-Pruefung nach Wiederholungen fehlgeschlagen")
+# Sicherheitsnetz: ohne BESTANDEN-Status wird nie ein Clip zum Veroeffentlichen behalten.
+if not darf_veroeffentlicht_werden(pruefstatus_wert):
+    keep = False
 
 intro_start_alt, intro_quelle_alt = intro_punkt(peak, s, e, raw)
 laenge_vor = max(0.0, e - s)
@@ -544,6 +565,7 @@ result = {
     "sprache": LANG_ERKANNT,
     "keep": keep,
     "geprueft": checked,
+    "pruefstatus": pruefstatus_wert,
     "score": score,
     "kind": kind,
     "einzelnoten": noten,
@@ -579,4 +601,4 @@ if keep:
         print(f"geschnitten: {len(schnitte)} Stelle(n), {laenge_vor:.1f} -> {laenge_nach:.1f} s")
     print("zugeschnitten:", out_mp4, f"({laenge_nach:.1f} s)")
 else:
-    print("aussortiert:", title, f"(Score {score:.0f}, Art {kind})")
+    print("aussortiert:", title, f"(Score {score:.0f}, Art {kind}, Status {pruefstatus_wert})")
