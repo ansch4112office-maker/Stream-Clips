@@ -156,12 +156,40 @@ jobs:
           TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
           TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
         run: |
-          python scripts/fetch_chat.py "$VOD_URL" "$START" "$END" chat.json twitch_clips.json
+          python scripts/fetch_chat.py "$VOD_URL" "$START" "$END" chat.json twitch_clips.json chat_status.json
           if [ -s chat.json ] || [ -s twitch_clips.json ]; then
             python scripts/chat_peaks.py data/latest.json chat.json twitch_clips.json
           else
             echo "Kein Chat und keine Zuschauer-Clips, es zaehlen nur Lautstaerke und Transkript."
           fi
+
+      # continue-on-error bleibt: ein Fehler hier stoppt den Lauf nicht, erzeugt aber eine
+      # deutliche Warnung. Die fehlenden Quellen stehen danach als data_quality an jedem Kandidaten
+      # und werden im Ranking nicht als 0 gewertet (Gewichte werden neu normiert).
+      - name: Datenqualitaet melden
+        run: |
+          python - <<'EOF'
+          import json, os
+          status = {}
+          if os.path.exists("chat_status.json"):
+              try:
+                  with open("chat_status.json", encoding="utf-8") as f:
+                      roh = json.load(f)
+                  if isinstance(roh, dict):
+                      status = roh
+              except ValueError:
+                  status = {}
+          if not os.path.exists("chat_status.json"):
+              print("::warning title=Datenqualitaet::chat_status.json fehlt; Chat und Zuschauer-Clips gelten als fehlend (missing).")
+          else:
+              fehlend = [f"{k}={status.get(k) or 'missing'}" for k in ("chat", "viewer_clips")
+                         if (status.get(k) or "missing") != "ok"]
+              if fehlend:
+                  print("::warning title=Datenqualitaet::Datenquellen nicht ok: " + ", ".join(fehlend)
+                        + ". Auswahl und Ranking rechnen mit fehlenden Quellen und normieren die Gewichte neu.")
+              else:
+                  print("Datenqualitaet: chat=ok, viewer_clips=ok")
+          EOF
 
       - name: Kandidaten mit Gemini aussuchen
         id: pick
@@ -175,8 +203,8 @@ jobs:
           TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
           TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
         run: |
-          python scripts/pick_clips.py data/latest.json clips.json
-          echo "clips=$(jq -c '[.clips[] | {name, title, kind, start_sec, end_sec, seg_start, seg_end, seg_start_sec}]' clips.json)" >> "$GITHUB_OUTPUT"
+          python scripts/pick_clips.py data/latest.json clips.json chat_status.json
+          echo "clips=$(jq -c '[.clips[] | {name, title, kind, start_sec, end_sec, seg_start, seg_end, seg_start_sec, data_quality}]' clips.json)" >> "$GITHUB_OUTPUT"
 
       - name: Auswahl und Transkript aufheben (zum Nachschauen und fuer die naechsten Jobs)
         uses: actions/upload-artifact@v4
@@ -363,6 +391,9 @@ jobs:
           CLIP_END_SEC: ${{ matrix.clip.end_sec }}
           CLIP_TITLE: ${{ matrix.clip.title }}
           CLIP_KIND: ${{ matrix.clip.kind }}
+          # Datenqualitaet der ersten Runde (transcript, audio, chat, viewer_clips, vision);
+          # review_clips.py ergaenzt vision (ok/error) und schreibt alles nach review.json.
+          CLIP_DATA_QUALITY: ${{ toJson(matrix.clip.data_quality) }}
         run: |
           python scripts/review_clips.py raw.mp4 auswahl/data/latest.json review.json trimmed.mp4
           echo "keep=$(jq -r .keep review.json)" >> "$GITHUB_OUTPUT"
@@ -396,10 +427,15 @@ jobs:
           mkdir -p fertig
           python scripts/to_split.py trimmed.mp4 "fertig/$CLIP_NAME.mp4" clip_facecam.json
           jq -r .title review.json > "fertig/$CLIP_NAME.txt"
-          # review.json plus das signale-Objekt des passenden Kandidaten aus der ersten Runde.
-          # Haengt das jq an, bleibt die Pruefung selbst unveraendert.
+          # review.json plus das signale-Objekt und die data_quality des passenden Kandidaten aus
+          # der ersten Runde. Fehlende Quellen bleiben als missing/error/disabled stehen; vision
+          # kommt aus der Pruefung (NICHT_GEPRUEFT -> error).
           jq --arg n "$CLIP_NAME" --slurpfile c auswahl/clips.json \
-            '. + {signale: (($c[0].clips[] | select(.name == $n) | .signale) // null)}' \
+            '. as $r
+             | . + {signale: (($c[0].clips[] | select(.name == $n) | .signale) // null)}
+             | . + {data_quality: (((($c[0].clips[] | select(.name == $n) | .data_quality) // {})
+                 + ($r.data_quality // {}))
+                 + {vision: (if ($r.pruefstatus // "") == "NICHT_GEPRUEFT" or ($r.geprueft == false) then "error" else "ok" end)})}' \
             review.json > "fertig/$CLIP_NAME.json"
           cp trimmed.mp4 "fertig/${CLIP_NAME}_src.mp4"
           if [ -s clip_facecam.json ]; then

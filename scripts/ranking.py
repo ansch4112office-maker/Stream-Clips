@@ -47,6 +47,14 @@ FONT_FILE = layout.FONT_FILE
 RANKING_VIEW_GEWICHT = 0.40   # Gewicht signale.views (Twitch-Clip-Views)
 RANKING_CHAT_GEWICHT = 0.30   # Gewicht chat_factor
 RANKING_SCORE_GEWICHT = 0.30  # Gewicht Gemini-score
+# Signal -> Quelle in data_quality. Fehlt eine Quelle (nicht "ok"), wird ihr Gewicht herausgenommen
+# und die uebrigen Gewichte werden pro Kandidat neu normiert. Alte Zeilen ohne data_quality gelten
+# wie bisher als vollstaendig.
+RANKING_QUELLEN = (
+    ("views", "viewer_clips", RANKING_VIEW_GEWICHT, "Zuschauer-Clips"),
+    ("chat_factor", "chat", RANKING_CHAT_GEWICHT, "Chat"),
+    ("score", "vision", RANKING_SCORE_GEWICHT, "Gemini-Score"),
+)
 RANKING_TAGE = 4              # Kandidaten der letzten so vielen Tage
 RANKING_MAX_PRO_STREAMER = 2  # hoechstens so viele Clips pro Streamer
 RANKING_MIN_CLIPS = 5         # weniger Kandidaten: kein Ranking
@@ -183,26 +191,70 @@ def _raenge(werte):
     return r
 
 
+def quelle_status(c, quelle):
+    """Status einer Quelle aus data_quality oder None, wenn die Zeile alt/ohne Angabe ist."""
+    dq = c.get("data_quality")
+    if not isinstance(dq, dict) or quelle not in dq:
+        return None
+    return str(dq.get(quelle) or "").strip().lower()
+
+
+def signal_verfuegbar(c, quelle):
+    """True, wenn das Signal ranken darf: Quelle "ok" oder alte Zeile ohne data_quality."""
+    status = quelle_status(c, quelle)
+    return status is None or status == "ok"
+
+
 def rang_mix(cands):
-    """Rang-Mix aus views (40 %), chat_factor (30 %) und score (30 %). Gibt Kopien mit 'punkte'."""
+    """Rang-Mix aus views (40 %), chat_factor (30 %) und score (30 %). Gibt Kopien mit 'punkte'.
+
+    Fehlt bei einem Kandidaten eine Quelle (data_quality nicht "ok"), wird dieses Signal fuer ihn
+    herausgenommen und die Gewichte seiner uebrigen Signale werden neu normiert. Fehlende Daten
+    werden so weder als 0 noch als schlechter Wert gewertet.
+    """
     n = len(cands)
     if not n:
         return []
     scores = [0.0] * n
-    for feld, gewicht in (("views", RANKING_VIEW_GEWICHT),
-                          ("chat_factor", RANKING_CHAT_GEWICHT),
-                          ("score", RANKING_SCORE_GEWICHT)):
-        werte = [_zahl(c.get(feld)) for c in cands]
+    gewichte = [0.0] * n
+    for feld, quelle, gewicht, _name in RANKING_QUELLEN:
+        idx = [i for i, c in enumerate(cands) if signal_verfuegbar(c, quelle)]
+        if not idx:
+            continue
+        werte = [_zahl(cands[i].get(feld)) for i in idx]
         raenge = _raenge(werte)
-        for i, rang in enumerate(raenge):
-            norm = rang / (n - 1) if n > 1 else 0.0
+        m = len(idx)
+        for k, i in enumerate(idx):
+            norm = raenge[k] / (m - 1) if m > 1 else 0.0
             scores[i] += gewicht * norm
+            gewichte[i] += gewicht
     out = []
-    for c, s in zip(cands, scores):
+    for c, s, g in zip(cands, scores, gewichte):
         kopie = dict(c)
-        kopie["punkte"] = round(s, 6)
+        kopie["punkte"] = round(s / g, 6) if g > 0 else 0.0
         out.append(kopie)
     return out
+
+
+def fehlende_quellen(cands):
+    """Quellen, die nicht bei allen Kandidaten "ok" sind: {quelle: {name, anzahl, gesamt}}."""
+    out = {}
+    for _feld, quelle, _gewicht, name in RANKING_QUELLEN:
+        anzahl = sum(1 for c in cands if not signal_verfuegbar(c, quelle))
+        if anzahl:
+            out[quelle] = {"name": name, "anzahl": anzahl, "gesamt": len(cands)}
+    return out
+
+
+def quellen_warnung(cands):
+    """Deutlicher Warntext fuer Log und Bericht, leer wenn alle Quellen ok sind."""
+    fehlt = fehlende_quellen(cands)
+    if not fehlt:
+        return ""
+    teile = [f"{d['name']} fehlt bei {d['anzahl']} von {d['gesamt']} Kandidaten"
+             for d in fehlt.values()]
+    return ("Ranking mit fehlenden Datenquellen berechnet, Gewichte der uebrigen Signale neu "
+            "normiert: " + "; ".join(teile) + ".")
 
 
 def verwendete_clip_ids(zeilen=None):
@@ -275,6 +327,7 @@ def lade_kandidaten(jetzt=None, uploads=None, verwendet=None):
             "score": _zahl(d.get("score")),
             "views": _zahl(signale.get("views")),
             "chat_factor": _zahl(signale.get("chat_factor")),
+            "data_quality": d.get("data_quality") if isinstance(d.get("data_quality"), dict) else None,
             "haupt_artefakt": str(d.get("haupt_artefakt")),
             "render_run_id": str(d.get("render_run_id")),
         })
@@ -963,6 +1016,9 @@ def main():
 
     cands = lade_kandidaten(jetzt, verwendet=verwendete_clip_ids(zeilen))
     print(f"Ranking {datum}: {len(cands)} Kandidaten der letzten {RANKING_TAGE} Tage.")
+    warnung = quellen_warnung(cands)
+    if warnung:
+        print("WARNUNG:", warnung)
 
     dl_dir = tempfile.mkdtemp(prefix="ranking_clips_")
 
@@ -997,6 +1053,8 @@ def main():
 
     summ = [f"## Ranking {datum}", "", f"- Video: `{ausgabe}` ({medien['dauer']:.1f} s)",
             f"- Titel: {titel_voll}"]
+    if warnung:
+        summ.append(f"- **Warnung:** {warnung}")
     for c in top:
         summ.append(f"- {c['platz']}. {anzeigename_von(c)}: {c['kurztitel']} ({c['clip_id']}, "
                     f"Score {c['punkte']:.2f})")

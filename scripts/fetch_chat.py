@@ -1,6 +1,6 @@
 """Laedt den Chat-Replay eines VODs und (optional) die Zuschauer-Clips dazu.
 
-Aufruf: python scripts/fetch_chat.py VOD_URL START END chat.json twitch_clips.json
+Aufruf: python scripts/fetch_chat.py VOD_URL START END chat.json twitch_clips.json [status.json]
 
 START/END im Format HH:MM:SS, END darf "inf" sein (= bis zum Ende).
 
@@ -9,6 +9,9 @@ Zuschauer-Clips: Twitch-API (kostenlos), nur wenn TWITCH_CLIENT_ID und TWITCH_CL
 sind. Der Streamer kommt aus der Umgebungsvariable STREAMER.
 
 Dieses Skript bricht nie ab. Was nicht klappt, wird im Log gemeldet, die Datei fehlt dann einfach.
+Optional schreibt es status.json mit dem Ergebnis je Quelle (ok / missing / error / disabled),
+z. B. {"chat": "error", "viewer_clips": "disabled"}. pick_clips.py und ranking.py nutzen das
+fuer data_quality, damit fehlende Quellen nicht als 0 gewertet werden.
 """
 import glob
 import json
@@ -23,6 +26,19 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 
 vod_url, start_s, end_s, chat_out, clips_out = sys.argv[1:6]
+status_out = sys.argv[6] if len(sys.argv) > 6 else ""
+status = {"chat": "missing", "viewer_clips": "missing"}
+
+
+def schreibe_status():
+    """Schreibt den Quellen-Status (optional) fuer pick_clips.py auf."""
+    if not status_out:
+        return
+    try:
+        with open(status_out, "w", encoding="utf-8") as f:
+            json.dump(status, f, ensure_ascii=False)
+    except OSError as e:
+        print("Statusdatei nicht geschrieben:", str(e)[:200])
 
 
 def to_sec(t):
@@ -36,6 +52,8 @@ def to_sec(t):
 m = re.search(r"videos/(\d+)", vod_url)
 if not m:
     print("Keine VOD-ID im Link gefunden, kein Chat.")
+    status.update(chat="missing", viewer_clips="missing")
+    schreibe_status()
     sys.exit(0)
 vod_id = m.group(1)
 start, end = to_sec(start_s) or 0, to_sec(end_s)
@@ -67,7 +85,10 @@ def fetch_chat():
         cmd += ["-e", str(end)]
     print("Chat laden:", " ".join(cmd[1:]))
     subprocess.run(cmd, check=True, timeout=40 * 60)
+    if not os.path.exists(chat_out) or os.path.getsize(chat_out) == 0:
+        raise RuntimeError("Chat-Datei fehlt oder ist leer")
     print("Chat geladen:", os.path.getsize(chat_out) // 1024, "KB")
+    status["chat"] = "ok"
 
 
 def api(url, token, cid):
@@ -87,6 +108,7 @@ def fetch_viewer_clips():
     streamer = os.environ.get("STREAMER", "").strip().lower()
     if not (cid and secret and streamer):
         print("Keine Twitch-API-Zugangsdaten, ueberspringe Zuschauer-Clips.")
+        status["viewer_clips"] = "disabled"
         return
     body = urllib.parse.urlencode(
         {"client_id": cid, "client_secret": secret, "grant_type": "client_credentials"}
@@ -128,11 +150,19 @@ def fetch_viewer_clips():
     with open(clips_out, "w", encoding="utf-8") as f:
         json.dump(clips, f)
     print(f"Zuschauer-Clips: {len(clips)} im Ausschnitt")
+    status["viewer_clips"] = "ok"
 
 
-for name, fn in (("Chat", fetch_chat), ("Zuschauer-Clips", fetch_viewer_clips)):
+for name, schluessel, fn in (("Chat", "chat", fetch_chat),
+                             ("Zuschauer-Clips", "viewer_clips", fetch_viewer_clips)):
     try:
         fn()
     except Exception as e:  # noqa: BLE001 - darf nie abbrechen
-        print(f"{name} nicht geladen: {str(e)[:300]}")
+        status[schluessel] = "error"
+        print(f"WARNUNG: {name} nicht geladen: {str(e)[:300]}")
+fehlend = [f"{k}={v}" for k, v in status.items() if v != "ok"]
+if fehlend:
+    print("WARNUNG: Datenqualitaet unvollstaendig: " + ", ".join(fehlend)
+          + " (fehlende Quellen werden spaeter nicht als 0 gewertet).")
+schreibe_status()
 sys.exit(0)

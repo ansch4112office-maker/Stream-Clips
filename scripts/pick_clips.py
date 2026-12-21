@@ -1,6 +1,6 @@
 """Waehlt Clip-Kandidaten aus dem Transkript und den Chat-Spitzen aus (erste Runde).
 
-Aufruf: python scripts/pick_clips.py data/latest.json clips.json
+Aufruf: python scripts/pick_clips.py data/latest.json clips.json [chat_status.json]
 
 Ablauf:
 1. Signale sammeln: laute Stellen (Audio), Chat-Spitzen und Zuschauer-Clips (chat_moments aus
@@ -45,6 +45,7 @@ from titel import UMLAUTE_HINWEIS
 import anzeigenamen
 
 src, dst = sys.argv[1], sys.argv[2]
+STATUS_PFAD = sys.argv[3] if len(sys.argv) > 3 else os.environ.get("CHAT_STATUS_FILE", "chat_status.json")
 MAX_CLIPS = int(os.environ.get("MAX_CLIPS", "15"))
 MIN_FINAL = float(os.environ.get("MIN_FINAL", "4.0"))
 EXTRA_BEFORE = int(os.environ.get("EXTRA_BEFORE_SEC", "45"))
@@ -108,6 +109,67 @@ segs = [x for x in d["transcript"] if x["text"]]
 loud_windows = d["loud_moments"]
 chat = d.get("chat_moments", [])
 top_clips = d.get("top_clip_moments", [])
+
+# ---------- Datenqualitaet je Quelle (fuer Ranking und spaetere Auswertung) ----------
+QUELLEN = ("transcript", "audio", "chat", "viewer_clips", "vision")
+QUELLEN_WERTE = ("ok", "missing", "error", "disabled")
+
+
+def _status_wert(wert, standard="missing"):
+    s = str(wert or "").strip().lower()
+    return s if s in QUELLEN_WERTE else standard
+
+
+def _status_datei(pfad):
+    if not pfad or not os.path.exists(pfad):
+        return {}
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            roh = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return roh if isinstance(roh, dict) else {}
+
+
+def datenqualitaet(latest, status):
+    """Status je Quelle: transcript, audio, chat, viewer_clips, vision (noch ausstehend).
+
+    Alte latest.json ohne chat_status.json fallen auf die Felder chat_info/chat_moments und
+top_clip_moments zurueck. Fehlende Quellen bleiben als missing/error/disabled stehen.
+    """
+    tr = latest.get("transcript")
+    transcript = "ok" if isinstance(tr, list) and len(tr) > 0 else "missing"
+    audio = "ok" if isinstance(latest.get("loud_moments"), list) else "missing"
+    if str(status.get("chat") or "").strip():
+        chat_status = _status_wert(status.get("chat"))
+    elif "chat_info" in latest or "chat_moments" in latest:
+        info = latest.get("chat_info") if isinstance(latest.get("chat_info"), dict) else {}
+        try:
+            nachrichten = int(info.get("messages", 0) or 0)
+        except (TypeError, ValueError):
+            nachrichten = 0
+        chat_status = "ok" if nachrichten > 0 else "missing"
+    else:
+        chat_status = "missing"
+    if str(status.get("viewer_clips") or "").strip():
+        viewer_status = _status_wert(status.get("viewer_clips"))
+    elif "top_clip_moments" in latest:
+        viewer_status = "ok"
+    else:
+        viewer_status = "missing"
+    return {
+        "transcript": transcript, "audio": audio, "chat": chat_status,
+        "viewer_clips": viewer_status, "vision": "missing",
+    }
+
+
+DATA_QUALITY = datenqualitaet(d, _status_datei(STATUS_PFAD))
+_data_text = ", ".join(f"{q}={DATA_QUALITY[q]}" for q in QUELLEN)
+if any(DATA_QUALITY[q] != "ok" for q in ("transcript", "audio", "chat", "viewer_clips")):
+    print("WARNUNG: Datenqualitaet unvollstaendig: " + _data_text
+          + " -> fehlende Quellen zaehlen nicht als 0, Gewichte werden neu normiert.")
+else:
+    print("Datenqualitaet: " + _data_text)
 
 
 def hms(sec):
@@ -530,6 +592,7 @@ def build_cand(start, end, text_score, meta, ver, garantiert=False, ueberlaenge=
         "end_geprueft": bool(ver.get("end_ok", False)),
         "hinweise": list(ver["notes"]),
         "garantiert": garantiert,
+        "data_quality": dict(DATA_QUALITY),
         "final": punkte,
     }
 
@@ -744,6 +807,7 @@ for i, c in enumerate(chosen, 1):
             "reason": c["reason"],
             "braucht_ueberlaenge": c["braucht_ueberlaenge"],
             "garantiert": c["garantiert"],
+            "data_quality": dict(c.get("data_quality") or DATA_QUALITY),
             "start": hms(s),
             "end": hms(e),
             "start_sec": s,

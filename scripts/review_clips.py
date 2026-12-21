@@ -98,6 +98,19 @@ VOD_INFO_HINWEIS = (
     f"- Kategorie: {VOD_INFO.get('kategorie') or '(unbekannt)'}"
 )
 TAGS_LISTE = ", ".join(SITUATIONS_TAGS)
+def _data_quality_aus_env():
+    """Datenqualitaet der ersten Runde (CLIP_DATA_QUALITY als JSON) oder {}."""
+    roh = os.environ.get("CLIP_DATA_QUALITY", "").strip()
+    if not roh:
+        return {}
+    try:
+        wert = json.loads(roh)
+    except ValueError:
+        return {}
+    return wert if isinstance(wert, dict) else {}
+
+
+CLIP_DATA_QUALITY = _data_quality_aus_env()
 MIN_SCORE = float(os.environ.get("REVIEW_MIN", "7"))
 MIN_HOOK = float(os.environ.get("REVIEW_MIN_HOOK", "5"))
 MIN_VERSTAENDLICH = float(os.environ.get("REVIEW_MIN_VERSTAENDLICH", "5"))
@@ -561,11 +574,15 @@ else:
     intro_start = round(max(0.0, min(intro_start_alt, max(0.0, laenge_nach - INTRO_LEN))), 2)
     intro_quelle = intro_quelle_alt
 
+data_quality = dict(CLIP_DATA_QUALITY)
+data_quality["vision"] = "ok" if checked else "error"
+
 result = {
     "sprache": LANG_ERKANNT,
     "keep": keep,
     "geprueft": checked,
     "pruefstatus": pruefstatus_wert,
+    "data_quality": data_quality,
     "score": score,
     "kind": kind,
     "einzelnoten": noten,
