@@ -26,6 +26,14 @@ import views  # noqa: E402
 
 # Montag 21.12.2026 05:00 UTC = 06:00 Berlin. "Gestern" ist Sonntag 20.12.2026.
 JETZT = datetime(2026, 12, 21, 5, 0, tzinfo=timezone.utc)
+
+
+class _FakeDateTime(datetime):
+    """Feste Uhrzeit fuer AblaufTests: Montag 12:00 UTC, eine Stunde vor dem 14-Uhr-Slot Berlin."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 12, 21, 12, 0, tzinfo=tz or timezone.utc)
 MONTAG_AKTUELL = "2026-12-14"     # Woche mit gestern (Faktor 1,0)
 MONTAG_DAVOR = "2026-12-07"       # Faktor 0,85
 MONTAG_VORLETZTE = "2026-11-30"   # Faktor 0,7
@@ -356,6 +364,11 @@ class AblaufTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.old_cwd = os.getcwd()
         os.chdir(self.tmp.name)
+        # longform.main() prueft datetime.now() gegen den Slot; feste Uhrzeit macht den Test
+        # unabhaengig vom echten Kalendertag (sonst z. B. montags nach 12:50 UTC rot).
+        p = mock.patch.object(longform, "datetime", _FakeDateTime)
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
