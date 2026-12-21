@@ -22,8 +22,17 @@ Vorlauf gibt, gilt der Median der ersten LOUD_BASE_MIN Minuten (bei kuerzeren Da
 Datei). Die Baseline ist nie kleiner als die Haelfte des Medians der ganzen Datei und laeuft
 ueber die 15-Minuten-Stuecke hinweg durch.
 
+Optionales Nachverfeinern der ausgewaehlten Kandidaten (nicht des ganzen VODs):
+  python scripts/analyze.py --kandidaten audio.wav data/latest.json clips.json
+  Transkribiert nur die Fenster der Kandidaten aus clips.json (seg_start_sec..seg_end_sec) mit
+  dem Modell aus WHISPER_KANDIDATEN_MODEL und ersetzt transcript/words in latest.json in diesen
+  Fenstern. Ist WHISPER_KANDIDATEN_MODEL leer (Standard), ist der Modus aus und das Skript tut
+  nichts. Der normale Aufruf (audio.wav ausgabe.json) bleibt unveraendert.
+
 Einstellungen ueber Umgebungsvariablen (alle optional):
   WHISPER_MODEL    Modellgroesse, Standard "tiny"
+  WHISPER_KANDIDATEN_MODEL  Modell fuer die Kandidaten-Fenster, Standard leer (= aus). Z. B.
+                   "large-v3-turbo" (dasselbe Modell wie die Untertitel in finalize.py).
   CHUNK_SEC        Laenge eines Stuecks in Sekunden, Standard 900 (wird auf ein Vielfaches von 5 gerundet)
   WHISPER_THREADS  Rechenkerne fuer Whisper, Standard: alle Kerne minus einer (mindestens 1),
                    damit der GitHub-Runner selbst genug Luft hat
@@ -44,6 +53,9 @@ from sprachen import ist_deutscher_streamer
 audio_path, out_path = sys.argv[1], sys.argv[2]
 
 MODEL = os.environ.get("WHISPER_MODEL", "tiny")
+# Optionales grosses Modell fuer die genauere Transkription der ausgewaehlten Kandidaten.
+# Standard leer (= aus), damit GitHub Actions nicht ungeplant laenger laeuft.
+KANDIDATEN_MODELL = os.environ.get("WHISPER_KANDIDATEN_MODEL", "").strip()
 WIN_SEC = 5  # Fensterbreite fuer die Lautstaerke
 CHUNK_SEC = max(WIN_SEC, int(os.environ.get("CHUNK_SEC", "900")) // WIN_SEC * WIN_SEC)
 THREADS = int(os.environ.get("WHISPER_THREADS") or max(1, (os.cpu_count() or 2) - 1))
@@ -117,6 +129,144 @@ def erkenne_sprache(model, w, rate, total):
     log(f"Sprach-Stichproben: {verteilung} -> {sprache}")
     return sprache
 
+
+def _kandidaten_num(x, feld, standard=0.0):
+    try:
+        return float(x.get(feld, standard))
+    except (AttributeError, TypeError, ValueError):
+        return standard
+
+
+def kandidaten_modus(audio_path, latest_path, clips_path, modell_name=None):
+    """Transkribiert nur die Kandidaten-Fenster mit dem grossen Modell und aktualisiert latest.json.
+
+    audio_path beginnt bei offset_sec aus latest.json. Zeitangaben in clips.json
+    (seg_start_sec/seg_end_sec) sind VOD-Sekunden. Gibt 0 zurueck; Fehler werden geloggt, damit
+    der optionale Schritt den Analyze-Job nicht abbricht.
+    """
+    modell_name = KANDIDATEN_MODELL if modell_name is None else modell_name
+    if not modell_name:
+        log("Kandidaten-Transkription aus (WHISPER_KANDIDATEN_MODEL nicht gesetzt, Standard).")
+        return 0
+    try:
+        with open(latest_path, encoding="utf-8") as f:
+            d = json.load(f)
+        with open(clips_path, encoding="utf-8") as f:
+            clips_d = json.load(f)
+    except (OSError, ValueError) as e:
+        log(f"Kandidaten-Transkription: Datei nicht lesbar: {str(e)[:200]}")
+        return 0
+    off = _kandidaten_num(d, "offset_sec", 0.0)
+    w = wave.open(audio_path, "rb")
+    try:
+        rate, channels, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
+        if rate != 16000 or channels != 1 or width != 2:
+            log(f"Kandidaten-Transkription: Audio muss 16 kHz, mono, 16 Bit sein, ist aber "
+                f"{rate} Hz, {channels} Kanal, {width * 8} Bit")
+            return 0
+        total_sec = w.getnframes() / rate if rate else 0.0
+        lang = str(d.get("language") or "").strip().lower()
+        language = None if lang in ("", "unbekannt", "unknown", "auto", "none", "null") else lang
+        streamer_login = os.environ.get("STREAMER", "").strip().lower()
+        if streamer_login and ist_deutscher_streamer(streamer_login):
+            language = "de"
+        fenster = []
+        for c in clips_d.get("clips", []) or []:
+            if not isinstance(c, dict):
+                continue
+            ss = c.get("seg_start_sec", c.get("start_sec"))
+            se = c.get("seg_end_sec", c.get("end_sec"))
+            try:
+                ls, le = max(0.0, float(ss) - off), min(total_sec, float(se) - off)
+            except (TypeError, ValueError):
+                continue
+            if le - ls >= 1.0:
+                fenster.append((ls, le))
+        fenster.sort()
+        zusammen = []
+        for ls, le in fenster:
+            if zusammen and ls <= zusammen[-1][1]:
+                zusammen[-1] = (zusammen[-1][0], max(zusammen[-1][1], le))
+            else:
+                zusammen.append((ls, le))
+        if not zusammen:
+            log("Kandidaten-Transkription: keine brauchbaren Kandidaten-Fenster in clips.json.")
+            return 0
+        log(f"Kandidaten-Transkription: {len(zusammen)} Fenster, Modell '{modell_name}', {THREADS} Threads")
+        try:
+            model = WhisperModel(modell_name, device="cpu", compute_type="int8", cpu_threads=THREADS)
+        except Exception as e:  # noqa: BLE001 - optionaler Schritt darf nicht abbrechen
+            log(f"Kandidaten-Transkription: Modell '{modell_name}' nicht ladbar: {str(e)[:200]}")
+            return 0
+        neue_segmente, neue_woerter = [], []
+        gesamt_audio, t_gesamt = 0.0, time.time()
+        for nr, (ls, le) in enumerate(zusammen, 1):
+            t_k = time.time()
+            frames = int(round((le - ls) * rate))
+            w.setpos(int(round(ls * rate)))
+            pcm = np.frombuffer(w.readframes(frames), dtype=np.int16)
+            if pcm.size == 0:
+                continue
+            samples = pcm.astype(np.float32) / 32768.0
+            try:
+                segments, _info = model.transcribe(
+                    samples, vad_filter=True, language=language, word_timestamps=True,
+                    condition_on_previous_text=False,
+                )
+                seg_liste, wort_liste = [], []
+                for s in segments:
+                    text = s.text.strip()
+                    if not text:
+                        continue
+                    seg_liste.append({"start": round(off + ls + s.start, 1),
+                                      "end": round(off + ls + s.end, 1), "text": text})
+                    for wd in s.words or []:
+                        tw = wd.word.strip()
+                        if tw:
+                            wort_liste.append({"word": tw,
+                                               "start": round(off + ls + wd.start, 2),
+                                               "end": round(off + ls + wd.end, 2)})
+            except Exception as e:  # noqa: BLE001 - alter Stand bleibt fuer dieses Fenster
+                log(f"Kandidat {nr}/{len(zusammen)} fehlgeschlagen, alter Transkript-Stand bleibt: "
+                    f"{str(e)[:200]}")
+                continue
+            abs_s, abs_e = off + ls, off + le
+            d["transcript"] = [x for x in d.get("transcript", []) or []
+                               if not (_kandidaten_num(x, "start") < abs_e
+                                       and _kandidaten_num(x, "end") > abs_s)]
+            d["words"] = [x for x in d.get("words", []) or []
+                          if not (_kandidaten_num(x, "start") < abs_e
+                                  and _kandidaten_num(x, "end") > abs_s)]
+            neue_segmente.extend(seg_liste)
+            neue_woerter.extend(wort_liste)
+            dauer = le - ls
+            gesamt_audio += dauer
+            dt = time.time() - t_k
+            log(f"Kandidat {nr}/{len(zusammen)}: {dauer:.1f} s Audio in {dt:.1f} s "
+                f"({(dt / dauer if dauer > 0 else 0.0):.2f} s pro Audio-Sekunde)")
+        d["transcript"] = sorted((d.get("transcript", []) or []) + neue_segmente,
+                                  key=lambda x: _kandidaten_num(x, "start"))
+        d["words"] = sorted((d.get("words", []) or []) + neue_woerter,
+                             key=lambda x: _kandidaten_num(x, "start"))
+        d["kandidaten_transkript"] = {
+            "modell": modell_name, "fenster": len(zusammen),
+            "audio_s": round(gesamt_audio, 1), "dauer_s": round(time.time() - t_gesamt, 1),
+        }
+        with open(latest_path, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        log(f"Kandidaten-Transkription fertig: {len(neue_segmente)} Segmente, {len(neue_woerter)} "
+            f"Woerter, {gesamt_audio:.1f} s Audio in {time.time() - t_gesamt:.1f} s")
+        return 0
+    finally:
+        w.close()
+
+
+# Optionaler Kandidaten-Modus: laeuft nur mit WHISPER_KANDIDATEN_MODEL (Standard aus).
+if len(sys.argv) >= 2 and sys.argv[1] == "--kandidaten":
+    if len(sys.argv) < 5:
+        log("Aufruf: python scripts/analyze.py --kandidaten audio.wav latest.json clips.json")
+        sys.exit(2)
+    sys.exit(kandidaten_modus(sys.argv[2], sys.argv[3], sys.argv[4]))
 
 t0 = time.time()
 
