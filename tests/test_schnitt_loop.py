@@ -27,6 +27,11 @@ import loopintro  # noqa: E402
 
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
+try:  # pytest-Marker fuer langsame Tests; mit unittest bleibt alles normal lauffaehig
+    import pytest
+    slow = pytest.mark.slow
+except ImportError:  # pragma: no cover
+    slow = lambda f: f
 
 
 def probe_dauer(pfad):
@@ -186,6 +191,7 @@ class LoopIntroTests(unittest.TestCase):
         self.assertEqual(loopintro.snap_peak(9.6, woerter, 14.0), 10.0)
 
 
+@slow
 @unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe nicht im PATH")
 class FfmpegTests(unittest.TestCase):
     def setUp(self):
@@ -257,6 +263,7 @@ class WhisperModel:
     return lib
 
 
+@slow
 @unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe nicht im PATH")
 class FinalizeLoopTests(unittest.TestCase):
     def setUp(self):
@@ -394,6 +401,7 @@ with open(sys.argv[-1], "wb") as f:
         self.assertEqual(info2["intro_modus"], "klassisch")
 
 
+@slow
 @unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe nicht im PATH")
 class ReviewSchnittTests(unittest.TestCase):
     def setUp(self):

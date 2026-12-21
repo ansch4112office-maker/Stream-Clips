@@ -30,6 +30,11 @@ import ranking  # noqa: E402
 
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
+try:  # pytest-Marker fuer langsame Tests; mit unittest bleibt alles normal lauffaehig
+    import pytest
+    slow = pytest.mark.slow
+except ImportError:  # pragma: no cover
+    slow = lambda f: f
 try:
     from PIL import Image
 except ImportError:  # pragma: no cover - Pillow fehlt
@@ -101,6 +106,7 @@ class UeberschriftTests(unittest.TestCase):
         self.assertEqual(zeilen, ["Das wird heute laut"])
         self.assertNotEqual(zeilen[0], zeilen[0].upper())
 
+    @slow
     def test_lange_texte_hoechstens_zwei_zeilen_und_960_breit(self):
         texte = [
             "Ein langer Hook Titel der in zwei Zeilen umbrechen soll",
@@ -121,6 +127,7 @@ class UeberschriftTests(unittest.TestCase):
                     self.assertLessEqual(layout.text_breite(zeile, groesse), 960)
                     self.assertTrue(zeile)
 
+    @slow
     def test_zu_langer_text_wird_nur_als_notloesung_gekuerzt(self):
         lang = "Ein sehr langer Text " * 12
         groesse, zeilen = layout.kopfzeile_layout(lang)
@@ -179,6 +186,7 @@ class RahmenTests(unittest.TestCase):
             self.assertEqual(bild.getpixel((540, 1800)), bg)
 
 
+@slow
 @unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe fehlen")
 class RankingFormatTests(unittest.TestCase):
     def _video(self, pfad, breite, hoehe):
@@ -222,6 +230,7 @@ class RankingFormatTests(unittest.TestCase):
         self.assertEqual(len(gewaehlt), 5)
 
 
+@slow
 @unittest.skipUnless(FFMPEG and FFPROBE and Image is not None,
                      "ffmpeg/ffprobe/Pillow fehlen")
 class DesignBoxFfmpegTests(unittest.TestCase):

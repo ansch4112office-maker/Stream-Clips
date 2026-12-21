@@ -32,6 +32,11 @@ from datetime import datetime as _dt  # noqa: E402
 
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
+try:  # pytest-Marker fuer langsame Tests; mit unittest bleibt alles normal lauffaehig
+    import pytest
+    slow = pytest.mark.slow
+except ImportError:  # pragma: no cover
+    slow = lambda f: f
 
 
 def _fake_finalize_tools(tmp):
@@ -412,6 +417,7 @@ class HauptteilDateinameTests(unittest.TestCase):
             self.assertTrue(os.path.exists(pfad))
 
 
+@slow
 @unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe fehlen")
 class VideoTests(unittest.TestCase):
     def test_ranking_video_mit_ffmpeg_und_vorschaubildern(self):
