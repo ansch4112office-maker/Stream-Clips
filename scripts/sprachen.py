@@ -179,10 +179,19 @@ def streamer_liste():
 
 
 def ist_deutscher_streamer(login):
-    """True, wenn der Login in streamers.txt steht (die Liste der deutschen Streamer des Kanals).
+    """True, wenn der Login in streamers.txt steht und auf dem Hauptkanal laeuft.
 
-    Fuer diese Streamer wird die VOD-Sprache Deutsch festgelegt, auch wenn die Stichproben von
-    Whisper etwas anderes raten (etwa englisches Spiel-Audio).
+    streamers.txt enthaelt alle erlaubten Streamer beider Kanaele. Als deutsch gelten nur
+    Streamer, die laut kanaele.json dem Standardkanal („haupt“) zugeordnet sind. Fuer sie wird
+    die VOD-Sprache Deutsch festgelegt, auch wenn die Stichproben von Whisper etwas anderes
+    raten (etwa englisches Spiel-Audio). Streamer anderer Kanaele (z. B. englische NA-Streamer
+    auf „astreamer“) werden nicht auf Deutsch gezwungen.
     """
     login = str(login or "").strip().lower()
-    return bool(login) and login in streamer_liste()
+    if not login or login not in streamer_liste():
+        return False
+    try:
+        import kanaele
+        return kanaele.kanal_fuer(login) == kanaele.standard()
+    except Exception:  # noqa: BLE001 - ohne Kanal-Konfiguration wie bisher behandeln
+        return True

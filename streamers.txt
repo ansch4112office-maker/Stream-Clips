@@ -23,3 +23,20 @@ honeypuu
 elquaria
 rosemondy
 schradin
+# NA-Streamer (Kanal "astreamer" laut kanaele.json, englische VODs)
+kaicenat
+ninja
+xqc
+jynxzi
+tfue
+shroud
+caseoh_
+pokimane
+sodapoppin
+clix
+timthetatman
+sypherpk
+myth
+nickmercs
+ishowspeed
+ohnepixel
