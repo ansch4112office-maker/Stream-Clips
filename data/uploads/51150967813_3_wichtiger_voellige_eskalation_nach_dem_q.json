@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-22T21:02:18+00:00",
+ "video_id": "jiH-ElG55pg",
  "clip_id": "51150967813/3_wichtiger_voellige_eskalation_nach_dem_q",
  "streamer": "wichtiger",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-23T13:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-22",
- "youtube_id": null,
+ "youtube_id": "jiH-ElG55pg",
  "run_id": 51150967813,
  "clip": "3_wichtiger_voellige_eskalation_nach_dem_q",
  "vod_id": "v2965937331",
