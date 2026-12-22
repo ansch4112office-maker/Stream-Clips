@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-22T08:39:56+00:00",
+ "video_id": "FY3xDOkbc9I",
  "clip_id": "51001000716/1_hugo_zuschauer_highlight",
  "streamer": "letshugotv",
  "vod_url": "https://www.twitch.tv/videos/2965123889",
@@ -67,10 +67,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-22T13:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-22",
- "youtube_id": null,
+ "youtube_id": "FY3xDOkbc9I",
  "run_id": 51001000716,
  "clip": "1_hugo_zuschauer_highlight",
  "vod_id": "v2965123889",
