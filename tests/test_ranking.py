@@ -684,6 +684,43 @@ class AblaufTests(unittest.TestCase):
             finally:
                 os.chdir(alt)
 
+    def test_views_zaehlt_kanal_videos_ohne_zuordnung_getrennt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            alt = os.getcwd()
+            os.chdir(tmp)
+            try:
+                os.makedirs("data/uploads", exist_ok=True)
+                alt_zeit = stand.iso_utc(datetime.now(timezone.utc) - timedelta(days=4))
+                with open("data/uploads.jsonl", "w", encoding="utf-8") as f:
+                    f.write(json.dumps({"video_id": "NORMAL1", "streamer": "anna", "kind": "clip",
+                                        "variante": "v4-klassisch-schnitt", "intro_gebaut": True,
+                                        "intro_modus": "klassisch", "laenge": 20,
+                                        "score": 60, "signale": {"views": 100},
+                                        "publish_at": ""}) + "\n")
+                infos = {
+                    "NORMAL1": {"video_id": "NORMAL1", "kanal": "K", "titel": "Normaler Clip",
+                                "veroeffentlicht": alt_zeit, "views": 100, "likes": 5,
+                                "kommentare": 1},
+                    "FREMD1": {"video_id": "FREMD1", "kanal": "K", "titel": "Fremdes Kanalvideo",
+                               "veroeffentlicht": alt_zeit, "views": 9999, "likes": 500,
+                               "kommentare": 50},
+                }
+                with mock.patch.dict(os.environ, {"YT_API_KEY": "x"}, clear=False), \
+                        mock.patch.object(views, "video_infos", lambda ids: {i: infos[i] for i in ids}), \
+                        mock.patch.object(views, "kanal_videos", lambda k: ["FREMD1"]), \
+                        mock.patch.object(views.stand, "commit_push", lambda *a, **k: True):
+                    rc = views.main()
+                self.assertEqual(rc, 0)
+                with open("data/views_bericht.md", encoding="utf-8") as f:
+                    text = f.read()
+                self.assertIn("1 Videos ausgewertet", text)
+                self.assertIn("1 Kanal-Videos ohne Eintrag", text)
+                self.assertNotIn("FREMD1", text)
+                self.assertNotIn("9999 Views", text)
+                self.assertIn("Median: 100 Views", text)
+            finally:
+                os.chdir(alt)
+
     def test_youtube_upload_nutzt_fertige_ranking_texte(self):
         erfasst = {}
 

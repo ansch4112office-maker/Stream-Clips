@@ -13,6 +13,8 @@ nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)"), nach int
 (loop/klassisch/kein, alte Uploads als "unbekannt (alt)") und nach Laenge. Die taeglichen
 Ranking-Shorts aus data/ranking.jsonl und die woechentlichen Longform-Videos (variante
 "longform" in data/uploads.jsonl) werden getrennt in "Ranking" und "Longform" ausgewertet.
+Ausgewertet werden nur Videos mit Eintrag in data/uploads.jsonl, data/ranking.jsonl oder
+data/longform.jsonl. Kanal-Videos ohne Zuordnung werden im Bericht nur gezaehlt.
 
 Als Veroeffentlichungszeit gilt publish_at aus data/uploads.jsonl, sonst snippet.publishedAt.
 Laut YouTube-Doku ist publishedAt die Zeit, zu der das Video veroeffentlicht wurde; bei einem
@@ -293,9 +295,12 @@ def fenster_snapshots(infos, zeitpunkte, jetzt, heute, vorhanden):
 
 
 def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
-            longform_videos=None, longform_zu_jung=0):
+            longform_videos=None, longform_zu_jung=0, ohne_zuordnung=0):
     out = [f"# Views-Auswertung vom {stand.berlin_today()}", "",
            f"{len(videos)} Videos ausgewertet, {zu_jung} sind juenger als {MIN_ALTER:.0f} h und fehlen noch."]
+    if ohne_zuordnung:
+        out.append(f"{ohne_zuordnung} Kanal-Videos ohne Eintrag in data/uploads.jsonl, "
+                   "data/ranking.jsonl oder data/longform.jsonl sind nicht gezaehlt.")
     if not videos:
         out += ranking_bericht(ranking_videos or [], ranking_zu_jung)
         out += longform_bericht(longform_videos or [], longform_zu_jung)
@@ -393,7 +398,13 @@ def main():
     videos, zu_jung = [], 0
     ranking_videos, ranking_zu_jung = [], 0
     longform_videos, longform_zu_jung = [], 0
+    ohne_zuordnung = 0
     for vid, v in infos.items():
+        if vid not in rows and vid not in rank_rows and vid not in lang_rows:
+            # Kanal-Video ohne Eintrag in uploads/ranking/longform: keine Daten zur Zuordnung
+            # (Streamer, Variante, Intro usw.), deshalb nur zaehlen und nicht auswerten.
+            ohne_zuordnung += 1
+            continue
         r = rows.get(vid) or rank_rows.get(vid) or {}
         ist_ranking = vid in rank_rows or r.get("kind") == "ranking"
         ist_longform = (not ist_ranking) and (
@@ -447,7 +458,7 @@ def main():
                                      "signale", "intro_gebaut", "intro_modus")},
         })
     text = bericht(videos, zu_jung, ranking_videos, ranking_zu_jung,
-                   longform_videos, longform_zu_jung)
+                   longform_videos, longform_zu_jung, ohne_zuordnung)
     with open(BERICHT, "w", encoding="utf-8") as f:
         f.write(text)
     print(text)
