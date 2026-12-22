@@ -601,7 +601,7 @@ class AblaufTests(unittest.TestCase):
                                           c.update(_video_pfad="/tmp/x_haupt.mp4") or True), \
                         mock.patch.object(ranking, "baue_video", fake_baue), \
                         mock.patch.object(ranking.stand, "commit_push", lambda *a, **k: True), \
-                        mock.patch.object(ranking.stand, "summary"), \
+                        mock.patch.object(ranking.stand, "summary") as summary_mock, \
                         mock.patch.object(ranking.daily_publish, "youtube_upload", upload):
                     rc = ranking.main()
                 self.assertEqual(rc, 0)
@@ -631,6 +631,9 @@ class AblaufTests(unittest.TestCase):
                 self.assertEqual(zustand["video_id"], "YT123")
                 self.assertEqual(zustand["kind"], "ranking")
                 self.assertEqual(zustand["variante"], "ranking-top5")
+                self.assertNotIn("tiktok_status", zustand)
+                summ_text = summary_mock.call_args[0][0]
+                self.assertIn("- TikTok: uebersprungen (ZERNIO_API_KEY fehlt)", summ_text)
             finally:
                 os.chdir(alt)
 
@@ -721,6 +724,103 @@ class AblaufTests(unittest.TestCase):
                 self.assertIn("Median: 100 Views", text)
             finally:
                 os.chdir(alt)
+
+    def test_tiktok_nach_youtube_nutzt_gleichen_slot_und_kanal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = os.path.join(tmp, "2026-12-22_astreamer.json")
+            datei = os.path.join(tmp, "ranking.mp4")
+            with open(datei, "wb") as f:
+                f.write(b"video")
+            zustand = {"datum": "2026-12-22", "kanal": "astreamer", "status": "fertig",
+                       "video_id": "YT1", "publish_at": "2026-12-22T19:00:00Z"}
+            stand.write_json(pfad, zustand)
+            pushes = []
+
+            def fake_push(pfade, msg, *a, **k):
+                pushes.append((list(pfade), msg))
+                if "vormerken" in msg:
+                    self.assertEqual(stand.read_json(pfad, {}).get("tiktok_status"), "laeuft")
+                return True
+
+            tt = mock.Mock(return_value=("hochgeladen", "TT-1", ""))
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}, clear=False), \
+                    mock.patch.object(ranking.stand, "testlauf", lambda: False), \
+                    mock.patch.object(ranking.stand, "commit_push", fake_push), \
+                    mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
+                tr = ranking.tiktok_nach_youtube(pfad, zustand, datei, "Top 5 Clips",
+                                                 "2026-12-22T19:00:00Z", "astreamer",
+                                                 datum="2026-12-22")
+            self.assertEqual(tr["tiktok_status"], "fertig")
+            self.assertEqual(tr["tiktok_id"], "TT-1")
+            self.assertTrue(tr["datei_geaendert"])
+            self.assertEqual(tt.call_args.kwargs.get("kanal"), "astreamer")
+            self.assertEqual(tt.call_args.args[3], "2026-12-22T19:00:00Z")
+            self.assertEqual(pushes[0], ([pfad], "Ranking TikTok vormerken: 2026-12-22"))
+            d = stand.read_json(pfad, {})
+            self.assertEqual(d["status"], "fertig")
+            self.assertEqual(d["video_id"], "YT1")
+            self.assertEqual(d["tiktok_status"], "fertig")
+            self.assertEqual(d["tiktok_post_id"], "TT-1")
+
+    def test_tiktok_laeuft_wird_nicht_erneut_gepostet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = os.path.join(tmp, "2026-12-22.json")
+            datei = os.path.join(tmp, "ranking.mp4")
+            with open(datei, "wb") as f:
+                f.write(b"video")
+            stand.write_json(pfad, {"datum": "2026-12-22", "status": "fertig", "video_id": "YT1",
+                                    "tiktok_status": "laeuft"})
+            tt = mock.Mock()
+            push = mock.Mock(return_value=True)
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}, clear=False), \
+                    mock.patch.object(ranking.stand, "testlauf", lambda: False), \
+                    mock.patch.object(ranking.stand, "commit_push", push), \
+                    mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
+                tr = ranking.tiktok_nach_youtube(pfad, {}, datei, "Top 5 Clips",
+                                                 "2026-12-22T19:00:00Z", "haupt")
+            self.assertEqual(tr["tiktok_status"], "laeuft")
+            self.assertFalse(tr["datei_geaendert"])
+            self.assertFalse(tt.called)
+            self.assertFalse(push.called)
+
+    def test_tiktok_fehler_aendert_youtube_status_nicht(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = os.path.join(tmp, "2026-12-22.json")
+            datei = os.path.join(tmp, "ranking.mp4")
+            with open(datei, "wb") as f:
+                f.write(b"video")
+            stand.write_json(pfad, {"datum": "2026-12-22", "status": "fertig",
+                                    "video_id": "YT1"})
+            tt = mock.Mock(return_value=("auth", None, "ZERNIO_API_KEY fehlt"))
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}, clear=False), \
+                    mock.patch.object(ranking.stand, "testlauf", lambda: False), \
+                    mock.patch.object(ranking.stand, "commit_push", lambda *a, **k: True), \
+                    mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
+                tr = ranking.tiktok_nach_youtube(pfad, {}, datei, "Top 5 Clips",
+                                                 "2026-12-22T19:00:00Z", "haupt")
+            self.assertEqual(tr["tiktok_status"], "auth")
+            self.assertTrue(tr["datei_geaendert"])
+            d = stand.read_json(pfad, {})
+            self.assertEqual(d["status"], "fertig")
+            self.assertEqual(d["video_id"], "YT1")
+            self.assertEqual(d["tiktok_status"], "auth")
+
+    def test_tiktok_ohne_key_wird_uebersprungen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = os.path.join(tmp, "2026-12-22.json")
+            datei = os.path.join(tmp, "ranking.mp4")
+            with open(datei, "wb") as f:
+                f.write(b"video")
+            stand.write_json(pfad, {"datum": "2026-12-22", "status": "fertig", "video_id": "YT1"})
+            tt = mock.Mock()
+            with mock.patch.dict(os.environ, {}, clear=True), \
+                    mock.patch.object(ranking.stand, "testlauf", lambda: False), \
+                    mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
+                tr = ranking.tiktok_nach_youtube(pfad, {}, datei, "Top 5 Clips",
+                                                 "2026-12-22T19:00:00Z", "haupt")
+            self.assertEqual(tr["tiktok_status"], "uebersprungen")
+            self.assertFalse(tt.called)
+            self.assertNotIn("tiktok_status", stand.read_json(pfad, {}))
 
     def test_youtube_upload_nutzt_fertige_ranking_texte(self):
         erfasst = {}

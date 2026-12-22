@@ -18,11 +18,14 @@ Ablauf:
      (0,15 s Einblenden) und bleibt. Clip-Box 720x864 an x=180, y=700 mit eigenem Rahmen; die
      Untertitel stecken schon im 1000x1200-Box-Video. Nur dieses Format ist als Hauptteil gueltig.
   6. Upload ueber daily_publish.youtube_upload (gleiche Quota-, Token- und Slot-Logik), eigener Slot
-     um 20 Uhr Europe/Berlin. Daten in data/ranking.jsonl. Zusaetzlich zwei Vorschaubilder (PNG).
+     um 20 Uhr Europe/Berlin. Danach geht dasselbe Video zusaetzlich auf TikTok (Zernio) mit
+     demselben 20-Uhr-Slot und dem TikTok-Konto des Kanals, wie bei normalen Clips. Daten in
+     data/ranking.jsonl, TikTok-Status in der Statusdatei. Zusaetzlich zwei Vorschaubilder (PNG).
 
-Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GH_TOKEN (Artefakte holen),
-GEMINI_API_KEY (optional, ein Textaufruf fuer die Kurztitel), TESTLAUF, MAX_UPLOADS (Standard 10),
-PRIVACY (Standard public).
+Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN (bzw. die Variablennamen des
+Kanals aus kanaele.json), ZERNIO_API_KEY, ZERNIO_TIKTOK_ACCOUNT_ID(_2), GH_TOKEN (Artefakte holen),
+GEMINI_API_KEY (optional, ein Textaufruf fuer die Kurztitel), KANAL, TESTLAUF, MAX_UPLOADS
+(Standard 10), PRIVACY (Standard public).
 """
 import json
 import math
@@ -38,6 +41,7 @@ import daily_publish
 import kanaele
 import layout
 import stand
+import tiktok
 import titel as titel_regeln
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -983,6 +987,74 @@ def _summary(text):
     print(text)
 
 
+def tiktok_nach_youtube(rank_pfad, zustand, datei, titel, slot, kanal, datum=""):
+    """TikTok-Schritt direkt nach dem erfolgreichen YouTube-Upload des Rankings.
+
+    Plant dasselbe Video auf demselben 20-Uhr-Slot auf dem TikTok-Konto des Kanals. Schreibt vor
+    dem Post "tiktok_status": "laeuft" in die Statusdatei und pusht sie; klappt der Push nicht,
+    wird nicht gepostet. Steht schon "laeuft" oder "fertig" drin, wird nie erneut gepostet.
+    Gibt ein dict mit tiktok_status, tiktok_id, grund und datei_geaendert zurueck. Der Aufrufer
+    committet die geaenderte Statusdatei. Fehler hier aendern den YouTube-Status nie.
+    """
+    out = {"tiktok_status": "uebersprungen", "tiktok_id": None, "grund": "",
+           "datei_geaendert": False}
+    if stand.testlauf():
+        print("wuerde zu TikTok hochladen (Testlauf)")
+        out["grund"] = "Testlauf"
+        return out
+    if not tiktok.aktiv():
+        print("TikTok uebersprungen: TIKTOK_AKTIV=false")
+        out["grund"] = "TIKTOK_AKTIV=false"
+        return out
+    if not os.environ.get("ZERNIO_API_KEY", "").strip():
+        print("TikTok uebersprungen: ZERNIO_API_KEY fehlt")
+        out["grund"] = "ZERNIO_API_KEY fehlt"
+        return out
+
+    d = stand.read_json(rank_pfad, None)
+    if not isinstance(d, dict):
+        d = dict(zustand or {})
+    vorhanden = str(d.get("tiktok_status") or "")
+    if vorhanden == "fertig":
+        print(f"TikTok schon fertig ({d.get('tiktok_post_id')}), wird nicht erneut gepostet")
+        out.update(tiktok_status="fertig", tiktok_id=d.get("tiktok_post_id"))
+        return out
+    if vorhanden:
+        print(f"TikTok hat schon Status {vorhanden}, wird nicht erneut gepostet")
+        out.update(tiktok_status=vorhanden, tiktok_id=d.get("tiktok_post_id"))
+        return out
+
+    d["tiktok_status"] = "laeuft"
+    stand.write_json(rank_pfad, d)
+    if not stand.commit_push([rank_pfad],
+                             f"Ranking TikTok vormerken: {datum or d.get('datum', '?')}"):
+        print("Stand (TikTok laeuft) konnte nicht gepusht werden, kein TikTok-Post.")
+        d.pop("tiktok_status", None)
+        stand.write_json(rank_pfad, d)
+        out.update(tiktok_status="fehler",
+                   grund="Stand (laeuft) konnte nicht gepusht werden, kein TikTok-Post")
+        return out
+
+    status, post_id, fehler = daily_publish.tiktok_upload(
+        datei, titel, "", slot, spiel="", kanal=kanal)
+    if status == stand.STATUS_HOCHGELADEN:
+        d["tiktok_status"] = "fertig"
+        d["tiktok_post_id"] = post_id
+        stand.write_json(rank_pfad, d)
+        print("TikTok hochgeladen:", titel, post_id)
+        out.update(tiktok_status="fertig", tiktok_id=post_id, datei_geaendert=True)
+    elif status == "unklar":
+        # Ausgang unklar: "laeuft" bleibt stehen, kein zweiter Versuch.
+        print("TikTok unklar, laeuft bleibt stehen, kein zweiter Versuch:", fehler)
+        out.update(tiktok_status="unklar", grund=fehler)
+    else:
+        d["tiktok_status"] = status
+        stand.write_json(rank_pfad, d)
+        print(f"TikTok {status}: {titel} {fehler}")
+        out.update(tiktok_status=status, grund=fehler, datei_geaendert=True)
+    return out
+
+
 def main():
     testlauf = stand.testlauf()
     kanal = os.environ.get("KANAL", "").strip() or kanaele.standard()
@@ -1142,6 +1214,23 @@ def main():
                                  f"Ranking hochgeladen: {datum} (YouTube {video_id})"):
             print("WARNUNG: Ranking-Status konnte nicht gepusht werden.")
         summ.append(f"- Hochgeladen: https://youtu.be/{video_id} (geplant {slot})")
+        # TikTok direkt nach erfolgreichem YouTube-Upload: gleiches Video, gleicher 20-Uhr-Slot,
+        # TikTok-Konto des Kanals. Fehler hier aendern den YouTube-Status nie.
+        try:
+            tr = tiktok_nach_youtube(rank_pfad, zustand, ausgabe, titel_voll, slot, kanal, datum)
+            if tr.get("datei_geaendert"):
+                if not stand.commit_push(
+                        [rank_pfad], f"Ranking TikTok {tr.get('tiktok_status')}: {datum}"):
+                    print("WARNUNG: TikTok-Status konnte nicht gepusht werden.")
+            tiktok_text = str(tr.get("tiktok_status") or "uebersprungen")
+            if tr.get("tiktok_id"):
+                tiktok_text += f" ({tr['tiktok_id']})"
+            elif tr.get("grund"):
+                tiktok_text += f" ({tr['grund']})"
+            summ.append(f"- TikTok: {tiktok_text} (geplant {slot})")
+        except Exception as e:  # noqa: BLE001 - TikTok darf das Ranking nie stoeren
+            print("TikTok fehlgeschlagen (YouTube unberuehrt):", stand.kurz(e, 300))
+            summ.append("- TikTok: unklar (Ausnahme)")
         _summary("\n".join(summ))
         return 0
     if status == stand.STATUS_ABGELEHNT:
