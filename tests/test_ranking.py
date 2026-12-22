@@ -526,6 +526,7 @@ class AblaufTests(unittest.TestCase):
         with mock.patch.object(ranking.stand, "testlauf", lambda: True), \
                 mock.patch.object(ranking.stand, "ranking_rows", lambda: []), \
                 mock.patch.object(ranking.stand, "ranking_files", lambda: []), \
+                mock.patch.object(ranking.stand, "read_json", lambda *a, **k: None), \
                 mock.patch.object(ranking.stand, "summary") as summ, \
                 mock.patch.object(ranking, "lade_kandidaten", lambda *a, **k: [cand(i) for i in range(4)]), \
                 mock.patch.object(ranking, "hole_video", lambda *a, **k: None), \
