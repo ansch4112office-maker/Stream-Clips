@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-22T08:35:02+00:00",
+ "video_id": "5ebhuIzjgMY",
  "clip_id": "51000983051/1_papaplatte_wutanfall_wegen_congstar_muet",
  "streamer": "papaplatte",
  "vod_url": "https://www.twitch.tv/videos/2965014665",
@@ -67,10 +67,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-22T13:02:00Z",
+ "status": "fertig",
  "datum": "2026-12-22",
- "youtube_id": null,
+ "youtube_id": "5ebhuIzjgMY",
  "run_id": 51000983051,
  "clip": "1_papaplatte_wutanfall_wegen_congstar_muet",
  "vod_id": "v2965014665",
