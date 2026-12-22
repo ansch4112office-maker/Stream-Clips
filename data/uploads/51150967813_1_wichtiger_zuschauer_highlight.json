@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-22T21:13:22+00:00",
+ "video_id": "ytt4FlqUUpc",
  "clip_id": "51150967813/1_wichtiger_zuschauer_highlight",
  "streamer": "wichtiger",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-23T13:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-22",
- "youtube_id": null,
+ "youtube_id": "ytt4FlqUUpc",
  "run_id": 51150967813,
  "clip": "1_wichtiger_zuschauer_highlight",
  "vod_id": "v2965937331",
