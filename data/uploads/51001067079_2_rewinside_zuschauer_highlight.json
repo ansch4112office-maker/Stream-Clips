@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-22T11:02:45+00:00",
+ "video_id": "xmWBy1rW7Gc",
  "clip_id": "51001067079/2_rewinside_zuschauer_highlight",
  "streamer": "rewinside",
  "vod_url": "https://www.twitch.tv/videos/2965024276",
@@ -67,10 +67,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-22T15:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-22",
- "youtube_id": null,
+ "youtube_id": "xmWBy1rW7Gc",
  "run_id": 51001067079,
  "clip": "2_rewinside_zuschauer_highlight",
  "vod_id": "v2965024276",
