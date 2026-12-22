@@ -128,11 +128,25 @@ def wochen_index(datum, montage):
     return None
 
 
-def verwendete_clip_ids(zeilen=None):
-    """Clip-IDs, die schon in einem frueheren Longform (data/longform.jsonl) waren."""
+def _kanal_sicher(kanal):
+    return "".join(ch for ch in str(kanal) if ch.isalnum() or ch in ("-", "_")) or "kanal"
+
+
+def _status_pfad(slot_datum, kanal):
+    """Statusdatei: Hauptkanal data/longform/<datum>.json, weitere <datum>_<kanal>.json."""
+    if kanal == kanaele.standard():
+        return os.path.join(LONGFORM_DIR, f"{slot_datum}.json")
+    return os.path.join(LONGFORM_DIR, f"{slot_datum}_{_kanal_sicher(kanal)}.json")
+
+
+def verwendete_clip_ids(zeilen=None, kanal=None):
+    """Clip-IDs, die schon in einem frueheren Longform dieses Kanals (data/longform.jsonl) waren."""
+    kanal = kanal or kanaele.standard()
     ids = set()
     for z in (stand.longform_rows() if zeilen is None else zeilen):
         if not isinstance(z, dict):
+            continue
+        if kanaele.kanal_fuer_eintrag(z) != kanal:
             continue
         for feld in ("clip_id", "clip_ids"):
             wert = z.get(feld)
@@ -150,21 +164,26 @@ def verwendete_clip_ids(zeilen=None):
     return ids
 
 
-def lade_kandidaten(jetzt=None, uploads=None, longform_zeilen=None):
-    """Alle fertigen Uploads der letzten 3 Kalenderwochen (bis gestern) mit Hauptteil-Artefakt."""
+def lade_kandidaten(jetzt=None, uploads=None, longform_zeilen=None, kanal=None):
+    """Alle fertigen Uploads der letzten 3 Kalenderwochen (bis gestern) mit Hauptteil-Artefakt.
+
+    kanal waehlt den Kanal (Standard: Hauptkanal). Jeder Kanal hat sein eigenes Longform aus
+    seinen eigenen Clips.
+    """
     jetzt = jetzt or datetime.now(timezone.utc)
+    ziel_kanal = kanal or kanaele.standard()
     gestern, montage = wochen_fenster(jetzt)
     aeltester_montag = montage[-1]
     uploads = stand.upload_files() if uploads is None else uploads
-    verwendet = verwendete_clip_ids(longform_zeilen)
+    verwendet = verwendete_clip_ids(longform_zeilen, ziel_kanal)
     out = []
     for d in uploads:
         if not isinstance(d, dict):
             continue
         if d.get("status") != stand.STATUS_FERTIG or not d.get("video_id"):
             continue
-        # Das Longform gehoert zum Hauptkanal: Clips anderer Kanaele bleiben draussen.
-        if kanaele.kanal_fuer_eintrag(d) != kanaele.standard():
+        # Jeder Kanal hat sein eigenes Longform: nur Clips dieses Kanals.
+        if kanaele.kanal_fuer_eintrag(d) != ziel_kanal:
             continue
         if d.get("kind") in (LONGFORM_KIND, "ranking") or d.get("variante") in (
                 LONGFORM_VARIANTE, "ranking-top5"):
@@ -944,12 +963,12 @@ def _clip_eintrag(c, start=None):
     return eintrag
 
 
-def _upload_zeile(video_id, titel_voll, titel_text, slot, total_s, woche_name):
+def _upload_zeile(video_id, titel_voll, titel_text, slot, total_s, woche_name, kanal=None):
     row = {name: None for name in stand.ROW_FIELDS}
     row.update({
         "uploaded_at": stand.iso_now(),
         "video_id": video_id,
-        "kanal": kanaele.standard(),
+        "kanal": kanal or kanaele.standard(),
         "streamer": "Longform",
         "vod_url": "",
         "title": titel_voll,
@@ -993,12 +1012,16 @@ def _summary(text):
 
 def main():
     testlauf = stand.testlauf()
+    kanal = os.environ.get("KANAL", "").strip() or kanaele.standard()
+    if kanal not in kanaele.kanaele():
+        print(f"Unbekannter Kanal {kanal!r}. Erlaubt: {', '.join(kanaele.kanaele())}")
+        return 2
     jetzt = datetime.now(timezone.utc)
     slot_iso, slot_berlin = longform_slot(jetzt)
     slot_datum = slot_berlin.date().isoformat()
     slot_kw = slot_berlin.date().isocalendar()[1]
     slot_woche = woche_key(slot_berlin.date())
-    status_pfad = os.path.join(LONGFORM_DIR, f"{slot_datum}.json")
+    status_pfad = _status_pfad(slot_datum, kanal)
 
     if not testlauf:
         alt = stand.read_json(status_pfad, None)
@@ -1010,6 +1033,7 @@ def main():
                      f"({'Ausgang unklar, kein zweiter Versuch' if grund == 'unklar' else grund}).")
             return 0
         if any(str(z.get("longform_woche") or "") == slot_woche and z.get("longform_video_id")
+               and kanaele.kanal_fuer_eintrag(z) == kanal
                for z in stand.longform_rows()):
             print(f"Longform fuer {slot_woche} ist schon in {LONGFORM_JSONL}.")
             _summary(f"## Longform {slot_datum}\n\nFuer KW {slot_kw} steht schon ein Longform "
@@ -1017,14 +1041,14 @@ def main():
             return 0
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Longform laeuft mit dem lokalen Stand weiter.")
-        gesperrt = stand.upload_limit_grund(jetzt, kanaele.standard())
+        gesperrt = stand.upload_limit_grund(jetzt, kanal)
         if gesperrt:
             print("Upload-Limit aktiv, kein Longform:", gesperrt)
             _summary(f"## Longform {slot_datum}\n\nKein Longform: {gesperrt}.")
             return 0
 
     zeilen = stand.longform_rows()
-    cands = lade_kandidaten(jetzt, longform_zeilen=zeilen)
+    cands = lade_kandidaten(jetzt, longform_zeilen=zeilen, kanal=kanal)
     verteilung = {}
     for c in cands:
         verteilung[c["woche"]] = verteilung.get(c["woche"], 0) + 1
@@ -1064,7 +1088,9 @@ def main():
     titel_voll = longform_titel_voll(titel_text, hashtags)
     api_tags = longform_api_tags(hashtags)
 
-    ausgabe = os.path.join(AUSGABE_ORDNER, f"longform_{slot_datum}.mp4")
+    datei_teil = f"longform_{slot_datum}" if kanal == kanaele.standard() else (
+        f"longform_{slot_datum}_{_kanal_sicher(kanal)}")
+    ausgabe = os.path.join(AUSGABE_ORDNER, datei_teil + ".mp4")
     print("Baue Longform-Video:", titel_voll)
     try:
         medien = baue_video(angeordnet, ausgabe, arbeitsordner=dl_dir, vorschau=True)
@@ -1110,6 +1136,7 @@ def main():
 
     zustand = {
         "datum": slot_datum,
+        "kanal": kanal,
         "woche": slot_woche,
         "kw": slot_kw,
         "status": stand.STATUS_LAEUFT,
@@ -1129,6 +1156,7 @@ def main():
     status, video_id, fehler = daily_publish.youtube_upload(
         ausgabe, titel_text, "", publish_at=slot_iso,
         titel_voll=titel_voll, beschreibung_text=beschreibung, tags_liste=api_tags,
+        kanal=kanal,
     )
     if status == stand.STATUS_HOCHGELADEN:
         zustand.update({"status": stand.STATUS_FERTIG, "video_id": video_id,
@@ -1138,6 +1166,7 @@ def main():
         for e in eintraege:
             longform_zeilen.append({
                 "datum": slot_datum,
+                "kanal": kanal,
                 "woche": e["woche"],
                 "clip_id": e["clip_id"],
                 "video_id": e["video_id"],
@@ -1151,7 +1180,8 @@ def main():
                 "start": e.get("start"),
             })
         stand.append_longform_rows(longform_zeilen)
-        upload_row = _upload_zeile(video_id, titel_voll, titel_text, slot_iso, total, slot_woche)
+        upload_row = _upload_zeile(video_id, titel_voll, titel_text, slot_iso, total, slot_woche,
+                                   kanal=kanal)
         stand.append_upload_row(upload_row)
         if not stand.commit_push([status_pfad, LONGFORM_JSONL, stand.UPLOADS_JSONL],
                                  f"Longform hochgeladen: {slot_datum} (KW {slot_kw}, YouTube {video_id})"):

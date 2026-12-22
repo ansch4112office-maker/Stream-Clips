@@ -226,16 +226,12 @@ def upload_limit_ende(zeit):
 
 
 def upload_limit_pfad(kanal=None):
-    """Datei fuer das Upload-Limit eines Kanals.
+    """Datei fuer das Upload-Limit. Fuer alle Kanaele dieselbe data/upload_limit.json.
 
-    Der Standardkanal nutzt wie bisher data/upload_limit.json (alte Dateien bleiben gueltig).
-    Jeder weitere Kanal hat eine eigene Datei data/upload_limit_<kanal>.json, damit ein Limit
-    auf einem Kanal den anderen Kanal nicht sperrt.
+    Die Upload-Grenze gilt gemeinsam: setzt ein Kanal sie (oder stellt sie jemand um), sind
+    automatisch alle Kanaele gleich betroffen. kanal bleibt nur fuer die Signatur.
     """
-    if kanal is None or kanal == kanaele.standard():
-        return UPLOAD_LIMIT
-    sicher = "".join(ch for ch in str(kanal) if ch.isalnum() or ch in ("-", "_")) or "kanal"
-    return os.path.join(os.path.dirname(UPLOAD_LIMIT), f"upload_limit_{sicher}.json")
+    return UPLOAD_LIMIT
 
 
 def _upload_limit_grund_datei(pfad, jetzt=None):
@@ -257,17 +253,16 @@ def _upload_limit_grund_datei(pfad, jetzt=None):
 def upload_limit_grund(jetzt=None, kanal=None):
     """Text, solange das Upload-Limit gilt, sonst "".
 
-    Mit kanal gilt nur die Sperre dieses Kanals (eigene Datei, siehe upload_limit_pfad).
-    Ohne kanal wird die Sperre des Standardkanals bzw. irgendeines Kanals geprueft.
-    Die Datei entsteht, wenn YouTube uploadLimitExceeded oder quotaExceeded meldet.
-    Die Sperre gilt bis upload_limit_ende (naechste Mitternacht Pacific Time). Fehlt die Datei,
-    ist sie kaputt oder liegt das Ende in der Vergangenheit, ist das Limit vorbei (dann "").
+    Die Sperre gilt fuer alle Kanaele gleich (eine gemeinsame Datei, siehe upload_limit_pfad).
+    kanal bleibt nur fuer die Signatur. Die Datei entsteht, wenn YouTube uploadLimitExceeded
+    oder quotaExceeded meldet. Die Sperre gilt bis upload_limit_ende (naechste Mitternacht
+    Pacific Time). Fehlt die Datei, ist sie kaputt oder liegt das Ende in der Vergangenheit,
+    ist das Limit vorbei (dann "").
     """
-    if kanal is not None:
-        return _upload_limit_grund_datei(upload_limit_pfad(kanal), jetzt)
-    grund = _upload_limit_grund_datei(UPLOAD_LIMIT, jetzt)
+    grund = _upload_limit_grund_datei(upload_limit_pfad(kanal), jetzt)
     if grund:
         return grund
+    # Alte Dateien je Kanal (upload_limit_<kanal>.json) gelten ebenfalls als gemeinsame Sperre.
     ordner = os.path.dirname(UPLOAD_LIMIT) or "."
     for pfad in sorted(glob.glob(os.path.join(ordner, "upload_limit_*.json"))):
         grund = _upload_limit_grund_datei(pfad, jetzt)
@@ -277,9 +272,10 @@ def upload_limit_grund(jetzt=None, kanal=None):
 
 
 def upload_limit_setzen(grund, kanal=None):
-    """Schreibt die Upload-Limit-Datei des Kanals mit dem aktuellen Zeitstempel.
+    """Schreibt die gemeinsame Upload-Limit-Datei mit dem aktuellen Zeitstempel.
 
-    Committen macht der Aufrufer. Gibt den Pfad der Datei zurueck.
+    Die Sperre gilt dadurch fuer alle Kanaele. Committen macht der Aufrufer. Gibt den Pfad
+    der Datei zurueck.
     """
     zeit = datetime.now(timezone.utc)
     pfad = upload_limit_pfad(kanal)

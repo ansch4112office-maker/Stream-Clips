@@ -258,10 +258,24 @@ def quellen_warnung(cands):
             "normiert: " + "; ".join(teile) + ".")
 
 
-def verwendete_clip_ids(zeilen=None):
-    """Clip-IDs, die schon in einem frueheren Ranking (oder Versuch) steckten."""
+def _kanal_sicher(kanal):
+    return "".join(ch for ch in str(kanal) if ch.isalnum() or ch in ("-", "_")) or "kanal"
+
+
+def _status_pfad(datum, kanal):
+    """Statusdatei: Hauptkanal data/ranking/<datum>.json, weitere <datum>_<kanal>.json."""
+    if kanal == kanaele.standard():
+        return os.path.join(stand.RANKING_DIR, f"{datum}.json")
+    return os.path.join(stand.RANKING_DIR, f"{datum}_{_kanal_sicher(kanal)}.json")
+
+
+def verwendete_clip_ids(zeilen=None, kanal=None):
+    """Clip-IDs, die schon in einem frueheren Ranking dieses Kanals (oder Versuch) steckten."""
+    kanal = kanal or kanaele.standard()
     ids = set()
     for z in (stand.ranking_rows() if zeilen is None else zeilen):
+        if kanaele.kanal_fuer_eintrag(z) != kanal:
+            continue
         for c in z.get("clips") or []:
             if isinstance(c, dict):
                 cid = c.get("clip_id") or _clip_id(c)
@@ -271,6 +285,8 @@ def verwendete_clip_ids(zeilen=None):
             if cid:
                 ids.add(str(cid))
     for datei in stand.ranking_files():
+        if kanaele.kanal_fuer_eintrag(datei) != kanal:
+            continue
         for c in datei.get("clips") or []:
             if isinstance(c, dict):
                 cid = c.get("clip_id") or _clip_id(c)
@@ -279,18 +295,23 @@ def verwendete_clip_ids(zeilen=None):
     return ids
 
 
-def lade_kandidaten(jetzt=None, uploads=None, verwendet=None):
-    """Alle Kandidaten der letzten RANKING_TAGE Tage mit Video-Artefakt und peak_start."""
+def lade_kandidaten(jetzt=None, uploads=None, verwendet=None, kanal=None):
+    """Alle Kandidaten der letzten RANKING_TAGE Tage mit Video-Artefakt und peak_start.
+
+    kanal waehlt den Kanal (Standard: Hauptkanal). Jeder Kanal hat sein eigenes Ranking aus
+    seinen eigenen Clips.
+    """
     jetzt = jetzt or datetime.now(timezone.utc)
+    ziel_kanal = kanal or kanaele.standard()
     grenze = jetzt - timedelta(days=RANKING_TAGE)
     uploads = stand.upload_files() if uploads is None else uploads
-    verwendet = verwendete_clip_ids() if verwendet is None else set(verwendet)
+    verwendet = verwendete_clip_ids(kanal=ziel_kanal) if verwendet is None else set(verwendet)
     out = []
     for d in uploads:
         if d.get("status") != stand.STATUS_FERTIG or not d.get("video_id"):
             continue
-        # Das Ranking gehoert zum Hauptkanal: Clips anderer Kanaele bleiben draussen.
-        if kanaele.kanal_fuer_eintrag(d) != kanaele.standard():
+        # Jeder Kanal hat sein eigenes Ranking: nur Clips dieses Kanals.
+        if kanaele.kanal_fuer_eintrag(d) != ziel_kanal:
             continue
         wann = stand.parse_iso(d.get("uploaded_at"))
         if not wann or wann < grenze or wann > jetzt + timedelta(minutes=10):
@@ -964,16 +985,21 @@ def _summary(text):
 
 def main():
     testlauf = stand.testlauf()
+    kanal = os.environ.get("KANAL", "").strip() or kanaele.standard()
+    if kanal not in kanaele.kanaele():
+        print(f"Unbekannter Kanal {kanal!r}. Erlaubt: {', '.join(kanaele.kanaele())}")
+        return 2
     jetzt = datetime.now(timezone.utc)
     datum = jetzt.astimezone(stand.BERLIN).date().isoformat()
     zeilen = stand.ranking_rows()
-    if any(str(z.get("datum")) == datum for z in zeilen):
-        print(f"Ranking fuer {datum} ist schon in {RANKING_JSONL}, nichts zu tun.")
+    if any(str(z.get("datum")) == datum and kanaele.kanal_fuer_eintrag(z) == kanal
+           for z in zeilen):
+        print(f"Ranking fuer {datum} ({kanal}) ist schon in {RANKING_JSONL}, nichts zu tun.")
         _summary(f"## Ranking {datum}\n\nFuer heute steht schon ein Ranking in `{RANKING_JSONL}`.")
         return 0
 
     # Statusdatei von heute: fertig oder laeuft (unklarer Upload) -> kein zweiter Versuch.
-    rank_pfad = os.path.join(stand.RANKING_DIR, f"{datum}.json")
+    rank_pfad = _status_pfad(datum, kanal)
     alt_zustand = stand.read_json(rank_pfad, None)
     if isinstance(alt_zustand, dict) and alt_zustand.get("status") in (
             stand.STATUS_LAEUFT, stand.STATUS_FERTIG):
@@ -986,7 +1012,7 @@ def main():
     if not testlauf:
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Ranking laeuft mit dem lokalen Stand weiter.")
-        gesperrt = stand.upload_limit_grund(jetzt, kanaele.standard())
+        gesperrt = stand.upload_limit_grund(jetzt, kanal)
         if gesperrt:
             print("Upload-Limit aktiv, kein Ranking:", gesperrt)
             _summary(f"## Ranking {datum}\n\nKein Ranking: {gesperrt}.")
@@ -1006,20 +1032,20 @@ def main():
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Ranking laeuft mit dem lokalen Stand weiter.")
         jetzt = datetime.now(timezone.utc)
-        gesperrt = stand.upload_limit_grund(jetzt, kanaele.standard())
+        gesperrt = stand.upload_limit_grund(jetzt, kanal)
         if gesperrt:
             print("Upload-Limit aktiv, kein Ranking:", gesperrt)
             _summary(f"## Ranking {datum}\n\nKein Ranking: {gesperrt}.")
             return 0
-        belegt, _ = daily_publish.quota_rest(jetzt, kanaele.standard())
+        belegt, _ = daily_publish.quota_rest(jetzt, kanal)
         if belegt >= daily_publish.MAX_UPLOADS:
             print("Tageskontingent voll, kein Ranking:", belegt, "von", daily_publish.MAX_UPLOADS)
             _summary(f"## Ranking {datum}\n\nKein Ranking: Tageskontingent voll "
                      f"({belegt} von {daily_publish.MAX_UPLOADS} Uploads in den letzten 24 h).")
             return 0
 
-    cands = lade_kandidaten(jetzt, verwendet=verwendete_clip_ids(zeilen))
-    print(f"Ranking {datum}: {len(cands)} Kandidaten der letzten {RANKING_TAGE} Tage.")
+    cands = lade_kandidaten(jetzt, verwendet=verwendete_clip_ids(zeilen, kanal), kanal=kanal)
+    print(f"Ranking {datum} ({kanal}): {len(cands)} Kandidaten der letzten {RANKING_TAGE} Tage.")
     warnung = quellen_warnung(cands)
     if warnung:
         print("WARNUNG:", warnung)
@@ -1046,7 +1072,9 @@ def main():
     beschreibung = ranking_beschreibung(top, hashtags)
     api_tags = ranking_api_tags(hashtags)
 
-    ausgabe = os.path.join(AUSGABE_ORDNER, f"ranking_{datum}.mp4")
+    datei_teil = f"ranking_{datum}" if kanal == kanaele.standard() else (
+        f"ranking_{datum}_{_kanal_sicher(kanal)}")
+    ausgabe = os.path.join(AUSGABE_ORDNER, datei_teil + ".mp4")
     print("Baue Ranking-Video:", titel_voll)
     try:
         medien = baue_video(top, ausgabe, arbeitsordner=dl_dir, vorschau=True)
@@ -1074,6 +1102,7 @@ def main():
     eintraege = [_clip_eintrag(c) for c in top_nach_platz]
     zustand = {
         "datum": datum,
+        "kanal": kanal,
         "status": stand.STATUS_LAEUFT,
         "kind": RANKING_KIND,
         "variante": RANKING_VARIANTE,
@@ -1091,6 +1120,7 @@ def main():
     status, video_id, fehler = daily_publish.youtube_upload(
         ausgabe, titel_text, "", publish_at=slot,
         titel_voll=titel_voll, beschreibung_text=beschreibung, tags_liste=api_tags,
+        kanal=kanal,
     )
     if status == stand.STATUS_HOCHGELADEN:
         zustand.update({"status": stand.STATUS_FERTIG, "video_id": video_id,
@@ -1099,7 +1129,7 @@ def main():
         zeile = {
             "datum": datum,
             "video_id": video_id,
-            "kanal": kanaele.standard(),
+            "kanal": kanal,
             "kind": RANKING_KIND,
             "variante": RANKING_VARIANTE,
             "publish_at": slot,

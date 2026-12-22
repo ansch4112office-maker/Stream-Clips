@@ -65,7 +65,8 @@ env:
   # ueberschreibt.
   # Gesamtgrenze pro Tag: 10. Montags kommen Longform (14:00) und Ranking dazu, deshalb waehlt
   # daily_publish.py montags nur 8 normale Clips aus (normale_clips_max im Code, nicht hier).
-  MAX_UPLOADS: "10"
+  # Gilt fuer alle Kanaele gleich; ueber die GitHub-Variable MAX_UPLOADS aenderbar.
+  MAX_UPLOADS: ${{ vars.MAX_UPLOADS || '10' }}
   MAX_PER_STREAMER: "3"
   # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
   # im Job "auswahl" (je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von

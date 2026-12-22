@@ -78,7 +78,8 @@ gruppe:
 
 Kanaele: kanaele.json ordnet Streamer einem Kanal zu (Standard "haupt"; weitere z. B.
           "astreamer"). Jeder Kanal hat eigene YouTube-Zugangsdaten, eigene TikTok-Account-ID,
-          eigenes Tageskontingent, eigene Slots und ein eigenes Upload-Limit (siehe kanaele.py).
+          eigenes Tageskontingent und eigene Slots, aber dieselben Regeln; das Upload-Limit ist
+          fuer alle Kanaele gemeinsam (data/upload_limit.json, siehe stand.py).
           Fehlt die Zuordnung, gilt der Standardkanal (wie vorher ein Kanal).
 
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY,
@@ -391,13 +392,11 @@ def belegte_slots(jetzt, kanal=None):
 def normale_clips_max(jetzt=None, kanal=None):
     """So viele normale Clips darf veroeffentlichen heute hoechstens auswaehlen.
 
-    Fuer den Standardkanal: Gesamtgrenze MAX_UPLOADS (Standard 10) minus Ranking (1) und am
+    Fuer alle Kanaele gleich: Gesamtgrenze MAX_UPLOADS (Standard 10) minus Ranking (1) und am
     Montag minus Longform (1): montags also 8, sonst 9, hoechstens NORMAL_MAX_UPLOADS.
-    Das wird im Code berechnet, nicht von Hand in der Workflow-Datei gesetzt.
-    Andere Kanaele haben kein Ranking und kein Longform und duerfen bis MAX_UPLOADS (10).
+    Das wird im Code berechnet, nicht von Hand in der Workflow-Datei gesetzt. Jeder Kanal hat
+    sein eigenes Ranking und sein eigenes Longform, deshalb gilt die Rechnung ueberall gleich.
     """
-    if kanal is not None and kanal != kanaele.standard():
-        return max(0, MAX_UPLOADS)
     jetzt = jetzt or datetime.now(timezone.utc)
     tag = jetzt.astimezone(stand.BERLIN).date()
     extra = RANKING_UPLOADS_PRO_TAG
@@ -429,8 +428,8 @@ def slot_zeiten(anzahl, jetzt=None, kanal=None):
     kapazitaeten = slot_kapazitaeten()
     versatz_minuten = slot_versatz_minuten()
     belegt = belegte_slots(jetzt, kanal)
-    standard_key = kanaele.standard()
-    montag_reserviert = kanal is None or kanal == standard_key
+    # Montag 14:00 ist auf jedem Kanal dem Longform vorbehalten.
+    montag_reserviert = True
     fruehstens = jetzt + timedelta(minutes=SLOT_VORLAUF_MIN)
     zeiten, tag = [], jetzt.astimezone(stand.BERLIN).date()
     for _ in range(30):  # genug Tage im Voraus, auch fuer viele Clips
@@ -795,8 +794,8 @@ def auswahl():
     if vorher != len(cands):
         print(f"{vorher - len(cands)} Clips waren schon dran und werden nicht erneut gewaehlt")
 
-    # Kontingent pro Kanal: jeder YouTube-Kanal hat sein eigenes Tageslimit. Beim Standardkanal
-    # bleibt Platz 10 fuer das Ranking, montags zusaetzlich fuer das Longform (normale_clips_max).
+    # Kontingent pro Kanal: jeder Kanal hat sein eigenes Tageslimit, aber dieselben Regeln.
+    # Platz 10 bleibt fuer das Ranking, montags zusaetzlich fuer das Longform (normale_clips_max).
     gesamt_heute, frei_pro_kanal, pro_heute = 0, {}, {}
     for k in kanaele_alle:
         gesamt_k, pro_heute_k = quota_rest(kanal=k)

@@ -242,10 +242,28 @@ class KanalDatenTests(unittest.TestCase):
         self.assertEqual(len(daily_publish.belegte_slots(jetzt)), 1)  # gleicher Slot, getrennt gezaehlt
 
         stand.upload_limit_setzen("test", "astreamer")
-        self.assertTrue(os.path.exists("data/upload_limit_astreamer.json"))
-        self.assertEqual(stand.upload_limit_grund(jetzt, "haupt"), "")
+        # Eine gemeinsame Upload-Grenze: ein Limit auf einem Kanal sperrt beide Kanaele.
+        self.assertTrue(os.path.exists("data/upload_limit.json"))
+        self.assertIn("Upload-Limit", stand.upload_limit_grund(jetzt, "haupt"))
         self.assertIn("Upload-Limit", stand.upload_limit_grund(jetzt, "astreamer"))
         self.assertIn("Upload-Limit", stand.upload_limit_grund(jetzt))
+
+    def test_gleiche_tagesgrenze_fuer_alle_kanaele(self):
+        montag = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
+        dienstag = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
+        for kanal in ("haupt", "astreamer"):
+            self.assertEqual(daily_publish.normale_clips_max(dienstag, kanal), 9)
+            self.assertEqual(daily_publish.normale_clips_max(montag, kanal), 8)
+        # Montags ist 14:00 auf beiden Kanaelen fuer das Longform reserviert.
+        with mock.patch.object(daily_publish, "SLOT_STUNDEN", "14"), \
+                mock.patch.object(daily_publish, "SLOT_KAPAZITAET", "2"), \
+                mock.patch.object(daily_publish, "SLOT_VERSATZ_MIN", "1"), \
+                mock.patch.object(daily_publish, "belegte_slots", return_value={}):
+            for kanal in ("haupt", "astreamer"):
+                zeiten = daily_publish.slot_zeiten(2, jetzt=montag, kanal=kanal)
+                berlin = [stand.parse_iso(x).astimezone(stand.BERLIN).strftime("%H:%M")
+                          for x in zeiten]
+                self.assertEqual(berlin, ["14:01", "14:02"])
 
     def test_limit_pro_kanal_und_slots_pro_kanal(self):
         cands = [
@@ -280,14 +298,21 @@ class KanalDatenTests(unittest.TestCase):
             "haupt_artefakt": "haupt-clips-1-1-1", "render_run_id": "1",
         }
 
-    def test_ranking_und_longform_nur_hauptkanal(self):
+    def test_ranking_und_longform_pro_kanal(self):
         jetzt = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
         uploads = [self._kandidat("v-haupt", "haupt", jetzt),
                    self._kandidat("v-a", "astreamer", jetzt)]
-        rank = ranking.lade_kandidaten(jetzt, uploads=uploads, verwendet=set())
-        self.assertEqual([c["video_id"] for c in rank], ["v-haupt"])
-        lang = longform.lade_kandidaten(jetzt, uploads=uploads, longform_zeilen=[])
-        self.assertEqual([c["video_id"] for c in lang], ["v-haupt"])
+        # Jeder Kanal hat sein eigenes Ranking/Longform nur aus seinen eigenen Clips.
+        for kanal, erwartet in (("haupt", ["v-haupt"]), ("astreamer", ["v-a"])):
+            rank = ranking.lade_kandidaten(jetzt, uploads=uploads, verwendet=set(), kanal=kanal)
+            self.assertEqual([c["video_id"] for c in rank], erwartet)
+            lang = longform.lade_kandidaten(jetzt, uploads=uploads, longform_zeilen=[],
+                                            kanal=kanal)
+            self.assertEqual([c["video_id"] for c in lang], erwartet)
+        self.assertEqual([c["video_id"] for c in ranking.lade_kandidaten(
+            jetzt, uploads=uploads, verwendet=set())], ["v-haupt"])
+        self.assertEqual([c["video_id"] for c in longform.lade_kandidaten(
+            jetzt, uploads=uploads, longform_zeilen=[])], ["v-haupt"])
 
 
 if __name__ == "__main__":

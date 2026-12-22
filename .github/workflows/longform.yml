@@ -41,9 +41,14 @@ env:
   YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
   YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
   YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  # Zweiter Kanal (z. B. astreamer): eigenes Longform aus dessen Clips, gleiche Regeln und Zeit.
+  YT2_CLIENT_ID: ${{ secrets.YT2_CLIENT_ID }}
+  YT2_CLIENT_SECRET: ${{ secrets.YT2_CLIENT_SECRET }}
+  YT2_REFRESH_TOKEN: ${{ secrets.YT2_REFRESH_TOKEN }}
   PRIVACY: ${{ vars.PRIVACY || 'public' }}
-  # Gesamtgrenze pro Tag; die normale Auswahl berechnet montags selbst 8 (Longform + Ranking).
-  MAX_UPLOADS: "10"
+  # Gesamtgrenze pro Tag und Kanal; die normale Auswahl berechnet montags selbst 8 (Longform + Ranking).
+  # Ueber die GitHub-Variable MAX_UPLOADS aenderbar; gilt auch fuer Veroeffentlichen/Ranking.
+  MAX_UPLOADS: ${{ vars.MAX_UPLOADS || '10' }}
   TESTLAUF: ${{ github.event.inputs.testlauf }}
 
 jobs:
@@ -72,7 +77,14 @@ jobs:
           command -v fc-cache >/dev/null && fc-cache -f || true
 
       - name: Longform auswaehlen, bauen und vormerken
-        run: python scripts/longform.py
+        # Einmal pro Kanal aus kanaele.json, nacheinander, gleiche Regeln und gleicher Slot.
+        run: |
+          rc=0
+          for k in $(python -c 'import sys; sys.path.insert(0, "scripts"); import kanaele; print(" ".join(kanaele.kanaele()))'); do
+            echo "=== Longform Kanal: $k ==="
+            KANAL="$k" python scripts/longform.py || rc=1
+          done
+          exit $rc
 
       - name: Vorschaubilder zum Pruefen
         if: ${{ always() }}
