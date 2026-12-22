@@ -20,5 +20,21 @@
       "tiktok_account_id": "ZERNIO_TIKTOK_ACCOUNT_ID_2"
     }
   },
-  "streamer": {}
+  "streamer": {
+    "kaicenat": "astreamer",
+    "ninja": "astreamer",
+    "xqc": "astreamer",
+    "jynxzi": "astreamer",
+    "tfue": "astreamer",
+    "shroud": "astreamer",
+    "caseoh_": "astreamer",
+    "pokimane": "astreamer",
+    "sodapoppin": "astreamer",
+    "clix": "astreamer",
+    "timthetatman": "astreamer",
+    "sypherpk": "astreamer",
+    "myth": "astreamer",
+    "nickmercs": "astreamer",
+    "ishowspeed": "astreamer"
+  }
 }
