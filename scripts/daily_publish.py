@@ -35,6 +35,9 @@ gruppe:
   (scripts/ranking.py) ist der 10. Upload. Am Montag kommt das woechentliche Longform-Video
   (scripts/longform.py, 14:00 Europe/Berlin) dazu, deshalb waehlt der Code montags hoechstens 8
   normale Clips (MAX_UPLOADS bleibt 10 als Gesamtgrenze, normale_clips_max berechnet den Rest).
+  Fuer weitere Kanaele gilt dieselbe Gesamtgrenze MAX_UPLOADS (10) pro Tag, ohne Ranking und
+  Longform; die Slots sind fuer alle Kanaele gleich (Standard 14 Uhr 4, 16 Uhr 3, 18 Uhr 3 =
+  10 Plaetze pro Tag), damit jeder Kanal bis zu 10 Videos am Tag hochladen kann.
   Montags reserviert der 14-Uhr-Slot 14:00 fuer das Longform; normale Clips starten dort ab 14:01
   im ueblichen Minutenabstand.
   Die Haelfte der Clips bekommt ein Intro, die andere nicht (fest per Hash aus Lauf und Clipname).
@@ -90,7 +93,7 @@ Optional: MAX_UPLOADS (Standard 10, Gesamtgrenze), NORMAL_MAX_UPLOADS (Standard 
           PRIVACY (Standard public),
           SLOT_STUNDEN (Standard "14,16,18", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
           Gewinner.
-          SLOT_KAPAZITAET (Standard "3,3,3", kommagetrennt in derselben Reihenfolge wie
+          SLOT_KAPAZITAET (Standard "4,3,3", kommagetrennt in derselben Reihenfolge wie
           SLOT_STUNDEN): hoechstens so viele Clips je Slot. Fehlende oder unbrauchbare Werte
           bekommen 1, mit einer Warnung im Log. Ein Platz, der weniger als 20 Minuten in der
           Zukunft liegt oder laut data/uploads/ schon belegt ist, gilt als vorbei (dann der
@@ -136,7 +139,7 @@ LONGFORM_SLOT_MINUTE = 0
 RANKING_UPLOADS_PRO_TAG = 1
 LONGFORM_UPLOADS_PRO_TAG = 1
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18")
-SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "3,3,3")
+SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "4,3,3")
 SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
 SLOT_VERSATZ_MIN = os.environ.get("SLOT_VERSATZ_MIN", "1")
 SLOT_VERSATZ_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Versatz-Werte
@@ -391,7 +394,7 @@ def normale_clips_max(jetzt=None, kanal=None):
     Fuer den Standardkanal: Gesamtgrenze MAX_UPLOADS (Standard 10) minus Ranking (1) und am
     Montag minus Longform (1): montags also 8, sonst 9, hoechstens NORMAL_MAX_UPLOADS.
     Das wird im Code berechnet, nicht von Hand in der Workflow-Datei gesetzt.
-    Andere Kanaele haben kein Ranking und kein Longform und duerfen bis MAX_UPLOADS.
+    Andere Kanaele haben kein Ranking und kein Longform und duerfen bis MAX_UPLOADS (10).
     """
     if kanal is not None and kanal != kanaele.standard():
         return max(0, MAX_UPLOADS)

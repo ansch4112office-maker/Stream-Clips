@@ -29,8 +29,8 @@ Alle fertigen Clips und das Ranking-Short nutzen dieselbe Gestaltung (Maße zent
 
 - YouTube: Jeder Kanal hat eigene Zugangsdaten. `haupt` nutzt wie bisher `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`. `astreamer` erwartet `YT2_CLIENT_ID`, `YT2_CLIENT_SECRET`, `YT2_REFRESH_TOKEN` (GitHub-Secrets).
 - TikTok (über Zernio): Jeder Kanal nutzt seine eigene Account-ID. `haupt` nutzt `ZERNIO_TIKTOK_ACCOUNT_ID`, `astreamer` nutzt `ZERNIO_TIKTOK_ACCOUNT_ID_2` (GitHub-Variable).
-- Jeder Kanal hat eigenes Tageskontingent, eigene Upload-Slots und ein eigenes Upload-Limit (`data/upload_limit.json` für `haupt`, `data/upload_limit_<kanal>.json` für weitere Kanäle). Ein Limit auf einem Kanal sperrt die anderen nicht.
-- Ranking und Longform gehören zum Standardkanal (`haupt`) und verwenden nur dessen Clips.
+- Beide Kanäle haben dieselben Regeln: höchstens 10 Uploads pro Tag, dieselben Upload-Slots (14 Uhr 4, 16 Uhr 3, 18 Uhr 3 = 10 Plätze pro Tag) und dasselbe Limit pro Streamer (`MAX_PER_STREAMER`). Jeder Kanal hat sein eigenes Tageskontingent und ein eigenes Upload-Limit (`data/upload_limit.json` für `haupt`, `data/upload_limit_<kanal>.json` für weitere Kanäle). Ein Limit auf einem Kanal sperrt die anderen nicht.
+- Ranking und Longform gehören zum Standardkanal (`haupt`) und verwenden nur dessen Clips; auf `haupt` ist dafür einer der 10 Uploads pro Tag vorgesehen.
 - Fehlen die Zugangsdaten eines zweiten Kanals, werden nur dessen Clips übersprungen (Status `auth`, Lauf bleibt pending); Clips auf `haupt` laufen normal weiter. Es gibt keinen Rückfall auf den Hauptkanal.
 
 Neuen Streamer einem Kanal zuordnen: in `kanaele.json` unter `streamer` z. B. `"trymacs": "astreamer"` eintragen. Danach die passenden Secrets/Variablen in GitHub setzen.

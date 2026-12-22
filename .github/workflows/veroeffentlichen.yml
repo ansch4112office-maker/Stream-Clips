@@ -71,10 +71,11 @@ env:
   # im Job "auswahl" (je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von
   # SLOT_VERSATZ_MIN Minuten), damit die parallelen Gruppen keine Zeit doppelt belegen.
   SLOT_STUNDEN: "14,16,18"
-  # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 3,
-  # 16 Uhr 3, 18 Uhr 3 Clips (zusammen 9 normale Clips pro Tag; 20 Uhr gehoert dem Ranking).
+  # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 4,
+  # 16 Uhr 3, 18 Uhr 3 Clips (zusammen 10 Plaetze pro Tag und Kanal; 20 Uhr gehoert dem Ranking
+  # auf dem Hauptkanal). Beide Kanaele haben dieselben Slots und dasselbe Tageslimit von 10.
   # Fehlende oder unbrauchbare Werte bekommen 1, mit einer Warnung im Log.
-  SLOT_KAPAZITAET: "3,3,3"
+  SLOT_KAPAZITAET: "4,3,3"
   # Abstand zwischen zwei Clips im selben Slot: 18:00, 18:01, 18:02. Ungueltige Werte
   # (keine ganze Zahl, kleiner als 0) bekommen 1, mit einer Warnung im Log.
   SLOT_VERSATZ_MIN: "1"
