@@ -616,7 +616,7 @@ class ViewsLongformMainTests(unittest.TestCase):
                         mock.patch.object(views.stand, "commit_push", lambda *a, **k: True):
                     rc = views.main()
                 self.assertEqual(rc, 0)
-                with open("data/views_bericht.md", encoding="utf-8") as f:
+                with open("data/viewsberichte_de.md", encoding="utf-8") as f:
                     text = f.read()
                 self.assertIn("1 Videos ausgewertet", text)
                 self.assertIn("## Longform", text)

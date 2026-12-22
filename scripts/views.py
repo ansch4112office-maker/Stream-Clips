@@ -1,9 +1,12 @@
-"""Holt die YouTube-Zahlen aller oeffentlichen Videos des Kanals und wertet sie aus.
+"""Holt die YouTube-Zahlen aller oeffentlichen Videos der Kanaele und wertet sie aus.
 
 Aufruf: python scripts/views.py
 
 Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag, neue Zeilen mit "abgerufen_at")
-und data/views_bericht.md. Zusaetzlich schreibt es data/views_fenster.jsonl: pro Video und festem
+und zwei taegliche Berichte: data/viewsberichte_de.md fuer den Hauptkanal (Deutsche Streamer,
+Standardkanal "haupt") und data/viewsberichte_na.md fuer A-Streamer ("astreamer"). Jeder Bericht
+wertet nur die Videos seines Kanals aus (Clips, Ranking, Longform); alte Eintraege ohne Feld
+"kanal" gehoeren zum Hauptkanal. Zusaetzlich schreibt es data/views_fenster.jsonl: pro Video und festem
 Zeitfenster (24h, 72h, 7d, jeweils mit Toleranz von einem Tag bis zum naechsten taeglichen Abruf)
 eine Zeile mit video_id, fenster, alter_h, abgerufen_at, views, likes und kommentare. Die Zeilen
 sind ueber video_id mit data/uploads.jsonl verknuepfbar; alte Dateien/Zeilen bleiben gueltig.
@@ -36,12 +39,14 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+import kanaele
 import stand
 
 API = "https://www.googleapis.com/youtube/v3/"
 VIEWS_JSONL = "data/views.jsonl"
 FENSTER_JSONL = "data/views_fenster.jsonl"
-BERICHT = "data/views_bericht.md"
+BERICHT_DE = "data/viewsberichte_de.md"
+BERICHT_NA = "data/viewsberichte_na.md"
 # Feste Zeitfenster nach Veroeffentlichung (Name, Stunden). Ein taeglicher Lauf trifft ein Fenster,
 # wenn das Video zwischen Zielalter und Zielalter + Toleranz alt ist; aeltere Videos werden nicht
 # nachtraeglich mit erfundenen Zeitfenstern aufgefuellt.
@@ -294,9 +299,22 @@ def fenster_snapshots(infos, zeitpunkte, jetzt, heute, vorhanden):
     return neu
 
 
+def bericht_ziele():
+    """Die zwei taeglichen Berichte als (Kanalschluessel, Kuerzel, Pfad).
+
+    DE ist der Standardkanal (haupt, Deutsche Streamer), NA der Kanal astreamer (A-Streamer).
+    """
+    standard = kanaele.standard()
+    return ((standard, "DE", BERICHT_DE), ("astreamer", "NA", BERICHT_NA))
+
+
 def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
-            longform_videos=None, longform_zu_jung=0, ohne_zuordnung=0):
-    out = [f"# Views-Auswertung vom {stand.berlin_today()}", "",
+            longform_videos=None, longform_zu_jung=0, ohne_zuordnung=0,
+            kanal=None, kuerzel=None):
+    kopf = "# Views-Auswertung"
+    if kanal:
+        kopf += f" {kuerzel or kanal} ({kanaele.name(kanal)})"
+    out = [f"{kopf} vom {stand.berlin_today()}", "",
            f"{len(videos)} Videos ausgewertet, {zu_jung} sind juenger als {MIN_ALTER:.0f} h und fehlen noch."]
     if ohne_zuordnung:
         out.append(f"{ohne_zuordnung} Kanal-Videos ohne Eintrag in data/uploads.jsonl, "
@@ -396,17 +414,39 @@ def main():
         with open(FENSTER_JSONL, "w", encoding="utf-8") as f:
             f.writelines(json.dumps(z) + "\n" for z in alt_fenster + neu_fenster)
 
-    videos, zu_jung = [], 0
-    ranking_videos, ranking_zu_jung = [], 0
-    longform_videos, longform_zu_jung = [], 0
-    ohne_zuordnung = 0
+    ziele = bericht_ziele()
+    standard = kanaele.standard()
+
+    def ziel_kanal(kanal):
+        return kanal if kanal in staende else standard
+
+    staende = {kanal: {"videos": [], "zu_jung": 0, "ranking": [], "ranking_zu_jung": 0,
+                       "longform": [], "longform_zu_jung": 0, "ohne_zuordnung": 0}
+              for kanal, _, _ in ziele}
+    # YouTube-Kanal-ID (Feld "kanal" in video_infos) -> Kanalschluessel aus kanaele.json,
+    # abgeleitet aus den zugeordneten Videos. So landen Kanal-Videos ohne Eintrag in
+    # uploads/ranking/longform im Bericht ihres Kanals.
+    yt_kanal = {}
     for vid, v in infos.items():
-        if vid not in rows and vid not in rank_rows and vid not in lang_rows:
+        zuordnung = rows.get(vid) or rank_rows.get(vid) or lang_rows.get(vid)
+        if zuordnung and v.get("kanal"):
+            yt_kanal.setdefault(v["kanal"], set()).add(
+                ziel_kanal(kanaele.kanal_fuer_eintrag(zuordnung)))
+    for vid, v in infos.items():
+        upload_row = rows.get(vid)
+        rank_row = rank_rows.get(vid)
+        lang_row = lang_rows.get(vid)
+        zuordnung = upload_row or rank_row or lang_row
+        if not zuordnung:
             # Kanal-Video ohne Eintrag in uploads/ranking/longform: keine Daten zur Zuordnung
             # (Streamer, Variante, Intro usw.), deshalb nur zaehlen und nicht auswerten.
-            ohne_zuordnung += 1
+            bekannt = yt_kanal.get(v.get("kanal")) or set()
+            key = next(iter(bekannt)) if len(bekannt) == 1 else standard
+            staende[ziel_kanal(key)]["ohne_zuordnung"] += 1
             continue
-        r = rows.get(vid) or rank_rows.get(vid) or {}
+        # Kanal aus dem Eintrag: Feld "kanal", sonst Standardkanal (alte Zeilen).
+        topf = staende[ziel_kanal(kanaele.kanal_fuer_eintrag(zuordnung))]
+        r = upload_row or rank_row or {}
         ist_ranking = vid in rank_rows or r.get("kind") == "ranking"
         ist_longform = (not ist_ranking) and (
             vid in lang_rows or r.get("kind") == LONGFORM_KIND
@@ -418,9 +458,9 @@ def main():
         zu_jung_dieses = (jetzt - zeit(veroeffentlicht)).total_seconds() < MIN_ALTER * 3600
         if ist_ranking:
             if zu_jung_dieses:
-                ranking_zu_jung += 1
+                topf["ranking_zu_jung"] += 1
                 continue
-            ranking_videos.append({
+            topf["ranking"].append({
                 **v,
                 "veroeffentlicht": veroeffentlicht,
                 "ist_ranking": True,
@@ -433,10 +473,10 @@ def main():
             continue
         if ist_longform:
             if zu_jung_dieses:
-                longform_zu_jung += 1
+                topf["longform_zu_jung"] += 1
                 continue
-            lang = lang_rows.get(vid) or {}
-            longform_videos.append({
+            lang = lang_row or {}
+            topf["longform"].append({
                 **v,
                 "veroeffentlicht": veroeffentlicht,
                 "ist_longform": True,
@@ -449,22 +489,28 @@ def main():
             })
             continue
         if zu_jung_dieses:
-            zu_jung += 1
+            topf["zu_jung"] += 1
             continue
-        videos.append({
+        topf["videos"].append({
             **v,
             "veroeffentlicht": veroeffentlicht,
             "variante": r.get("variante") or OHNE_VARIANTE,
             **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten",
                                      "signale", "intro_gebaut", "intro_modus")},
         })
-    text = bericht(videos, zu_jung, ranking_videos, ranking_zu_jung,
-                   longform_videos, longform_zu_jung, ohne_zuordnung)
-    with open(BERICHT, "w", encoding="utf-8") as f:
-        f.write(text)
-    print(text)
-    stand.summary(text)
-    pfade = [VIEWS_JSONL, BERICHT]
+    pfade = [VIEWS_JSONL]
+    texte = []
+    for kanal, kuerzel, pfad in ziele:
+        t = staende[kanal]
+        text = bericht(t["videos"], t["zu_jung"], t["ranking"], t["ranking_zu_jung"],
+                       t["longform"], t["longform_zu_jung"], t["ohne_zuordnung"],
+                       kanal=kanal, kuerzel=kuerzel)
+        with open(pfad, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(text)
+        texte.append(text)
+        pfade.append(pfad)
+    stand.summary("\n\n".join(t.rstrip() for t in texte))
     if os.path.exists(FENSTER_JSONL):
         pfade.append(FENSTER_JSONL)
     if os.environ.get("GITHUB_ACTIONS") and not stand.commit_push(pfade, "Views-Auswertung"):

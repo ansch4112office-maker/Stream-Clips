@@ -1,6 +1,7 @@
 name: Views
 
-# Holt die YouTube-Zahlen und schreibt data/views_bericht.md. Aendert keine Gewichtung.
+# Holt die YouTube-Zahlen und schreibt data/viewsberichte_de.md (Hauptkanal) und
+# data/viewsberichte_na.md (A-Streamer). Aendert keine Gewichtung.
 
 on:
   schedule:

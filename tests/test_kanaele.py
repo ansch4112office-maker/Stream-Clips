@@ -3,11 +3,13 @@
 Alles mit erfundenen Daten und gefaelschten Antworten: kein echter Upload, kein Netzwerk.
 Aufruf: python3 -m unittest discover -s tests
 """
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -22,6 +24,7 @@ import longform  # noqa: E402
 import ranking  # noqa: E402
 import stand  # noqa: E402
 import tiktok  # noqa: E402
+import views  # noqa: E402
 
 KONFIG = {
     "standard": "haupt",
@@ -313,6 +316,152 @@ class KanalDatenTests(unittest.TestCase):
             jetzt, uploads=uploads, verwendet=set())], ["v-haupt"])
         self.assertEqual([c["video_id"] for c in longform.lade_kandidaten(
             jetzt, uploads=uploads, longform_zeilen=[])], ["v-haupt"])
+
+
+class ViewsBerichteKanalTests(unittest.TestCase):
+    """Zwei taegliche Views-Berichte: DE (Hauptkanal) und NA (A-Streamer)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.old_cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, self.old_cwd)
+        os.makedirs("data", exist_ok=True)
+        config_pfad = os.path.join(self.tmp.name, "kanaele.json")
+        with open(config_pfad, "w", encoding="utf-8") as f:
+            json.dump(KONFIG, f)
+        self.summary_pfad = os.path.join(self.tmp.name, "summary.md")
+        env = mock.patch.dict(os.environ, {
+            "KANAELE_DATEI": config_pfad, "YT_API_KEY": "x", "GITHUB_ACTIONS": "true",
+            "GITHUB_STEP_SUMMARY": self.summary_pfad,
+        }, clear=False)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_getrennte_berichte_fuer_hauptkanal_und_astreamer(self):
+        alt = stand.iso_utc(datetime.now(timezone.utc) - timedelta(days=4))
+        uploads = [
+            # Alte Zeile ohne "kanal" und neuer Hauptkanal-Eintrag -> DE.
+            {"video_id": "DE1", "streamer": "papaplatte", "kind": "clip",
+             "variante": "v4-klassisch-ohne-schnitt", "laenge": 20, "publish_at": ""},
+            {"video_id": "DE2", "streamer": "papaplatte", "kind": "clip", "kanal": "haupt",
+             "variante": "v4-klassisch-ohne-schnitt", "laenge": 20, "publish_at": ""},
+            # Alte Zeile eines NA-Streamers ohne "kanal": lief auf dem Hauptkanal -> DE.
+            {"video_id": "DEALT", "streamer": "clix", "kind": "clip",
+             "variante": "v3-intro", "laenge": 20, "publish_at": ""},
+            # A-Streamer-Kanal -> NA.
+            {"video_id": "NA1", "streamer": "trymacs", "kind": "clip", "kanal": "astreamer",
+             "variante": "v4-klassisch-ohne-schnitt", "laenge": 20, "publish_at": ""},
+            {"video_id": "NA2", "streamer": "trymacs", "kind": "clip", "kanal": "astreamer",
+             "variante": "v4-klassisch-ohne-schnitt", "laenge": 20, "publish_at": ""},
+            # Longform je Kanal.
+            {"video_id": "LDE", "streamer": "Longform", "kind": "longform",
+             "variante": "longform", "title": "Longform DE", "laenge": 490, "publish_at": ""},
+            {"video_id": "LNA", "streamer": "Longform", "kind": "longform",
+             "kanal": "astreamer", "variante": "longform", "title": "Longform NA",
+             "laenge": 490, "publish_at": ""},
+        ]
+        with open("data/uploads.jsonl", "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(z) + "\n" for z in uploads)
+        with open("data/ranking.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps({"datum": "2026-12-19", "video_id": "RDE", "kind": "ranking",
+                                "variante": "ranking-top5", "titel": "Top 5 DE",
+                                "clips": []}) + "\n")
+            f.write(json.dumps({"datum": "2026-12-19", "video_id": "RNA", "kind": "ranking",
+                                "kanal": "astreamer", "variante": "ranking-top5",
+                                "titel": "Top 5 NA", "clips": []}) + "\n")
+        with open("data/longform.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps({"woche": "2026-W50", "clip_id": "1/c", "video_id": "CLIP1",
+                                "longform_video_id": "LDE"}) + "\n")
+            f.write(json.dumps({"woche": "2026-W50", "clip_id": "2/c", "video_id": "CLIP2",
+                                "kanal": "astreamer", "longform_video_id": "LNA"}) + "\n")
+
+        def info(vid, kanal, views):
+            return {"video_id": vid, "kanal": kanal, "titel": f"Titel {vid}",
+                    "veroeffentlicht": alt, "views": views, "likes": 1, "kommentare": 0}
+
+        infos = {
+            "DE1": info("DE1", "YT_DE", 100), "DE2": info("DE2", "YT_DE", 200),
+            "DEALT": info("DEALT", "YT_DE", 50), "LDE": info("LDE", "YT_DE", 500),
+            "RDE": info("RDE", "YT_DE", 300),
+            "NA1": info("NA1", "YT_NA", 50), "NA2": info("NA2", "YT_NA", 70),
+            "LNA": info("LNA", "YT_NA", 500), "RNA": info("RNA", "YT_NA", 400),
+            # Kanal-Videos ohne Eintrag in uploads/ranking/longform.
+            "FREMD_DE": info("FREMD_DE", "YT_DE", 999), "FREMD_NA": info("FREMD_NA", "YT_NA", 999),
+        }
+
+        def fake_video_infos(ids):
+            return {i: infos[i] for i in ids}
+
+        def fake_kanal_videos(kid):
+            return ["FREMD_DE"] if kid == "YT_DE" else ["FREMD_NA"]
+
+        pushes = []
+
+        def fake_push(pfade, msg, *a, **k):
+            pushes.append((list(pfade), msg))
+            return True
+
+        with mock.patch.object(views, "video_infos", side_effect=fake_video_infos), \
+                mock.patch.object(views, "kanal_videos", side_effect=fake_kanal_videos), \
+                mock.patch.object(stand, "commit_push", side_effect=fake_push), \
+                redirect_stdout(io.StringIO()):
+            rc = views.main()
+        self.assertEqual(rc, 0)
+        with open("data/viewsberichte_de.md", encoding="utf-8") as f:
+            de = f.read()
+        with open("data/viewsberichte_na.md", encoding="utf-8") as f:
+            na = f.read()
+        self.assertFalse(os.path.exists("data/views_bericht.md"))
+        self.assertIn("# Views-Auswertung DE (Deutsche Streamer) vom", de)
+        self.assertIn("# Views-Auswertung NA (A-Streamer) vom", na)
+
+        # Normale Clips: alter Eintrag ohne "kanal" zaehlt zum Hauptkanal (DE).
+        de_clips, de_rest = de.split("## Ranking", 1)
+        self.assertIn("3 Videos ausgewertet", de)
+        for vid in ("DE2", "DEALT"):
+            self.assertIn(f"https://youtu.be/{vid}", de_clips)
+        self.assertNotIn("NA1", de_clips)
+        na_clips, na_rest = na.split("## Ranking", 1)
+        self.assertIn("2 Videos ausgewertet", na)
+        for vid in ("NA1", "NA2"):
+            self.assertIn(f"https://youtu.be/{vid}", na_clips)
+        self.assertNotIn("DE1", na_clips)
+
+        # Ranking: je Kanal nur das eigene.
+        de_rank, de_lang = de_rest.split("## Longform", 1)
+        na_rank, na_lang = na_rest.split("## Longform", 1)
+        self.assertIn("1 Ranking-Videos ausgewertet", de)
+        self.assertIn("https://youtu.be/RDE", de_rank)
+        self.assertNotIn("RNA", de_rank)
+        self.assertIn("1 Ranking-Videos ausgewertet", na)
+        self.assertIn("https://youtu.be/RNA", na_rank)
+        self.assertNotIn("RDE", na_rank)
+
+        # Longform: je Kanal nur das eigene.
+        self.assertIn("1 Longform-Videos ausgewertet", de)
+        self.assertIn("https://youtu.be/LDE", de_lang)
+        self.assertNotIn("LNA", de_lang)
+        self.assertIn("1 Longform-Videos ausgewertet", na)
+        self.assertIn("https://youtu.be/LNA", na_lang)
+        self.assertNotIn("LDE", na_lang)
+
+        # Kanal-Videos ohne Zuordnung: im Bericht ihres Kanals gezaehlt, nicht ausgewertet.
+        self.assertIn("1 Kanal-Videos ohne Eintrag", de)
+        self.assertIn("1 Kanal-Videos ohne Eintrag", na)
+        self.assertNotIn("FREMD_DE", de)
+        self.assertNotIn("FREMD_NA", na)
+
+        # Beide Berichte stehen in der Workflow-Zusammenfassung und werden committet.
+        with open(self.summary_pfad, encoding="utf-8") as f:
+            summary = f.read()
+        self.assertIn("# Views-Auswertung DE (Deutsche Streamer) vom", summary)
+        self.assertIn("# Views-Auswertung NA (A-Streamer) vom", summary)
+        self.assertEqual(len(pushes), 1)
+        self.assertIn("data/views.jsonl", pushes[0][0])
+        self.assertIn("data/viewsberichte_de.md", pushes[0][0])
+        self.assertIn("data/viewsberichte_na.md", pushes[0][0])
 
 
 if __name__ == "__main__":
