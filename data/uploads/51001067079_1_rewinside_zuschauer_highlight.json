@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-22T11:03:27+00:00",
+ "video_id": "LeakxcWE6no",
  "clip_id": "51001067079/1_rewinside_zuschauer_highlight",
  "streamer": "rewinside",
  "vod_url": "https://www.twitch.tv/videos/2965024276",
@@ -67,10 +67,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-22T17:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-22",
- "youtube_id": null,
+ "youtube_id": "LeakxcWE6no",
  "run_id": 51001067079,
  "clip": "1_rewinside_zuschauer_highlight",
  "vod_id": "v2965024276",
