@@ -73,8 +73,15 @@ gruppe:
   Steht schon laeuft oder fertig drin, wird nie erneut gepostet. TikTok-Fehler aendern nie den
   YouTube-Status. TIKTOK_AKTIV=false oder fehlendes ZERNIO_API_KEY ueberspringen TikTok.
 
+Kanaele: kanaele.json ordnet Streamer einem Kanal zu (Standard "haupt"; weitere z. B.
+          "astreamer"). Jeder Kanal hat eigene YouTube-Zugangsdaten, eigene TikTok-Account-ID,
+          eigenes Tageskontingent, eigene Slots und ein eigenes Upload-Limit (siehe kanaele.py).
+          Fehlt die Zuordnung, gilt der Standardkanal (wie vorher ein Kanal).
+
 Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY,
-          ZERNIO_API_KEY (optional fuer TikTok; fehlt er, wird TikTok uebersprungen)
+          ZERNIO_API_KEY (optional fuer TikTok; fehlt er, wird TikTok uebersprungen).
+          Fuer weitere Kanaele die in kanaele.json genannten Variablen (z. B. YT2_CLIENT_ID,
+          YT2_CLIENT_SECRET, YT2_REFRESH_TOKEN, ZERNIO_TIKTOK_ACCOUNT_ID_2).
 Optional: MAX_UPLOADS (Standard 10, Gesamtgrenze), NORMAL_MAX_UPLOADS (Standard 9 fuer normale
           Clips pro Tag), MAX_PER_STREAMER (Standard 3),
           TIKTOK_AKTIV (Standard "true"; "false" schaltet TikTok ab),
@@ -107,6 +114,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
+import kanaele
 import stand
 import tiktok
 import anzeigenamen
@@ -344,8 +352,11 @@ def slot_versatz_minuten():
     return minuten
 
 
-def belegte_slots(jetzt):
+def belegte_slots(jetzt, kanal=None):
     """(Tag, Stunde) -> was laut data/uploads/ in der Zukunft schon belegt ist.
+
+    Mit kanal zaehlen nur Uploads dieses Kanals: jeder YouTube-Kanal hat seine eigenen Slots
+    (14:00 auf Kanal 1 und 14:00 auf Kanal 2 sind kein Konflikt).
 
     Belegt heisst: eine Upload-Datei mit Status "laeuft" oder "fertig" hat dort schon ein
     publish_at in der Zukunft. Solche Uploads zaehlen mit ihrer Anzahl gegen die Kapazitaet ihres
@@ -360,6 +371,8 @@ def belegte_slots(jetzt):
     for d in stand.upload_files():
         if d.get("status") not in (stand.STATUS_LAEUFT, stand.STATUS_FERTIG):
             continue
+        if kanal is not None and kanaele.kanal_fuer_eintrag(d) != kanal:
+            continue
         zeit = stand.parse_iso(d.get("publish_at"))
         if not zeit or zeit <= jetzt:
             continue
@@ -372,13 +385,16 @@ def belegte_slots(jetzt):
     return belegt
 
 
-def normale_clips_max(jetzt=None):
+def normale_clips_max(jetzt=None, kanal=None):
     """So viele normale Clips darf veroeffentlichen heute hoechstens auswaehlen.
 
-    Gesamtgrenze MAX_UPLOADS (Standard 10) minus Ranking (1) und am Montag minus Longform (1):
-    montags also 8, sonst 9, hoechstens NORMAL_MAX_UPLOADS. Das wird im Code berechnet, nicht
-    von Hand in der Workflow-Datei gesetzt.
+    Fuer den Standardkanal: Gesamtgrenze MAX_UPLOADS (Standard 10) minus Ranking (1) und am
+    Montag minus Longform (1): montags also 8, sonst 9, hoechstens NORMAL_MAX_UPLOADS.
+    Das wird im Code berechnet, nicht von Hand in der Workflow-Datei gesetzt.
+    Andere Kanaele haben kein Ranking und kein Longform und duerfen bis MAX_UPLOADS.
     """
+    if kanal is not None and kanal != kanaele.standard():
+        return max(0, MAX_UPLOADS)
     jetzt = jetzt or datetime.now(timezone.utc)
     tag = jetzt.astimezone(stand.BERLIN).date()
     extra = RANKING_UPLOADS_PRO_TAG
@@ -393,7 +409,7 @@ def _longform_slot_reserviert(zeit):
             and zeit.hour == LONGFORM_SLOT_STUNDE and zeit.minute == LONGFORM_SLOT_MINUTE)
 
 
-def slot_zeiten(anzahl, jetzt=None):
+def slot_zeiten(anzahl, jetzt=None, kanal=None):
     """publish_at (UTC, ISO 8601) fuer `anzahl` Clips, in der Reihenfolge der Gewinner.
 
     Jeder Clip bekommt den fruehesten freien Platz. Je Slot gelten so viele Plaetze, wie
@@ -409,7 +425,9 @@ def slot_zeiten(anzahl, jetzt=None):
         return []
     kapazitaeten = slot_kapazitaeten()
     versatz_minuten = slot_versatz_minuten()
-    belegt = belegte_slots(jetzt)
+    belegt = belegte_slots(jetzt, kanal)
+    standard_key = kanaele.standard()
+    montag_reserviert = kanal is None or kanal == standard_key
     fruehstens = jetzt + timedelta(minutes=SLOT_VORLAUF_MIN)
     zeiten, tag = [], jetzt.astimezone(stand.BERLIN).date()
     for _ in range(30):  # genug Tage im Voraus, auch fuer viele Clips
@@ -427,7 +445,7 @@ def slot_zeiten(anzahl, jetzt=None):
                 versatz += 1
                 if zeit < fruehstens or zeit.strftime("%H:%M") in schon:
                     continue
-                if _longform_slot_reserviert(zeit):
+                if montag_reserviert and _longform_slot_reserviert(zeit):
                     continue
                 if len(zeiten) >= anzahl:
                     return zeiten
@@ -479,11 +497,13 @@ def candidates(laeufe):
             vod_url = lauf.get("vod_url") or (
                 f"https://www.twitch.tv/videos/{vod_id}" if vod_id else ""
             )
+            streamer_login = lauf.get("streamer") or ""
             cands.append({
                 "id": len(cands),
                 "clip": os.path.basename(base),
                 "run_id": run_id,
-                "streamer": lauf.get("streamer") or "",
+                "streamer": streamer_login,
+                "kanal": kanaele.kanal_fuer(streamer_login),
                 "vod_id": vod_id,
                 "vod_url": vod_url,
                 "title": title_of(base, meta),
@@ -522,11 +542,12 @@ def bisherige_auswahl(run_id):
     return [str(x) for x in (d.get("clips") or [])]
 
 
-def quota_rest(jetzt=None):
+def quota_rest(jetzt=None, kanal=None):
     """(Uploads in den letzten KONTINGENT_STUNDEN, davon pro Streamer).
 
     Zaehlt data/uploads/ (Zeit aus uploaded_at, bei Status "laeuft" aus datum) und
     data/uploads.jsonl als Absicherung, falls dort eine Zeile steht, deren Datei fehlt.
+    Mit kanal zaehlen nur Uploads dieses Kanals (YouTube-Limit gilt pro Kanal).
     """
     jetzt = jetzt or datetime.now(timezone.utc)
     grenze = jetzt - timedelta(hours=KONTINGENT_STUNDEN)
@@ -537,6 +558,8 @@ def quota_rest(jetzt=None):
 
     def zaehle(d):
         nonlocal gesamt
+        if kanal is not None and kanaele.kanal_fuer_eintrag(d) != kanal:
+            return
         key = stand.upload_key(d)
         if key in gesehen:
             return
@@ -563,16 +586,27 @@ def quota_rest(jetzt=None):
 
 
 def limit(ids, cands, frei, pro_streamer):
-    """Wendet das restliche Tageskontingent auf eine Rangliste (Liste von ids) an."""
-    out, gewaehlt = [], {}
+    """Wendet das restliche Tageskontingent auf eine Rangliste (Liste von ids) an.
+
+    frei ist eine Zahl (Gesamtkontingent) oder ein dict Kanal -> freie Plaetze. Beim dict gilt
+    das Kontingent fuer jeden Kanal einzeln (YouTube zaehlt pro Kanal).
+    """
+    pro_kanal = isinstance(frei, dict)
+    out, gewaehlt, gewaehlt_pro_kanal = [], {}, {}
     for i in ids:
-        if len(out) >= frei:
+        if pro_kanal:
+            kanal = cands[i].get("kanal") or kanaele.kanal_fuer(cands[i].get("streamer", ""))
+            if int(frei.get(kanal, 0)) - gewaehlt_pro_kanal.get(kanal, 0) <= 0:
+                continue
+        elif len(out) >= frei:
             break
         c = cands[i]
         rest_streamer = MAX_PER - int(pro_streamer.get(c["streamer"], 0)) - int(gewaehlt.get(c["streamer"], 0))
         if rest_streamer <= 0:
             continue
         gewaehlt[c["streamer"]] = gewaehlt.get(c["streamer"], 0) + 1
+        if pro_kanal:
+            gewaehlt_pro_kanal[kanal] = gewaehlt_pro_kanal.get(kanal, 0) + 1
         out.append(i)
     return out
 
@@ -657,17 +691,35 @@ def gruppen_anzahl(anzahl_clips):
     return min(5, max(1, -(-anzahl_clips // 2)))
 
 
+def zeiten_fuer_auswahl(chosen, cands, jetzt=None):
+    """Slot-Zeit fuer jeden gewaehlten Clip, getrennt nach Kanal (Rueckgabe: id -> ISO-Zeit).
+
+    Jeder Kanal hat seine eigenen Upload-Slots und sein eigenes Tageskontingent. Innerhalb
+    eines Kanals bekommt der beste Clip den fruehesten freien Platz.
+    """
+    pro_kanal = {}
+    for i in chosen:
+        kanal = cands[i].get("kanal") or kanaele.kanal_fuer(cands[i].get("streamer", ""))
+        pro_kanal.setdefault(kanal, []).append(i)
+    zeiten = {}
+    for kanal, ids in pro_kanal.items():
+        slots = slot_zeiten(len(ids), jetzt=jetzt, kanal=kanal)
+        for nr, i in enumerate(ids):
+            zeiten[i] = slots[nr] if nr < len(slots) else None
+    return zeiten
+
+
 def verteile(ids, cands, zeiten=None):
     """Gewinner reihum nach Rang auf min(5, ceil(Clips/2)) Gruppen verteilen.
 
     Die Upload-Zeit wird hier EINMAL fuer alle Gewinner vergeben (nach Rang, fruehester freier
     Slot zuerst), damit die parallelen Gruppen keine Zeit doppelt belegen. Sie steht als
-    publish_at in jedem Eintrag.
+    publish_at in jedem Eintrag, dazu der Kanal (kanal).
     """
     if not ids:
         return []
     if zeiten is None:
-        zeiten = slot_zeiten(len(ids))
+        zeiten = zeiten_fuer_auswahl(ids, cands)
     anzahl = gruppen_anzahl(len(ids))
     # Intro-Test: feste Haelfte mit Intro, die andere ohne. Die Entscheidung steht im Eintrag,
     # damit alle Gruppen sie gleich lesen.
@@ -675,13 +727,18 @@ def verteile(ids, cands, zeiten=None):
     gruppen = [[] for _ in range(anzahl)]
     for rang, i in enumerate(ids):
         c = cands[i]
+        if isinstance(zeiten, dict):
+            zeit = zeiten.get(i)
+        else:
+            zeit = zeiten[rang] if rang < len(zeiten) else None
         gruppen[rang % anzahl].append({
             "run_id": int(c["run_id"]),
             "clip": c["clip"],
             "streamer": c["streamer"],
+            "kanal": c.get("kanal") or kanaele.kanal_fuer(c["streamer"]),
             "vod_id": c["vod_id"],
             "vod_url": c["vod_url"],
-            "publish_at": zeiten[rang] if rang < len(zeiten) else None,
+            "publish_at": zeit,
             "intro": (str(c["run_id"]), c["clip"]) in mit_intro,
         })
     return [{"nr": nr, "clips": clips} for nr, clips in enumerate(gruppen, 1)]
@@ -692,18 +749,26 @@ def auswahl():
     # haben, waehrend dieser Lauf lief.
     if not stand.git_pull():
         print("git pull fehlgeschlagen, Auswahl laeuft mit dem lokalen Stand weiter.")
-    gesperrt = stand.upload_limit_grund()
-    if gesperrt:
+    kanaele_alle = kanaele.kanaele()
+    gesperrt = {}
+    for k in kanaele_alle:
+        grund_k = stand.upload_limit_grund(None, k)
+        if grund_k:
+            gesperrt[k] = grund_k
+    if gesperrt and len(gesperrt) == len(kanaele_alle):
         # Kein Upload moeglich: nichts waehlen, damit die Laeufe pending bleiben und die Clips
         # beim naechsten Lauf (nach Ablauf der Sperre) noch da sind.
-        print("Keine Auswahl:", gesperrt)
+        gesperrt_text = "; ".join(f"{kanaele.name(k)}: {g}" for k, g in gesperrt.items())
+        print("Keine Auswahl:", gesperrt_text)
         stand.write_json(AUSWAHL_JSON, {"anzahl": 0, "gruppen": [], "gewaehlt": [],
-                                       "upload_limit": gesperrt})
+                                       "upload_limit": gesperrt_text})
         stand.summary(
-            "## Auswahl\n\nKeine Auswahl: " + gesperrt + ".\n\n"
+            "## Auswahl\n\nKeine Auswahl: " + gesperrt_text + ".\n\n"
             "Die Laeufe bleiben pending, es wird nichts gerendert und nichts hochgeladen.\n"
         )
         return 0
+    if gesperrt:
+        print("Upload-Limit aktiv fuer:", ", ".join(gesperrt), "- diese Kanaele werden uebersprungen.")
 
     collect = stand.read_json("collect.json", {})
     laeufe = collect.get("laeufe", []) if isinstance(collect, dict) else []
@@ -727,11 +792,18 @@ def auswahl():
     if vorher != len(cands):
         print(f"{vorher - len(cands)} Clips waren schon dran und werden nicht erneut gewaehlt")
 
-    gesamt_heute, pro_heute = quota_rest()
-    # Normale Clips hoechstens NORMAL_MAX_UPLOADS pro Tag; Platz 10 bleibt fuer das Ranking,
-    # montags zusaetzlich fuer das Longform (normale_clips_max = 8).
-    normal_grenze = normale_clips_max()
-    frei = max(0, normal_grenze - gesamt_heute)
+    # Kontingent pro Kanal: jeder YouTube-Kanal hat sein eigenes Tageslimit. Beim Standardkanal
+    # bleibt Platz 10 fuer das Ranking, montags zusaetzlich fuer das Longform (normale_clips_max).
+    gesamt_heute, frei_pro_kanal, pro_heute = 0, {}, {}
+    for k in kanaele_alle:
+        gesamt_k, pro_heute_k = quota_rest(kanal=k)
+        normal_grenze_k = normale_clips_max(kanal=k)
+        frei_pro_kanal[k] = 0 if k in gesperrt else max(0, normal_grenze_k - gesamt_k)
+        gesamt_heute += gesamt_k
+        # Pro Streamer zaehlen alle Kanaele zusammen (MAX_PER gilt pro Streamer).
+        for streamer, anzahl in (pro_heute_k or {}).items():
+            pro_heute[streamer] = pro_heute.get(streamer, 0) + int(anzahl or 0)
+    frei = sum(frei_pro_kanal.values())
 
     if not cands:
         print("Keine geprueften Clips, nichts auszuwaehlen.")
@@ -743,12 +815,12 @@ def auswahl():
         return 0
 
     ranking, quelle = gemini_ranking(cands, frei)
-    chosen = limit(ranking, cands, frei, pro_heute)
-    slots = slot_zeiten(len(chosen))  # einmal hier, nicht in den Gruppen-Jobs
+    chosen = limit(ranking, cands, frei_pro_kanal, pro_heute)
+    # Slots einmal hier vergeben (pro Kanal), nicht in den Gruppen-Jobs.
+    slots = zeiten_fuer_auswahl(chosen, cands)
     gruppen = verteile(chosen, cands, slots)
     print(f"Auswahl ({quelle}):", [(cands[i]["streamer"], cands[i]["title"]) for i in chosen])
-    print("Upload-Slots:", [(cands[i]["clip"], slots[nr] if nr < len(slots) else None)
-                            for nr, i in enumerate(chosen)])
+    print("Upload-Slots:", [(cands[i]["clip"], slots.get(i)) for i in chosen])
 
     stand.write_json(AUSWAHL_JSON, {
         "anzahl": len(chosen),
@@ -787,6 +859,10 @@ def auswahl():
     summ = ["## Auswahl", ""]
     summ.append(f"- Kontingent: {gesamt_heute} von {MAX_UPLOADS} in den letzten "
                 f"{KONTINGENT_STUNDEN} h verbraucht, {frei} frei")
+    if len(kanaele_alle) > 1:
+        for k in kanaele_alle:
+            zusatz = ", Upload-Limit aktiv" if k in gesperrt else ""
+            summ.append(f"  - Kanal {kanaele.name(k)}: {frei_pro_kanal.get(k, 0)} frei{zusatz}")
     summ.append(f"- Kandidaten: {len(cands)}" + (f" ({len(skipped)} ohne Pruefung uebersprungen)" if skipped else ""))
     if verfallen:
         summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
@@ -801,7 +877,7 @@ def auswahl():
         summ.append("")
         for nr, i in enumerate(chosen):
             c = cands[i]
-            faellig = stand.parse_iso(slots[nr]) if nr < len(slots) else None
+            faellig = stand.parse_iso(slots.get(i))
             wann = f", geplant {faellig.astimezone(stand.BERLIN):%d.%m. %H:%M}" if faellig else ""
             summ.append(
                 f"- {c['streamer']}: \"{c['title']}\" (Score {c['score']:.0f}, Lauf {c['run_id']}){wann}"
@@ -821,7 +897,8 @@ def auswahl():
 
 def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text="", vod_url="",
                    start_abs=None, anzeigename="", situation="", spiel_event="",
-                   situations_tag="", titel_voll=None, beschreibung_text=None, tags_liste=None):
+                   situations_tag="", titel_voll=None, beschreibung_text=None, tags_liste=None,
+                   kanal=None):
     """Laedt hoch. Gibt (status, video_id, grund) zurueck:
        hochgeladen | abgelehnt | quota | auth | unklar
 
@@ -834,11 +911,17 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
     Fuer das Ranking koennen titel_voll, beschreibung_text und tags_liste fertig uebergeben
     werden; dann gelten genau diese Texte (gleiche Quota-, Token- und Slot-Logik).
 
+    kanal ist der Schluessel aus kanaele.json (Standard: Hauptkanal). Die Zugangsdaten kommen
+    aus den Variablennamen, die kanaele.youtube_env(kanal) nennt (Hauptkanal: YT_CLIENT_ID,
+    YT_CLIENT_SECRET, YT_REFRESH_TOKEN; weitere Kanaele z. B. YT2_*).
+
     Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
     abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
     abgelehnte Zugangsdaten; beides hoert die Gruppe auf und laesst den Lauf pending.
     "unklar" heisst, es ist nicht sicher, ob der Upload ankam."""
-    fehlend = [n for n in YT_PFLICHT if not os.environ.get(n)]
+    kanal_key = kanal or kanaele.standard()
+    yt_env = kanaele.youtube_env(kanal_key)
+    fehlend = kanaele.youtube_fehlt(kanal_key)
     if fehlend:
         return "auth", None, "Zugangsdaten fehlen: " + ", ".join(fehlend)
     try:
@@ -881,10 +964,10 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
     try:
         creds = Credentials(
             None,
-            refresh_token=os.environ["YT_REFRESH_TOKEN"],
+            refresh_token=os.environ[yt_env["refresh_token"]],
             token_uri="https://oauth2.googleapis.com/token",
-            client_id=os.environ["YT_CLIENT_ID"],
-            client_secret=os.environ["YT_CLIENT_SECRET"],
+            client_id=os.environ[yt_env["client_id"]],
+            client_secret=os.environ[yt_env["client_secret"]],
             scopes=["https://www.googleapis.com/auth/youtube.upload"],
         )
         yt = build("youtube", "v3", credentials=creds)
@@ -933,18 +1016,24 @@ def pruefstatus_aus_meta(meta):
     return BESTANDEN if (meta or {}).get("geprueft") is True else NICHT_GEPRUEFT
 
 
-def tiktok_upload(datei, titel, streamer, publish_at="", spiel=""):
+def tiktok_upload(datei, titel, streamer, publish_at="", spiel="", kanal=None):
     """Laedt die Endfassung zusaetzlich zu TikTok (Zernio) hoch, analog zu youtube_upload.
 
     Gibt (status, post_id, grund) zurueck: hochgeladen | abgelehnt | quota | auth | unklar.
     Geplant wird nur mit derselben Slot-Zeit, die planbare_zeit() fuer YouTube liefert;
-    sonst wird sofort veroeffentlicht.
+    sonst wird sofort veroeffentlicht. kanal waehlt die TikTok-Account-ID des Kanals
+    (kanaele.json: tiktok_account_id); ohne kanal gilt der Hauptkanal.
     """
-    return tiktok.upload(datei, titel, streamer, spiel=spiel, geplant=planbare_zeit(publish_at))
+    kanal_key = kanal or kanaele.standard()
+    return tiktok.upload(
+        datei, titel, streamer, spiel=spiel, geplant=planbare_zeit(publish_at),
+        account_id=kanaele.tiktok_account_id(kanal_key),
+        account_env=kanaele.tiktok_env_name(kanal_key),
+    )
 
 
 def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel="",
-                        lauf_test=False, gestoppt=""):
+                        lauf_test=False, gestoppt="", kanal=None):
     """TikTok-Schritt direkt nach einem erfolgreichen YouTube-Upload.
 
     Schreibt vor dem Post "tiktok_status": "laeuft" in die Upload-Datei und pusht sie; klappt
@@ -997,7 +1086,8 @@ def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel=""
         out.update(tiktok_status="fehler", grund="Stand (laeuft) konnte nicht gepusht werden, kein TikTok-Post")
         return out
 
-    status, post_id, fehler = tiktok_upload(datei, titel, streamer, publish_at, spiel=spiel)
+    status, post_id, fehler = tiktok_upload(datei, titel, streamer, publish_at, spiel=spiel,
+                                             kanal=kanal)
     if status == stand.STATUS_HOCHGELADEN:
         d["tiktok_status"] = "fertig"
         d["tiktok_post_id"] = post_id
@@ -1031,8 +1121,8 @@ def gruppe(datei):
         "testlauf": lauf_test,
         "clips": [],
     }
-    grund_stopp = ""
-    tiktok_stopp = ""  # auth/quota bei TikTok: fuer den Rest der Gruppe ueberspringen
+    gesperrte_kanale = {}  # kanal -> Grund: dieser Kanal wird im Rest der Gruppe uebersprungen
+    tiktok_stopp = {}      # kanal -> auth/quota bei TikTok: fuer den Rest der Gruppe ueberspringen
     ergebnis_pfad = os.path.join(
         stand.GRUPPEN_DIR, f"{ergebnis['workflow_run']}_{ergebnis['attempt']}_{nr}.json"
     )
@@ -1058,33 +1148,42 @@ def gruppe(datei):
         if not run_id or not clip:
             continue
         base = os.path.join("clips", run_id, clip)
-        print(f"\n=== {streamer}: {clip} (Lauf {run_id}) ===")
+        kanal_key = str(e.get("kanal") or "").strip()
+        if kanal_key not in kanaele.kanaele():
+            kanal_key = kanaele.kanal_fuer(streamer)
+        print(f"\n=== {streamer}: {clip} (Lauf {run_id}, Kanal {kanal_key}) ===")
 
         def ergebnis_eintrag(status, titel, untertitel=False, video_id=None, grund=""):
-            return {"run_id": run_id, "clip": clip, "streamer": streamer, "titel": titel,
-                    "status": status, "untertitel": bool(untertitel), "video_id": video_id,
-                    "grund": grund}
+            return {"run_id": run_id, "clip": clip, "streamer": streamer, "kanal": kanal_key,
+                    "titel": titel, "status": status, "untertitel": bool(untertitel),
+                    "video_id": video_id, "grund": grund}
 
-        # Vor jedem Rendern den neuesten Stand holen und pruefen, ob YouTube das Upload-Limit
-        # gemeldet hat. Dann wird nichts gerendert: der Lauf bleibt pending.
+        # Vor jedem Rendern den neuesten Stand holen und pruefen, ob YouTube fuer den Kanal
+        # dieses Clips das Upload-Limit gemeldet hat. Dann wird der Clip (und der Rest dieses
+        # Kanals) uebersprungen; Clips anderer Kanaele laufen weiter, der Lauf bleibt pending.
+        if kanal_key in gesperrte_kanale:
+            print(f"Kanal {kanal_key} ist gesperrt, Clip wird uebersprungen:",
+                  gesperrte_kanale[kanal_key])
+            continue
         if not stand.git_pull():
             print("git pull fehlgeschlagen, pruefe das Upload-Limit am lokalen Stand.")
-        gesperrt = stand.upload_limit_grund()
+        gesperrt = stand.upload_limit_grund(None, kanal_key)
         if gesperrt:
-            print("Upload-Limit aktiv, Gruppe hoert auf:", gesperrt)
-            grund_stopp = gesperrt
-            break
+            print("Upload-Limit aktiv, Kanal hoert auf:", kanal_key, gesperrt)
+            gesperrte_kanale[kanal_key] = gesperrt
+            continue
 
-        # Kontingent vor jedem Clip neu pruefen: parallele Gruppen und mehrere Laeufe sehen sonst
-        # denselben freien Platz und schieben zusammen mehr Uploads raus, als YouTube erlaubt.
-        # Dann wird gar nicht erst gerendert, der Lauf bleibt pending.
-        belegt, _ = quota_rest()
-        normal_grenze = normale_clips_max()
+        # Kontingent vor jedem Clip neu pruefen (pro Kanal): parallele Gruppen und mehrere Laeufe
+        # sehen sonst denselben freien Platz und schieben zusammen mehr Uploads raus, als YouTube
+        # erlaubt. Dann wird gar nicht erst gerendert, der Lauf bleibt pending.
+        belegt, _ = quota_rest(kanal=kanal_key)
+        normal_grenze = normale_clips_max(None, kanal_key)
         if belegt >= normal_grenze:
-            grund_stopp = (f"Kontingent erschoepft: {belegt} von {normal_grenze} normalen Uploads in "
-                           f"den letzten {KONTINGENT_STUNDEN} h (Platz 10 bleibt fuer das Ranking)")
-            print(grund_stopp + ", Gruppe hoert auf.")
-            break
+            grund = (f"Kontingent erschoepft: {belegt} von {normal_grenze} normalen Uploads in "
+                     f"den letzten {KONTINGENT_STUNDEN} h (Kanal {kanal_key})")
+            gesperrte_kanale[kanal_key] = grund
+            print(grund + ", Kanal hoert auf.")
+            continue
 
         meta, grund = read_meta(base)
         if grund:
@@ -1247,6 +1346,7 @@ def gruppe(datei):
             "video_id": None,
             "clip_id": f"{run_id}/{clip}",
             "streamer": streamer,
+            "kanal": kanal_key,
             "vod_url": vod_url,
             "title": titel,
             "kind": meta.get("kind") or None,
@@ -1314,6 +1414,7 @@ def gruppe(datei):
             datei, titel_roh, streamer, publish_at, spiel=spiel, hook_text=hook_text,
             vod_url=vod_url, start_abs=meta.get("start_abs"), anzeigename=anzeigename,
             situation=situation, spiel_event=spiel_event, situations_tag=situations_tag,
+            kanal=kanal_key,
         )
 
         if status == stand.STATUS_HOCHGELADEN:
@@ -1342,11 +1443,13 @@ def gruppe(datei):
             # folgenlos fuer YouTube-Status, clip_zustand, uploads.jsonl und die Gruppe.
             try:
                 tr = tiktok_nach_youtube(up_pfad, datei, titel_plain, streamer, publish_at,
-                                         spiel=spiel, lauf_test=lauf_test, gestoppt=tiktok_stopp)
+                                         spiel=spiel, lauf_test=lauf_test,
+                                         gestoppt=tiktok_stopp.get(kanal_key, ""),
+                                         kanal=kanal_key)
                 res["tiktok_status"] = tr.get("tiktok_status", "uebersprungen")
                 res["tiktok_id"] = tr.get("tiktok_id")
                 if tr.get("stoppt"):
-                    tiktok_stopp = tr["stoppt"]
+                    tiktok_stopp[kanal_key] = tr["stoppt"]
                 if tr.get("datei_geaendert") or res["tiktok_status"] != "uebersprungen" or res["tiktok_id"] is not None:
                     stand.write_json(ergebnis_pfad, ergebnis)
                     pfade = [ergebnis_pfad] + ([up_pfad] if tr.get("datei_geaendert") else [])
@@ -1380,9 +1483,10 @@ def gruppe(datei):
             # Auswahl: bis zur naechsten Mitternacht Pacific Time kein Rendern und kein Upload.
             # Ein reines Rate-Limit ist kurzlebig und sperrt nicht.
             if status == "quota" and fehler.lower().startswith("uploadlimitexceeded"):
-                pfade.append(stand.upload_limit_setzen(f"{streamer} {clip}: {fehler}"))
+                pfade.append(stand.upload_limit_setzen(f"{streamer} {clip}: {fehler}", kanal_key))
             stand.commit_push(pfade, f"Upload gestoppt: {streamer} {clip}")
-            break
+            gesperrte_kanale[kanal_key] = f"{status}: {fehler}"
+            continue
         else:
             print("Unklar, ob der Upload ankam. laeuft bleibt stehen, kein zweiter Versuch:", fehler)
             merken(ergebnis_eintrag(stand.STATUS_UNKLAR, titel, untertitel, grund=fehler), mit_commit=False)
@@ -1392,8 +1496,9 @@ def gruppe(datei):
     if lauf_test:
         summ.append("**Testlauf**: nichts hochgeladen, nichts am Stand geaendert.")
         summ.append("")
-    if grund_stopp:
-        summ.append(f"**Gestoppt**: {grund_stopp} (Lauf bleibt pending).")
+    if gesperrte_kanale:
+        text = "; ".join(f"{kanaele.name(k)}: {g}" for k, g in gesperrte_kanale.items())
+        summ.append(f"**Gestoppt**: {text} (Lauf bleibt pending).")
         summ.append("")
     for c in ergebnis["clips"]:
         extra = ""

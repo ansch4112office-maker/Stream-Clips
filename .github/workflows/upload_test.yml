@@ -1,0 +1,80 @@
+name: Upload-Test
+
+# Manueller Test: baut ein kurzes Testvideo und laedt es privat auf einen Kanal hoch
+# (YouTube private, TikTok SELF_ONLY). Danach im YouTube Studio / in der TikTok-App pruefen,
+# ob es beim richtigen Konto gelandet ist. Das Testvideo danach loeschen.
+#
+# Braucht dieselben Secrets/Variablen wie Veroeffentlichen:
+#   Secrets:   YT_CLIENT_ID/SECRET/REFRESH_TOKEN, YT2_CLIENT_ID/SECRET/REFRESH_TOKEN, ZERNIO_API_KEY
+#   Variables: ZERNIO_TIKTOK_ACCOUNT_ID, ZERNIO_TIKTOK_ACCOUNT_ID_2
+
+on:
+  workflow_dispatch:
+    inputs:
+      kanal:
+        description: "Kanal (Schluessel aus kanaele.json)"
+        type: choice
+        options:
+          - haupt
+          - astreamer
+        required: true
+        default: haupt
+      tiktok:
+        description: "Auch auf TikTok testen (sonst nur YouTube)"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-test
+  cancel-in-progress: false
+
+env:
+  YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+  YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+  YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  YT2_CLIENT_ID: ${{ secrets.YT2_CLIENT_ID }}
+  YT2_CLIENT_SECRET: ${{ secrets.YT2_CLIENT_SECRET }}
+  YT2_REFRESH_TOKEN: ${{ secrets.YT2_REFRESH_TOKEN }}
+  ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+  ZERNIO_TIKTOK_ACCOUNT_ID: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID }}
+  ZERNIO_TIKTOK_ACCOUNT_ID_2: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID_2 }}
+
+jobs:
+  test:
+    name: Upload-Test ${{ inputs.kanal }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tools installieren
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install google-api-python-client google-auth
+
+      - name: Testvideo bauen (4 Sekunden, 1080x1920)
+        run: |
+          ffmpeg -y -f lavfi -i "color=c=0x1f2937:s=1080x1920:r=30:d=4" \
+            -f lavfi -i "sine=frequency=440:duration=4" \
+            -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k \
+            -movflags +faststart test.mp4
+          ls -l test.mp4
+
+      - name: Upload-Test ausfuehren
+        env:
+          KANAL: ${{ inputs.kanal }}
+          TIKTOK_TEST: ${{ inputs.tiktok }}
+        run: |
+          ARGS=(--kanal "$KANAL" --video test.mp4 --titel "Upload-Test")
+          if [ "$TIKTOK_TEST" != "true" ]; then ARGS+=(--ohne-tiktok); fi
+          python scripts/upload_test.py "${ARGS[@]}"

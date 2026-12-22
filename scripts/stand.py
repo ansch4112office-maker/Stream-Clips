@@ -15,6 +15,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import kanaele
+
 BERLIN = ZoneInfo("Europe/Berlin")
 # YouTube setzt das Upload-Kontingent um Mitternacht in Pacific Time zurueck (8 bzw. 9 Uhr UTC).
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -67,6 +69,9 @@ ROW_FIELDS = [
     # Veroeffentlichungszeitpunkt (publish_at oder uploaded_at), hook_art, layout, data_quality und
     # pruefstatus. Aeltere Zeilen haben diese Felder nicht; Leser behandeln das als unbekannt.
     "clip_id", "veroeffentlicht_at", "hook_art", "layout", "data_quality", "pruefstatus",
+    # Zuletzt dazu: kanal = Schluessel aus kanaele.json (z. B. "haupt" oder "astreamer").
+    # Aeltere Zeilen ohne das Feld gehoeren zum Standardkanal.
+    "kanal",
 ]
 
 # Statuswerte an einer Stelle. Geschrieben werden sie in daily_publish.py, ausgewertet in
@@ -220,14 +225,21 @@ def upload_limit_ende(zeit):
     return max(ende, zeit + timedelta(hours=UPLOAD_LIMIT_STUNDEN))
 
 
-def upload_limit_grund(jetzt=None):
-    """Text, solange das Upload-Limit gilt, sonst "".
+def upload_limit_pfad(kanal=None):
+    """Datei fuer das Upload-Limit eines Kanals.
 
-    data/upload_limit.json entsteht, wenn YouTube uploadLimitExceeded oder quotaExceeded meldet.
-    Die Sperre gilt bis upload_limit_ende (naechste Mitternacht Pacific Time). Fehlt die Datei,
-    ist sie kaputt oder liegt das Ende in der Vergangenheit, ist das Limit vorbei (dann "").
+    Der Standardkanal nutzt wie bisher data/upload_limit.json (alte Dateien bleiben gueltig).
+    Jeder weitere Kanal hat eine eigene Datei data/upload_limit_<kanal>.json, damit ein Limit
+    auf einem Kanal den anderen Kanal nicht sperrt.
     """
-    d = read_json(UPLOAD_LIMIT, None)
+    if kanal is None or kanal == kanaele.standard():
+        return UPLOAD_LIMIT
+    sicher = "".join(ch for ch in str(kanal) if ch.isalnum() or ch in ("-", "_")) or "kanal"
+    return os.path.join(os.path.dirname(UPLOAD_LIMIT), f"upload_limit_{sicher}.json")
+
+
+def _upload_limit_grund_datei(pfad, jetzt=None):
+    d = read_json(pfad, None)
     if not isinstance(d, dict):
         return ""
     zeit = parse_iso(d.get("zeit") or d.get("timestamp"))
@@ -242,15 +254,44 @@ def upload_limit_grund(jetzt=None):
             f"noch {rest:.1f} h gesperrt (bis {ende.isoformat(timespec='seconds')})")
 
 
-def upload_limit_setzen(grund):
-    """Schreibt data/upload_limit.json mit dem aktuellen Zeitstempel. Committen macht der Aufrufer."""
+def upload_limit_grund(jetzt=None, kanal=None):
+    """Text, solange das Upload-Limit gilt, sonst "".
+
+    Mit kanal gilt nur die Sperre dieses Kanals (eigene Datei, siehe upload_limit_pfad).
+    Ohne kanal wird die Sperre des Standardkanals bzw. irgendeines Kanals geprueft.
+    Die Datei entsteht, wenn YouTube uploadLimitExceeded oder quotaExceeded meldet.
+    Die Sperre gilt bis upload_limit_ende (naechste Mitternacht Pacific Time). Fehlt die Datei,
+    ist sie kaputt oder liegt das Ende in der Vergangenheit, ist das Limit vorbei (dann "").
+    """
+    if kanal is not None:
+        return _upload_limit_grund_datei(upload_limit_pfad(kanal), jetzt)
+    grund = _upload_limit_grund_datei(UPLOAD_LIMIT, jetzt)
+    if grund:
+        return grund
+    ordner = os.path.dirname(UPLOAD_LIMIT) or "."
+    for pfad in sorted(glob.glob(os.path.join(ordner, "upload_limit_*.json"))):
+        grund = _upload_limit_grund_datei(pfad, jetzt)
+        if grund:
+            return grund
+    return ""
+
+
+def upload_limit_setzen(grund, kanal=None):
+    """Schreibt die Upload-Limit-Datei des Kanals mit dem aktuellen Zeitstempel.
+
+    Committen macht der Aufrufer. Gibt den Pfad der Datei zurueck.
+    """
     zeit = datetime.now(timezone.utc)
-    write_json(UPLOAD_LIMIT, {
+    pfad = upload_limit_pfad(kanal)
+    daten = {
         "zeit": zeit.isoformat(timespec="seconds"),
         "ende": upload_limit_ende(zeit).isoformat(timespec="seconds"),
         "grund": kurz(grund, 300),
-    })
-    return UPLOAD_LIMIT
+    }
+    if kanal is not None:
+        daten["kanal"] = kanal
+    write_json(pfad, daten)
+    return pfad
 
 
 def git_pull(timeout=180):
@@ -281,8 +322,13 @@ def _ohne_secret(text):
     gehen. Das Repo und die Logs sind oeffentlich. Sehr kurze Werte werden nicht ersetzt, sonst
     wuerden normale Woerter zerstoert."""
     text = str(text)
-    for name in ("YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "GEMINI_API_KEY", "GH_TOKEN",
-                 "ZERNIO_API_KEY"):
+    namen = set(("YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "GEMINI_API_KEY", "GH_TOKEN",
+                 "ZERNIO_API_KEY"))
+    # Auch zusaetzliche Kanaele (z. B. YT2_CLIENT_SECRET, YT2_REFRESH_TOKEN) und kuenftige
+    # Secrets mit denselben Endungen werden entfernt.
+    namen.update(n for n in os.environ
+                 if n.endswith(("_CLIENT_SECRET", "_REFRESH_TOKEN", "_API_KEY")))
+    for name in sorted(namen):
         wert = os.environ.get(name)
         if wert and len(wert) >= 8:
             text = text.replace(wert, "***")

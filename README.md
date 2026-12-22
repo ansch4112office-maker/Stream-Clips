@@ -23,3 +23,14 @@ Alle fertigen Clips und das Ranking-Short nutzen dieselbe Gestaltung (Maße zent
 - Intro: 2,5 s Höhepunkt im Box-Layout ohne Untertitel, mit Überschrift oben und Whoosh an der Naht. Der frühere weiße Hook-Kasten ist entfernt. Das Loop-Intro funktioniert wie bisher, nur im neuen Layout.
 - Ranking-Short: `Top 5` oben links, darunter fünf Plätze mit Platzhalter-Balken, die beim Clipstart durch den Kurztitel ersetzt werden. Clip-Box 720x864 an x=180, y=700 (Radius 32); alles unter y=1564 bleibt frei. Als Hauptteil-Artefakt zählt nur das Box-Video mit 1000x1200; ältere 1080x1920-Hauptteile werden ausgelassen.
 - Renderweg: `to_split.py`/`to_vertical.py` erzeugen das Box-Video, `karte.py` setzt es auf den Canvas und brennt die Überschrift ein, `finalize.py` fügt Intro, Whoosh und Lautheit hinzu.
+
+## Mehrere Kanäle (YouTube und TikTok)
+`kanaele.json` legt fest, welche Streamer auf welchen Kanal gehen (`streamer`: Login klein geschrieben → Kanalschlüssel). Standard ist der Kanal `haupt` (deutsche Streamer). Ein zweiter Kanal ist vorbereitet (`astreamer`, A-Streamer); Streamer, die nicht in `streamer` stehen, gehen an `haupt`.
+
+- YouTube: Jeder Kanal hat eigene Zugangsdaten. `haupt` nutzt wie bisher `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`. `astreamer` erwartet `YT2_CLIENT_ID`, `YT2_CLIENT_SECRET`, `YT2_REFRESH_TOKEN` (GitHub-Secrets).
+- TikTok (über Zernio): Jeder Kanal nutzt seine eigene Account-ID. `haupt` nutzt `ZERNIO_TIKTOK_ACCOUNT_ID`, `astreamer` nutzt `ZERNIO_TIKTOK_ACCOUNT_ID_2` (GitHub-Variable).
+- Jeder Kanal hat eigenes Tageskontingent, eigene Upload-Slots und ein eigenes Upload-Limit (`data/upload_limit.json` für `haupt`, `data/upload_limit_<kanal>.json` für weitere Kanäle). Ein Limit auf einem Kanal sperrt die anderen nicht.
+- Ranking und Longform gehören zum Standardkanal (`haupt`) und verwenden nur dessen Clips.
+- Fehlen die Zugangsdaten eines zweiten Kanals, werden nur dessen Clips übersprungen (Status `auth`, Lauf bleibt pending); Clips auf `haupt` laufen normal weiter. Es gibt keinen Rückfall auf den Hauptkanal.
+
+Neuen Streamer einem Kanal zuordnen: in `kanaele.json` unter `streamer` z. B. `"trymacs": "astreamer"` eintragen. Danach die passenden Secrets/Variablen in GitHub setzen.

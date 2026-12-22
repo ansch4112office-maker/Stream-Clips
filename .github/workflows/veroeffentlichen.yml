@@ -43,6 +43,14 @@ env:
   TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
   TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
   YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  # Zweiter Kanal (laut kanaele.json, z. B. "astreamer"): eigener YouTube-Kanal und eigener
+  # TikTok-Account. Die Zuordnung Streamer -> Kanal steht in kanaele.json. Fehlen die Werte,
+  # ueberspringt der Upload Clips dieses Kanals mit "auth" (Lauf bleibt pending), Clips des
+  # Hauptkanals laufen weiter. Nur noetig, wenn kanaele.json Streamer auf den zweiten Kanal legt.
+  YT2_CLIENT_ID: ${{ secrets.YT2_CLIENT_ID }}
+  YT2_CLIENT_SECRET: ${{ secrets.YT2_CLIENT_SECRET }}
+  YT2_REFRESH_TOKEN: ${{ secrets.YT2_REFRESH_TOKEN }}
+  ZERNIO_TIKTOK_ACCOUNT_ID_2: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID_2 }}
   # Zusaetzlicher TikTok-Upload ueber Zernio, nur nach erfolgreichem YouTube-Upload.
   # TIKTOK_AKTIV=false schaltet ihn komplett ab; ohne ZERNIO_API_KEY wird TikTok uebersprungen.
   ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}

@@ -1,0 +1,24 @@
+{
+  "standard": "haupt",
+  "kanaele": {
+    "haupt": {
+      "name": "Deutsche Streamer",
+      "youtube": {
+        "client_id": "YT_CLIENT_ID",
+        "client_secret": "YT_CLIENT_SECRET",
+        "refresh_token": "YT_REFRESH_TOKEN"
+      },
+      "tiktok_account_id": "ZERNIO_TIKTOK_ACCOUNT_ID"
+    },
+    "astreamer": {
+      "name": "A-Streamer",
+      "youtube": {
+        "client_id": "YT2_CLIENT_ID",
+        "client_secret": "YT2_CLIENT_SECRET",
+        "refresh_token": "YT2_REFRESH_TOKEN"
+      },
+      "tiktok_account_id": "ZERNIO_TIKTOK_ACCOUNT_ID_2"
+    }
+  },
+  "streamer": {}
+}

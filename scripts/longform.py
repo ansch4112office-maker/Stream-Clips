@@ -44,6 +44,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 
 import daily_publish
+import kanaele
 import ranking
 import stand
 import titel as titel_regeln
@@ -161,6 +162,9 @@ def lade_kandidaten(jetzt=None, uploads=None, longform_zeilen=None):
         if not isinstance(d, dict):
             continue
         if d.get("status") != stand.STATUS_FERTIG or not d.get("video_id"):
+            continue
+        # Das Longform gehoert zum Hauptkanal: Clips anderer Kanaele bleiben draussen.
+        if kanaele.kanal_fuer_eintrag(d) != kanaele.standard():
             continue
         if d.get("kind") in (LONGFORM_KIND, "ranking") or d.get("variante") in (
                 LONGFORM_VARIANTE, "ranking-top5"):
@@ -945,6 +949,7 @@ def _upload_zeile(video_id, titel_voll, titel_text, slot, total_s, woche_name):
     row.update({
         "uploaded_at": stand.iso_now(),
         "video_id": video_id,
+        "kanal": kanaele.standard(),
         "streamer": "Longform",
         "vod_url": "",
         "title": titel_voll,
@@ -1012,7 +1017,7 @@ def main():
             return 0
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Longform laeuft mit dem lokalen Stand weiter.")
-        gesperrt = stand.upload_limit_grund(jetzt)
+        gesperrt = stand.upload_limit_grund(jetzt, kanaele.standard())
         if gesperrt:
             print("Upload-Limit aktiv, kein Longform:", gesperrt)
             _summary(f"## Longform {slot_datum}\n\nKein Longform: {gesperrt}.")

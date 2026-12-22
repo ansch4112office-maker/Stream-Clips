@@ -365,9 +365,10 @@ def main():
     if not infos:
         print("YouTube kennt keines der Videos.")
         return 1
-    kanaele = [v["kanal"] for v in infos.values()]
-    kanal = max(set(kanaele), key=kanaele.count)
-    rest = [i for i in kanal_videos(kanal) if i not in infos]
+    # Alle Kanaele abfragen, auf denen laut uploads/ranking/longform Videos liegen (z. B.
+    # Hauptkanal und ein zweiter Kanal). Ein API-Key reicht fuer alle oeffentlichen Kanaele.
+    kanal_ids = sorted({v["kanal"] for v in infos.values() if v.get("kanal")})
+    rest = [i for kid in kanal_ids for i in kanal_videos(kid) if i not in infos]
     infos.update(video_infos(rest))
 
     jetzt = datetime.now(timezone.utc)

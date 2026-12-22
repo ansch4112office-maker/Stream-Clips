@@ -165,8 +165,13 @@ def _api(key, method, path, body=None, timeout=API_TIMEOUT):
     return _request(method, API_BASE + path, headers=headers, data=data, timeout=timeout)
 
 
-def _account_id(key):
-    """TikTok-Account-ID holen. Gibt (account_id, status, grund) zurueck."""
+def _account_id(key, wunsch_id="", wunsch_env="ZERNIO_TIKTOK_ACCOUNT_ID"):
+    """TikTok-Account-ID holen. Gibt (account_id, status, grund) zurueck.
+
+    wunsch_id ist die Account-ID des gewaehlten Kanals (aus kanaele.py). Ist sie gesetzt, muss
+    sie zu einem verbundenen TikTok-Account passen; sonst Abbruch. Ohne wunsch_id gilt wie
+    bisher: ein Account wird genommen, bei mehreren entscheidet ZERNIO_TIKTOK_ACCOUNT_ID.
+    """
     try:
         code, roh, _ = _api(key, "GET", "/v1/accounts?platform=tiktok")
     except Exception as e:  # noqa: BLE001
@@ -189,6 +194,13 @@ def _account_id(key):
             ids.append(str(kennung))
     if not ids:
         return None, "auth", "Kein TikTok-Account in Zernio verbunden."
+    if wunsch_id:
+        if wunsch_id in ids:
+            return wunsch_id, "", ""
+        return None, "auth", (
+            f"{wunsch_env or 'TikTok-Account-ID'} ({wunsch_id}) passt zu keinem der "
+            "verbundenen TikTok-Accounts."
+        )
     if len(ids) == 1:
         return ids[0], "", ""
     env_id = os.environ.get("ZERNIO_TIKTOK_ACCOUNT_ID", "").strip()
@@ -298,7 +310,7 @@ def _scheduled_utc(geplant):
     return stand.iso_utc(dt)
 
 
-def upload(datei, titel, streamer="", spiel="", geplant=""):
+def upload(datei, titel, streamer="", spiel="", geplant="", account_id="", account_env=""):
     """Laedt die Endfassung zu TikTok hoch. Gibt (status, post_id, grund) zurueck:
        hochgeladen | abgelehnt | quota | auth | unklar
 
@@ -308,12 +320,16 @@ def upload(datei, titel, streamer="", spiel="", geplant=""):
       3. PUT der Datei auf uploadUrl (ohne Authorization)
       4. POST /v1/posts mit mediaItems, platforms und tiktokSettings
     geplant ist die Slot-Zeit (UTC) oder leer fuer sofortiges Veroeffentlichen.
+    account_id ist die TikTok-Account-ID des Kanals (aus kanaele.py), sonst "": dann gilt die
+    bisherige Auswahl (ein Account, oder ZERNIO_TIKTOK_ACCOUNT_ID bei mehreren).
     """
     key = os.environ.get("ZERNIO_API_KEY", "").strip()
     if not key:
         return "auth", None, "ZERNIO_API_KEY fehlt"
 
-    account_id, status, grund = _account_id(key)
+    account_id, status, grund = _account_id(
+        key, account_id, account_env or "ZERNIO_TIKTOK_ACCOUNT_ID"
+    )
     if status:
         return status, None, grund
 

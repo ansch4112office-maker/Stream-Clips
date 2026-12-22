@@ -35,6 +35,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import daily_publish
+import kanaele
 import layout
 import stand
 import titel as titel_regeln
@@ -287,6 +288,9 @@ def lade_kandidaten(jetzt=None, uploads=None, verwendet=None):
     out = []
     for d in uploads:
         if d.get("status") != stand.STATUS_FERTIG or not d.get("video_id"):
+            continue
+        # Das Ranking gehoert zum Hauptkanal: Clips anderer Kanaele bleiben draussen.
+        if kanaele.kanal_fuer_eintrag(d) != kanaele.standard():
             continue
         wann = stand.parse_iso(d.get("uploaded_at"))
         if not wann or wann < grenze or wann > jetzt + timedelta(minutes=10):
@@ -982,7 +986,7 @@ def main():
     if not testlauf:
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Ranking laeuft mit dem lokalen Stand weiter.")
-        gesperrt = stand.upload_limit_grund(jetzt)
+        gesperrt = stand.upload_limit_grund(jetzt, kanaele.standard())
         if gesperrt:
             print("Upload-Limit aktiv, kein Ranking:", gesperrt)
             _summary(f"## Ranking {datum}\n\nKein Ranking: {gesperrt}.")
@@ -1002,12 +1006,12 @@ def main():
         if not stand.git_pull():
             print("git pull fehlgeschlagen, Ranking laeuft mit dem lokalen Stand weiter.")
         jetzt = datetime.now(timezone.utc)
-        gesperrt = stand.upload_limit_grund(jetzt)
+        gesperrt = stand.upload_limit_grund(jetzt, kanaele.standard())
         if gesperrt:
             print("Upload-Limit aktiv, kein Ranking:", gesperrt)
             _summary(f"## Ranking {datum}\n\nKein Ranking: {gesperrt}.")
             return 0
-        belegt, _ = daily_publish.quota_rest(jetzt)
+        belegt, _ = daily_publish.quota_rest(jetzt, kanaele.standard())
         if belegt >= daily_publish.MAX_UPLOADS:
             print("Tageskontingent voll, kein Ranking:", belegt, "von", daily_publish.MAX_UPLOADS)
             _summary(f"## Ranking {datum}\n\nKein Ranking: Tageskontingent voll "
@@ -1095,6 +1099,7 @@ def main():
         zeile = {
             "datum": datum,
             "video_id": video_id,
+            "kanal": kanaele.standard(),
             "kind": RANKING_KIND,
             "variante": RANKING_VARIANTE,
             "publish_at": slot,
