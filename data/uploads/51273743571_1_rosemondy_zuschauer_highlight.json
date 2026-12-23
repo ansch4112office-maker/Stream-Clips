@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-23T13:25:22+00:00",
+ "video_id": "F3Dav-fvTmI",
  "clip_id": "51273743571/1_rosemondy_zuschauer_highlight",
  "streamer": "rosemondy",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-23T15:02:00Z",
+ "status": "fertig",
  "datum": "2026-12-23",
- "youtube_id": null,
+ "youtube_id": "F3Dav-fvTmI",
  "run_id": 51273743571,
  "clip": "1_rosemondy_zuschauer_highlight",
  "vod_id": "v2965921737",
