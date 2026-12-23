@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-23T22:33:49+00:00",
+ "video_id": "HdG0g4SPLsE",
  "clip_id": "51280358046/1_caseoh_stream_highlight",
  "streamer": "caseoh_",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-24T13:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-23",
- "youtube_id": null,
+ "youtube_id": "HdG0g4SPLsE",
  "run_id": 51280358046,
  "clip": "1_caseoh_stream_highlight",
  "vod_id": "v2966444449",
