@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-23T10:02:26+00:00",
+ "video_id": "HJW86x5k_40",
  "clip_id": "51273721363/1_rewinside_zuschauer_highlight",
  "streamer": "rewinside",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-23T15:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-23",
- "youtube_id": null,
+ "youtube_id": "HJW86x5k_40",
  "run_id": 51273721363,
  "clip": "1_rewinside_zuschauer_highlight",
  "vod_id": "v2965964208",
