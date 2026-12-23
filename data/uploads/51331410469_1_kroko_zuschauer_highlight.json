@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-23T13:26:07+00:00",
+ "video_id": "ot0jjWe-u8E",
  "clip_id": "51331410469/1_kroko_zuschauer_highlight",
  "streamer": "krokoboss",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-23T17:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-23",
- "youtube_id": null,
+ "youtube_id": "ot0jjWe-u8E",
  "run_id": 51331410469,
  "clip": "1_kroko_zuschauer_highlight",
  "vod_id": "v2965960200",
