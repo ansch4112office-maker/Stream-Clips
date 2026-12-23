@@ -1,6 +1,6 @@
 # Views-Auswertung DE (Deutsche Streamer) vom 2026-12-23
 
-129 Videos ausgewertet, 21 sind juenger als 72 h und fehlen noch.
+132 Videos ausgewertet, 21 sind juenger als 72 h und fehlen noch.
 89 Kanal-Videos ohne Eintrag in data/uploads.jsonl, data/ranking.jsonl oder data/longform.jsonl sind nicht gezaehlt.
 
 Median: 3 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
@@ -36,14 +36,14 @@ Median: 3 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | krokoboss | 7 | 16 | 6.00 |
+| clix | 6 | 4 | 2.58 |
 | rumathra | 5 | 8 | 2.57 |
-| clix | 6 | 4 | 2.25 |
 | xrohat | 7 | 3 | 1.22 |
-| trymacs | 9 | 2 | 1.00 |
+| trymacs | 10 | 2 | 1.00 |
 | montanablack88 | 6 | 1 | 1.00 |
 | jynxzi | 7 | 1 | 1.00 |
 | zarbex | 18 | 2 | 0.93 |
-| letshugotv | 12 | 3 | 0.92 |
+| letshugotv | 14 | 2 | 0.92 |
 | fregepaul | 6 | 2 | 0.83 |
 | ohnepixel | 8 | 2 | 0.82 |
 | lacy | 6 | 1 | 0.80 |
@@ -54,8 +54,8 @@ Median: 3 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | action | 23 | 2 | 1.60 |
-| reaktion | 99 | 3 | 1.00 |
-| witz | 7 | 2 | 1.00 |
+| reaktion | 101 | 3 | 1.00 |
+| witz | 8 | 2 | 1.00 |
 
 ## Intro
 
@@ -73,9 +73,9 @@ Median: 3 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 36-60 s | 39 | 2 | 1.20 |
-| bis 20 s | 32 | 4 | 1.00 |
-| 21-35 s | 47 | 2 | 1.00 |
+| 36-60 s | 40 | 2 | 1.17 |
+| bis 20 s | 33 | 5 | 1.00 |
+| 21-35 s | 48 | 2 | 1.00 |
 | ueber 60 s | 11 | 2 | 0.80 |
 
 ## Veroeffentlicht um
@@ -84,9 +84,9 @@ Median: 3 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 |---|---|---|---|
 | 18-19 Uhr | 20 | 9 | 1.39 |
 | 16-17 Uhr | 24 | 2 | 1.21 |
+| 14-15 Uhr | 23 | 2 | 1.00 |
 | andere | 37 | 1 | 1.00 |
 | 20-21 Uhr | 28 | 3 | 0.93 |
-| 14-15 Uhr | 20 | 2 | 0.89 |
 
 ## Variante
 
@@ -104,20 +104,20 @@ Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.
 
 | Merkmal | Zusammenhang | Videos |
 |---|---|---|
-| Note hook | +0.20 | 129 |
-| score | +0.12 | 129 |
-| Note emotion | +0.09 | 129 |
-| Zuschauer-Clip-Views | +0.09 | 129 |
-| Note pointe | +0.03 | 129 |
-| Note verstaendlich | -0.05 | 129 |
-| punkte_laut | -0.05 | 129 |
-| punkte_clip | -0.05 | 129 |
-| loud_peak | -0.07 | 129 |
-| clips | -0.07 | 129 |
-| chat_factor | -0.09 | 129 |
-| punkte_chat | -0.14 | 129 |
-| punkte | -0.19 | 129 |
-| punkte_text | -0.21 | 129 |
+| Note hook | +0.18 | 132 |
+| score | +0.11 | 132 |
+| Note emotion | +0.10 | 132 |
+| Zuschauer-Clip-Views | +0.07 | 132 |
+| Note pointe | +0.03 | 132 |
+| Note verstaendlich | -0.05 | 132 |
+| punkte_laut | -0.06 | 132 |
+| punkte_clip | -0.06 | 132 |
+| clips | -0.08 | 132 |
+| loud_peak | -0.08 | 132 |
+| chat_factor | -0.11 | 132 |
+| punkte_chat | -0.15 | 132 |
+| punkte | -0.20 | 132 |
+| punkte_text | -0.21 | 132 |
 
 ## Ranking
 
