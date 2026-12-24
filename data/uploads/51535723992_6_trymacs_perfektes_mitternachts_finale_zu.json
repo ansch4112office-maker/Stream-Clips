@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-24T12:40:13+00:00",
+ "video_id": "qFcThvvNc7Y",
  "clip_id": "51535723992/6_trymacs_perfektes_mitternachts_finale_zu",
  "streamer": "trymacs",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-24T15:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-24",
- "youtube_id": null,
+ "youtube_id": "qFcThvvNc7Y",
  "run_id": 51535723992,
  "clip": "6_trymacs_perfektes_mitternachts_finale_zu",
  "vod_id": "v2966942809",
