@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-24T12:42:26+00:00",
+ "video_id": "Dd5EDPRdzRs",
  "clip_id": "51535723992/10_trymacs_unglaublicher_double_hit_beim_po",
  "streamer": "trymacs",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-24T13:03:00Z",
+ "status": "fertig",
  "datum": "2026-12-24",
- "youtube_id": null,
+ "youtube_id": "Dd5EDPRdzRs",
  "run_id": 51535723992,
  "clip": "10_trymacs_unglaublicher_double_hit_beim_po",
  "vod_id": "v2966942809",
