@@ -86,7 +86,7 @@
     "pruefstatus": "BESTANDEN",
     "kanal": "astreamer"
    },
-   "tiktok_status": "uebersprungen",
+   "tiktok_status": "auth",
    "tiktok_id": null
   }
  ]
