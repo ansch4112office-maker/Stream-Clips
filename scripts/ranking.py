@@ -2,10 +2,14 @@
 
 Aufruf: python scripts/ranking.py  (TESTLAUF=true: nur bauen und Vorschaubilder erzeugen)
 
+Der Workflow startet frueh am Tag (zeitgleich mit daily.yml) und plant die Veroeffentlichung
+fuer den 20-Uhr-Slot am selben Tag.
+
 Ablauf:
   1. Warten: Vor der Auswahl wartet der Job hoechstens 30 Minuten und bis 20 Minuten vor dem
      20-Uhr-Slot darauf, dass laufende veroeffentlichen-Laeufe fertig sind. Erst danach wird der
-     neueste Stand geholt, damit die Hauptteil-Artefakte da sind.
+     neueste Stand geholt, damit die Hauptteil-Artefakte da sind. Spaetestens 20 Minuten vor dem
+     20-Uhr-Slot bricht der Lauf ab (heute kein Ranking).
   2. Kandidaten: fertige Uploads der letzten 4 Tage mit peak_start, gesichertem Hauptteil-Artefakt
      und noch nicht in data/ranking.jsonl (oder data/ranking/*.json) verwendet. Aeltere Clips ohne
      peak_start werden ausgelassen, nichts wird geraten.
@@ -605,6 +609,26 @@ def warte_auf_veroeffentlichen(deadline, active_fn=None, state_fn=None,
     return True
 
 
+def heute_belegt(jetzt=None, kanal=None):
+    """Anzahl Uploads des Kanals am heutigen Tag (Europe/Berlin) laut data/uploads/.
+
+    Fuer den Lauf am Morgen zaehlt das Tageskontingent des Kalendertags, nicht die letzten
+    24 Stunden: sonst wuerden die Uploads des Vortags den Platz fuer das Ranking blockieren.
+    Jede Upload-Datei zaehlt einmal (Schluessel aus stand.upload_key).
+    """
+    jetzt = jetzt or datetime.now(timezone.utc)
+    ziel_kanal = kanal or kanaele.standard()
+    heute = jetzt.astimezone(stand.BERLIN).date().isoformat()
+    gesehen = set()
+    for d in stand.upload_files():
+        if str(d.get("datum") or "") != heute:
+            continue
+        if kanaele.kanal_fuer_eintrag(d) != ziel_kanal:
+            continue
+        gesehen.add(stand.upload_key(d))
+    return len(gesehen)
+
+
 def ranking_slot(jetzt=None):
     """Naechster 20-Uhr-Slot (Europe/Berlin) als UTC-ISO-Text (mindestens 10 Minuten voraus)."""
     jetzt = jetzt or datetime.now(timezone.utc)
@@ -1109,11 +1133,11 @@ def main():
             print("Upload-Limit aktiv, kein Ranking:", gesperrt)
             _summary(f"## Ranking {datum}\n\nKein Ranking: {gesperrt}.")
             return 0
-        belegt, _ = daily_publish.quota_rest(jetzt, kanal)
+        belegt = heute_belegt(jetzt, kanal)
         if belegt >= daily_publish.MAX_UPLOADS:
             print("Tageskontingent voll, kein Ranking:", belegt, "von", daily_publish.MAX_UPLOADS)
             _summary(f"## Ranking {datum}\n\nKein Ranking: Tageskontingent voll "
-                     f"({belegt} von {daily_publish.MAX_UPLOADS} Uploads in den letzten 24 h).")
+                     f"({belegt} von {daily_publish.MAX_UPLOADS} Uploads heute).")
             return 0
 
     cands = lade_kandidaten(jetzt, verwendet=verwendete_clip_ids(zeilen, kanal), kanal=kanal)

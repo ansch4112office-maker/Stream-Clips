@@ -5,6 +5,13 @@ name: Ranking
 # auf TikTok (Zernio), mit demselben 20-Uhr-Slot und dem TikTok-Konto des Kanals. Normale Clips
 # gehen ueber veroeffentlichen.yml (hoechstens 9 pro Tag); das Ranking ist der 10. Upload.
 #
+# Der Lauf startet frueh am Tag, zeitgleich mit daily.yml, und plant die Veroeffentlichung fuer
+# 20 Uhr. GitHub loest geplante Laeufe oft viele Stunden spaeter oder gar nicht aus; ein Lauf
+# vor 19:40 Uhr Berlin (20 Uhr minus 20 Minuten Vorlauf) ist Pflicht, sonst gibt ranking.py auf.
+# Die Backup-Zeiten holen einen verpassten Lauf nach. Doppelte Laeufe sind unkritisch, weil
+# ranking.py einen Stand in data/ranking/ oder data/ranking.jsonl fuer denselben Tag ueberspringt
+# und die Concurrency-Gruppe "ranking" parallele Laeufe verhindert.
+#
 # Die Hauptteile als Box-Video (1000x1200 mit Untertiteln, ohne Intro, ohne Ueberschrift) liegen
 # nach dem Rendern als Workflow-Artefakt haupt-clips-<run_id>-<attempt>-<gruppe> (7 Tage) bereit.
 # Der Job holt sie per gh run download und laesst Clips ohne peak_start, ohne ladbares Artefakt
@@ -15,7 +22,12 @@ name: Ranking
 
 on:
   schedule:
-    - cron: "17 17 * * *"   # 18:17 Uhr Berlin im Winter, 19:17 Uhr im Sommer (vor dem 20-Uhr-Slot)
+    # Cron laeuft in UTC: 01:17 UTC = 02:17 Uhr deutscher Winterzeit (im Sommer 03:17 Uhr).
+    # Die Backup-Zeiten liegen wie bei daily.yml bei 01:43, 02:32 und 05:15 UTC.
+    - cron: "17 1 * * *"
+    - cron: "43 1 * * *"
+    - cron: "32 2 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       testlauf:
