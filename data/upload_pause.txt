@@ -1,3 +1,4 @@
 # Tage ohne Upload (Europe/Berlin), ein Datum pro Zeile im Format YYYY-MM-DD.
 # Solange nur Kommentare drin stehen, ist keine Pause aktiv.
 # Beispiel: 2026-12-31
+2026-12-27
