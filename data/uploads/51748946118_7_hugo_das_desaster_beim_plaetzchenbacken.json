@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-25T23:42:52+00:00",
+ "video_id": "sryI8TNR4tg",
  "clip_id": "51748946118/7_hugo_das_desaster_beim_plaetzchenbacken",
  "streamer": "letshugotv",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-26T15:02:00Z",
+ "status": "fertig",
  "datum": "2026-12-26",
- "youtube_id": null,
+ "youtube_id": "sryI8TNR4tg",
  "run_id": 51748946118,
  "clip": "7_hugo_das_desaster_beim_plaetzchenbacken",
  "vod_id": "v2967645458",
