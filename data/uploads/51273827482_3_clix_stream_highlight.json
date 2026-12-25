@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-25T00:03:16+00:00",
+ "video_id": "g4WRVHzTevM",
  "clip_id": "51273827482/3_clix_stream_highlight",
  "streamer": "clix",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-25T13:02:00Z",
+ "status": "fertig",
  "datum": "2026-12-25",
- "youtube_id": null,
+ "youtube_id": "g4WRVHzTevM",
  "run_id": 51273827482,
  "clip": "3_clix_stream_highlight",
  "vod_id": "v2966153456",
