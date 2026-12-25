@@ -13,8 +13,10 @@ sind ueber video_id mit data/uploads.jsonl verknuepfbar; alte Dateien/Zeilen ble
 YouTube Analytics (Retention, angesehen vs. weggewischt) ist bewusst NICHT eingebaut.
 Zusaetzlich holt der Lauf pro Kanal die TikTok-Zahlen ueber Zernio (GET /v1/metrics/posts,
 Account-ID aus kanaele.json) und haengt sie als Abschnitt "TikTok" an den Bericht des Kanals.
-Dafuer noetig: Secret ZERNIO_API_KEY und die Account-IDs; fehlt etwas oder fehlt das
-Analytics-Add-on in Zernio, steht nur der Grund im TikTok-Abschnitt, der Rest laeuft weiter.
+Ausgewertet werden nur TikTok-Videos, die das Tool selbst hochgeladen hat (Zernio-Post-ID
+aus data/uploads/*.json oder data/ranking/*.json); andere Videos des Kontos werden nur
+gezaehlt. Dafuer noetig: Secret ZERNIO_API_KEY und die Account-IDs; fehlt etwas oder fehlt
+das Analytics-Add-on in Zernio, steht nur der Grund im TikTok-Abschnitt, der Rest laeuft weiter.
 Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen. Der Bericht gruppiert getrennt
 nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)"), nach intro_modus
 (loop/klassisch/kein, alte Uploads als "unbekannt (alt)") und nach Laenge. Die taeglichen
@@ -34,6 +36,7 @@ Secret: YT_API_KEY (API-Key mit aktivierter "YouTube Data API v3").
 Optional: MIN_ALTER_STUNDEN (Standard 72): juengere Videos (seit der Veroeffentlichung) zaehlen in
 der Auswertung noch nicht.
 """
+import glob
 import json
 import os
 import statistics
@@ -276,11 +279,48 @@ def zahl(x):
     return int(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
 
 
-def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE):
+def tiktok_tool_ids():
+    """Zernio-Post-IDs der TikTok-Videos, die das Tool selbst hochgeladen hat.
+
+    Quelle: tiktok_post_id in data/uploads/*.json und data/ranking/*.json sowie tiktok_id
+    (Status fertig) in data/gruppen/*.json. Fehlende oder kaputte Dateien werden toleriert.
+    """
+    ids = set()
+    for muster in (os.path.join("data", "uploads", "*.json"),
+                   os.path.join("data", "ranking", "*.json")):
+        for pfad in glob.glob(muster):
+            try:
+                with open(pfad, encoding="utf-8") as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(d, dict):
+                wert = str(d.get("tiktok_post_id") or "").strip()
+                if wert:
+                    ids.add(wert)
+    for pfad in glob.glob(os.path.join("data", "gruppen", "*.json")):
+        try:
+            with open(pfad, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        clips = d.get("clips") if isinstance(d, dict) else None
+        for c in clips if isinstance(clips, list) else []:
+            if not isinstance(c, dict) or c.get("tiktok_status") != "fertig":
+                continue
+            wert = str(c.get("tiktok_id") or "").strip()
+            if wert:
+                ids.add(wert)
+    return ids
+
+
+def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE, tool_ids=None):
     """TikTok-Posts eines Kanals mit Zahlen holen (Zernio GET /v1/metrics/posts).
 
-    Gibt {"posts": [...]} oder {"fehler": "..."} zurueck. Fehler brechen den Lauf nie ab:
-    der TikTok-Abschnitt nennt dann nur den Grund, der YouTube-Bericht bleibt gleich.
+    Gibt {"posts": [...], "nicht_tool": n} oder {"fehler": "..."} zurueck. Nur Posts, deren
+    Zernio-ID (postId) in tool_ids steht, werden ausgewertet; andere TikTok-Videos des Kontos
+    werden nur gezaehlt (nicht_tool). Fehler brechen den Lauf nie ab: der TikTok-Abschnitt
+    nennt dann nur den Grund, der YouTube-Bericht bleibt gleich.
     """
     key = (key if key is not None else os.environ.get("ZERNIO_API_KEY", "")).strip()
     if not key:
@@ -296,10 +336,11 @@ def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE):
     )
     if status:
         return {"fehler": grund or status}
+    tool_ids = tiktok_tool_ids() if tool_ids is None else set(tool_ids)
     jetzt = jetzt or datetime.now(timezone.utc)
     heute = jetzt.astimezone(stand.BERLIN).date()
     von = (heute - timedelta(days=tage)).isoformat()
-    posts, cursor = [], ""
+    posts, nicht_tool, cursor = [], 0, ""
     for _ in range(TIKTOK_SEITEN_MAX):
         params = {"accountId": account_id, "fromDate": von, "toDate": heute.isoformat(),
                   "limit": "100", "metrics": "views,likes,comments,shares",
@@ -322,6 +363,10 @@ def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE):
         for z in zeilen:
             if not isinstance(z, dict) or z.get("platform") not in (None, "tiktok"):
                 continue
+            # postId ist die Zernio-ID (fehlt bei Posts, die nicht ueber das Tool kamen).
+            if str(z.get("postId") or "").strip() not in tool_ids:
+                nicht_tool += 1
+                continue
             m = z.get("metrics") or {}
             titel = str((z.get("post") or {}).get("content") or "").replace("\n", " ").strip()
             posts.append({
@@ -336,7 +381,7 @@ def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE):
         cursor = str(seite.get("nextCursor") or "")
         if not seite.get("hasMore") or not cursor:
             break
-    return {"posts": posts}
+    return {"posts": posts, "nicht_tool": nicht_tool}
 
 
 def tiktok_bericht(daten):
@@ -349,13 +394,18 @@ def tiktok_bericht(daten):
         out.append(f"Keine TikTok-Zahlen: {daten['fehler']}")
         return out
     posts = daten.get("posts") or []
+    nicht_tool = zahl(daten.get("nicht_tool"))
     if not posts:
         out.append(f"Noch keine TikTok-Videos der letzten {TIKTOK_TAGE} Tage mit Zahlen.")
+        if nicht_tool:
+            out.append(f"{nicht_tool} TikTok-Videos nicht aus dem Tool sind nicht gezaehlt.")
         return out
     median = statistics.median(p["views"] for p in posts)
     gesamt = sum(p["views"] for p in posts)
     out.append(f"{len(posts)} TikTok-Videos der letzten {TIKTOK_TAGE} Tage, gesamt {gesamt} Views, "
                f"Median: {median:.0f} Views.")
+    if nicht_tool:
+        out.append(f"{nicht_tool} TikTok-Videos nicht aus dem Tool sind nicht gezaehlt.")
     sortiert = sorted(posts, key=lambda p: p["views"], reverse=True)
     if len(sortiert) <= 12:
         bloecke = (("TikTok-Videos", sortiert),)

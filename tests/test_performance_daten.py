@@ -308,7 +308,7 @@ class ViewsTikTokTests(unittest.TestCase):
     def test_tiktok_posts_und_bericht_mit_cursor_paging(self):
         seite1 = {
             "data": [{
-                "platform": "tiktok", "platformPostId": "tt-1",
+                "platform": "tiktok", "platformPostId": "tt-1", "postId": "z-1",
                 "platformPostUrl": "https://www.tiktok.com/@demo/video/tt-1",
                 "publishedAt": "2026-12-20T17:00:00Z",
                 "metrics": {"views": 500, "likes": 20, "comments": 3, "shares": 4},
@@ -317,13 +317,23 @@ class ViewsTikTokTests(unittest.TestCase):
             "pagination": {"hasMore": True, "nextCursor": "c2"},
         }
         seite2 = {
-            "data": [{
-                "platform": "tiktok", "platformPostId": "tt-2",
-                "platformPostUrl": None,
-                "publishedAt": "2026-12-19T17:00:00Z",
-                "metrics": {"views": None, "likes": 1, "comments": 0, "shares": None},
-                "post": {"content": ""},
-            }],
+            "data": [
+                {
+                    "platform": "tiktok", "platformPostId": "tt-2", "postId": "z-2",
+                    "platformPostUrl": None,
+                    "publishedAt": "2026-12-19T17:00:00Z",
+                    "metrics": {"views": None, "likes": 1, "comments": 0, "shares": None},
+                    "post": {"content": ""},
+                },
+                # Von Hand gepostetes Video: postId fehlt (nicht aus dem Tool), wird nur gezaehlt.
+                {
+                    "platform": "tiktok", "platformPostId": "tt-fremd", "postId": None,
+                    "platformPostUrl": "https://www.tiktok.com/@demo/video/tt-fremd",
+                    "publishedAt": "2026-12-18T17:00:00Z",
+                    "metrics": {"views": 999, "likes": 50, "comments": 5, "shares": 5},
+                    "post": {"content": "Fremdes Video"},
+                },
+            ],
             "pagination": {"hasMore": False, "nextCursor": None},
         }
         aufrufe = []
@@ -332,7 +342,8 @@ class ViewsTikTokTests(unittest.TestCase):
             aufrufe.append(pfad)
             return 200, json.dumps(seite1 if "cursor=" not in pfad else seite2), {}
 
-        with mock.patch.object(views.tiktok, "_account_id", lambda *a, **k: ("acc-1", "", "")), \
+        with mock.patch.object(views, "tiktok_tool_ids", return_value={"z-1", "z-2"}), \
+                mock.patch.object(views.tiktok, "_account_id", lambda *a, **k: ("acc-1", "", "")), \
                 mock.patch.object(views.tiktok, "_api", side_effect=fake_api):
             daten = views.tiktok_posts("haupt", key="geheim", jetzt=datetime(2026, 12, 25, tzinfo=timezone.utc))
         self.assertEqual(len(aufrufe), 2)
@@ -340,6 +351,7 @@ class ViewsTikTokTests(unittest.TestCase):
         self.assertIn("cursor=c2", aufrufe[1])
         posts = daten["posts"]
         self.assertEqual([p["post_id"] for p in posts], ["tt-1", "tt-2"])
+        self.assertEqual(daten["nicht_tool"], 1)
         self.assertEqual(posts[0]["titel"], "Bester Clip #Clip Zeile 2")
         self.assertEqual(posts[0]["views"], 500)
         self.assertEqual(posts[1]["titel"], "(ohne Text)")
@@ -350,6 +362,31 @@ class ViewsTikTokTests(unittest.TestCase):
         self.assertIn("## TikTok", text)
         self.assertIn("[Bester Clip #Clip Zeile 2](https://www.tiktok.com/@demo/video/tt-1)", text)
         self.assertIn("500 Views, 20 Likes, 3 Kommentare, 4 Shares", text)
+        self.assertNotIn("Fremdes Video", text)
+        self.assertIn("1 TikTok-Videos nicht aus dem Tool sind nicht gezaehlt.", text)
+
+    def test_tool_ids_aus_uploads_ranking_und_gruppen(self):
+        tmp = tempfile.TemporaryDirectory()
+        old = os.getcwd()
+        try:
+            os.chdir(tmp.name)
+            for d in ("data/uploads", "data/ranking", "data/gruppen"):
+                os.makedirs(d, exist_ok=True)
+            with open("data/uploads/u1.json", "w", encoding="utf-8") as f:
+                json.dump({"tiktok_status": "fertig", "tiktok_post_id": "z-u1"}, f)
+            with open("data/ranking/2026-12-22.json", "w", encoding="utf-8") as f:
+                json.dump({"tiktok_status": "fertig", "tiktok_post_id": "z-r1"}, f)
+            with open("data/gruppen/g1.json", "w", encoding="utf-8") as f:
+                json.dump({"clips": [
+                    {"tiktok_status": "fertig", "tiktok_id": "z-g1"},
+                    {"tiktok_status": "auth", "tiktok_id": None},
+                ]}, f)
+            with open("data/uploads/kaputt.json", "w", encoding="utf-8") as f:
+                f.write("{kaputt")
+            self.assertEqual(views.tiktok_tool_ids(), {"z-u1", "z-r1", "z-g1"})
+        finally:
+            os.chdir(old)
+            tmp.cleanup()
 
     def test_nicht_standardkanal_ohne_eigene_account_id_faellt_nicht_auf_hauptkonto_zurueck(self):
         aufrufe = []
