@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-25T23:45:07+00:00",
+ "video_id": "1uRMOgjGg5k",
  "clip_id": "51748946118/6_hugo_panik_wegen_verbrannter_kekse",
  "streamer": "letshugotv",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-26T15:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-26",
- "youtube_id": null,
+ "youtube_id": "1uRMOgjGg5k",
  "run_id": 51748946118,
  "clip": "6_hugo_panik_wegen_verbrannter_kekse",
  "vod_id": "v2967645458",
