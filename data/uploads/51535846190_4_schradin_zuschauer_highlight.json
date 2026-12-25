@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-25T18:14:57+00:00",
+ "video_id": "_DwJxhhIQgg",
  "clip_id": "51535846190/4_schradin_zuschauer_highlight",
  "streamer": "schradin",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-26T13:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-25",
- "youtube_id": null,
+ "youtube_id": "_DwJxhhIQgg",
  "run_id": 51535846190,
  "clip": "4_schradin_zuschauer_highlight",
  "vod_id": "v2966684965",
