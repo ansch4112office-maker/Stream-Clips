@@ -57,8 +57,13 @@ BERICHT_NA = "data/viewsberichte_na.md"
 # nachtraeglich mit erfundenen Zeitfenstern aufgefuellt.
 FENSTER = (("24h", 24.0), ("72h", 72.0), ("7d", 168.0))
 FENSTER_TOLERANZ_H = 24.0
+# So lange bleiben Videos im taeglichen Bericht. Aeltere Videos bleiben in den Daten
+# (views.jsonl, uploads.jsonl usw.), werden aber nicht mehr ausgewertet und nicht mehr angezeigt.
+BERICHT_TAGE = 45          # normale Clips
+BERICHT_TAGE_RANKING = 60  # taegliche Ranking-Shorts
+BERICHT_TAGE_LONGFORM = 60  # woechentliche Longform-Videos
 # TikTok ueber Zernio: Zeitraum und Seitenschutz fuer die Post-Liste (Cursor-Paging).
-TIKTOK_TAGE = 365
+TIKTOK_TAGE = 45
 TIKTOK_SEITEN_MAX = 40
 MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN") or "72")
 MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
@@ -155,6 +160,11 @@ def spearman(paare):
     if len(set(a)) < 2 or len(set(b)) < 2:
         return None
     return statistics.correlation(a, b)
+
+
+def im_bericht(veroeffentlicht, jetzt, tage):
+    """True, wenn das Video hoechstens tage Tage alt ist und damit in den Bericht gehoert."""
+    return (jetzt - zeit(veroeffentlicht)).total_seconds() <= tage * 86400
 
 
 def faktoren(videos):
@@ -566,6 +576,14 @@ def main():
         # Bezieht sich auf die Veroeffentlichung, nicht auf den Upload (siehe
         # veroeffentlichungszeit): ein geplanter Clip ist erst ab seiner Slot-Zeit alt genug.
         veroeffentlicht = veroeffentlichungszeit(v["veroeffentlicht"], r)
+        if ist_ranking:
+            if not im_bericht(veroeffentlicht, jetzt, BERICHT_TAGE_RANKING):
+                continue
+        elif ist_longform:
+            if not im_bericht(veroeffentlicht, jetzt, BERICHT_TAGE_LONGFORM):
+                continue
+        elif not im_bericht(veroeffentlicht, jetzt, BERICHT_TAGE):
+            continue
         zu_jung_dieses = (jetzt - zeit(veroeffentlicht)).total_seconds() < MIN_ALTER * 3600
         if ist_ranking:
             if zu_jung_dieses:

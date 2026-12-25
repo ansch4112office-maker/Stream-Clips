@@ -238,6 +238,72 @@ class ViewsFensterTests(unittest.TestCase):
         self.assertEqual(len({(z["video_id"], z["fenster"]) for z in fenster2}), len(fenster2))
 
 
+class ViewsAlterFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = os.getcwd()
+        os.chdir(self.tmp.name)
+        os.makedirs("data", exist_ok=True)
+
+    def tearDown(self):
+        os.chdir(self.old)
+        self.tmp.cleanup()
+
+    def test_clips_45_tage_ranking_und_longform_60_tage(self):
+        now = datetime.now(timezone.utc)
+        iso = lambda tage: stand.iso_utc(now - timedelta(days=tage, hours=1))
+        uploads = [{"video_id": f"NEU{i}", "streamer": "demo", "title": f"Titel NEU{i}",
+                    "publish_at": iso(44), "kanal": "haupt"} for i in range(4)]
+        uploads += [{"video_id": f"ALT{i}", "streamer": "demo", "title": f"Titel ALT{i}",
+                     "publish_at": iso(46), "kanal": "haupt"} for i in range(4)]
+        ranking = [
+            {"video_id": "RNEU", "datum": "2026-12-01", "publish_at": iso(59), "kanal": "haupt"},
+            {"video_id": "RALT", "datum": "2026-10-01", "publish_at": iso(61), "kanal": "haupt"},
+        ]
+        with open(os.path.join("data", "ranking.jsonl"), "w", encoding="utf-8") as f:
+            for row in ranking:
+                f.write(json.dumps(row) + "\n")
+        # Longform-Videos stehen zusaetzlich in uploads.jsonl (dort steht auch publish_at).
+        uploads += [
+            {"video_id": "LNEU", "streamer": "demo", "title": "Titel LNEU", "kind": "longform",
+             "variante": "longform", "publish_at": iso(59), "kanal": "haupt"},
+            {"video_id": "LALT", "streamer": "demo", "title": "Titel LALT", "kind": "longform",
+             "variante": "longform", "publish_at": iso(61), "kanal": "haupt"},
+        ]
+        with open(os.path.join("data", "uploads.jsonl"), "w", encoding="utf-8") as f:
+            for row in uploads:
+                f.write(json.dumps(row) + "\n")
+        longform = [
+            {"longform_video_id": "LNEU", "streamer": "demo", "publish_at": iso(59), "kanal": "haupt"},
+            {"longform_video_id": "LALT", "streamer": "demo", "publish_at": iso(61), "kanal": "haupt"},
+        ]
+        with open(os.path.join("data", "longform.jsonl"), "w", encoding="utf-8") as f:
+            for row in longform:
+                f.write(json.dumps(row) + "\n")
+        ids = [r["video_id"] for r in uploads] + [r["video_id"] for r in ranking]
+        infos = {vid: {"video_id": vid, "kanal": "K", "titel": f"Titel {vid}",
+                       "veroeffentlicht": iso(1), "views": 100, "likes": 1, "kommentare": 0}
+                 for vid in ids}
+
+        with mock.patch.dict(os.environ, {"YT_API_KEY": "x", "GITHUB_ACTIONS": "",
+                                          "GITHUB_STEP_SUMMARY": ""}, clear=False), \
+                mock.patch.object(views, "video_infos", lambda i: {x: infos[x] for x in i}), \
+                mock.patch.object(views, "kanal_videos", lambda k: []), \
+                mock.patch.object(views, "tiktok_posts", lambda kanal: {"posts": []}), \
+                mock.patch.object(stand, "commit_push", lambda *a, **k: True), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(views.main(), 0)
+
+        with open("data/viewsberichte_de.md", encoding="utf-8") as f:
+            de = f.read()
+        for vid in ("NEU0", "NEU1", "NEU2", "NEU3", "RNEU", "LNEU"):
+            self.assertIn(f"Titel {vid}", de)
+        for vid in ("ALT0", "ALT1", "ALT2", "ALT3", "RALT", "LALT"):
+            self.assertNotIn(f"Titel {vid}", de)
+        # Alte Videos bleiben in den Rohdaten (views.jsonl), nur nicht im Bericht.
+        self.assertEqual(len(views.jsonl_lesen(views.VIEWS_JSONL)), len(ids))
+
+
 class ViewsTikTokTests(unittest.TestCase):
     def test_tiktok_posts_und_bericht_mit_cursor_paging(self):
         seite1 = {
