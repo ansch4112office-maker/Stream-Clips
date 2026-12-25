@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-25T00:06:00+00:00",
+ "video_id": "jBQC6vOj6es",
  "clip_id": "51535856591/1_kaicenat_stream_highlight",
  "streamer": "kaicenat",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-25T13:03:00Z",
+ "status": "fertig",
  "datum": "2026-12-25",
- "youtube_id": null,
+ "youtube_id": "jBQC6vOj6es",
  "run_id": 51535856591,
  "clip": "1_kaicenat_stream_highlight",
  "vod_id": "v2967135881",
