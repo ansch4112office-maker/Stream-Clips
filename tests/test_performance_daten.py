@@ -238,5 +238,92 @@ class ViewsFensterTests(unittest.TestCase):
         self.assertEqual(len({(z["video_id"], z["fenster"]) for z in fenster2}), len(fenster2))
 
 
+class ViewsTikTokTests(unittest.TestCase):
+    def test_tiktok_posts_und_bericht_mit_cursor_paging(self):
+        seite1 = {
+            "data": [{
+                "platform": "tiktok", "platformPostId": "tt-1",
+                "platformPostUrl": "https://www.tiktok.com/@demo/video/tt-1",
+                "publishedAt": "2026-12-20T17:00:00Z",
+                "metrics": {"views": 500, "likes": 20, "comments": 3, "shares": 4},
+                "post": {"content": "Bester Clip #Clip\nZeile 2"},
+            }],
+            "pagination": {"hasMore": True, "nextCursor": "c2"},
+        }
+        seite2 = {
+            "data": [{
+                "platform": "tiktok", "platformPostId": "tt-2",
+                "platformPostUrl": None,
+                "publishedAt": "2026-12-19T17:00:00Z",
+                "metrics": {"views": None, "likes": 1, "comments": 0, "shares": None},
+                "post": {"content": ""},
+            }],
+            "pagination": {"hasMore": False, "nextCursor": None},
+        }
+        aufrufe = []
+
+        def fake_api(key, method, pfad):
+            aufrufe.append(pfad)
+            return 200, json.dumps(seite1 if "cursor=" not in pfad else seite2), {}
+
+        with mock.patch.object(views.tiktok, "_account_id", lambda *a, **k: ("acc-1", "", "")), \
+                mock.patch.object(views.tiktok, "_api", side_effect=fake_api):
+            daten = views.tiktok_posts("haupt", key="geheim", jetzt=datetime(2026, 12, 25, tzinfo=timezone.utc))
+        self.assertEqual(len(aufrufe), 2)
+        self.assertIn("accountId=acc-1", aufrufe[0])
+        self.assertIn("cursor=c2", aufrufe[1])
+        posts = daten["posts"]
+        self.assertEqual([p["post_id"] for p in posts], ["tt-1", "tt-2"])
+        self.assertEqual(posts[0]["titel"], "Bester Clip #Clip Zeile 2")
+        self.assertEqual(posts[0]["views"], 500)
+        self.assertEqual(posts[1]["titel"], "(ohne Text)")
+        self.assertEqual(posts[1]["views"], 0)
+        self.assertEqual(posts[1]["shares"], 0)
+
+        text = views.bericht([], 0, tiktok_daten=daten)
+        self.assertIn("## TikTok", text)
+        self.assertIn("[Bester Clip #Clip Zeile 2](https://www.tiktok.com/@demo/video/tt-1)", text)
+        self.assertIn("500 Views, 20 Likes, 3 Kommentare, 4 Shares", text)
+
+    def test_nicht_standardkanal_ohne_eigene_account_id_faellt_nicht_auf_hauptkonto_zurueck(self):
+        aufrufe = []
+
+        def fake_api(key, method, pfad):
+            aufrufe.append(pfad)
+            if pfad.startswith("/v1/accounts"):
+                return 200, json.dumps({"accounts": [
+                    {"accountId": "acc-haupt", "platform": "tiktok"},
+                    {"accountId": "acc-zwei", "platform": "tiktok"},
+                ]}), {}
+            return 200, json.dumps({"data": [],
+                                    "pagination": {"hasMore": False, "nextCursor": None}}), {}
+
+        env_namen = {"haupt": "ZERNIO_TIKTOK_ACCOUNT_ID", "astreamer": "ZERNIO_TIKTOK_ACCOUNT_ID_2"}
+        werte = {"haupt": "acc-haupt", "astreamer": ""}
+        with mock.patch.object(views.kanaele, "standard", lambda: "haupt"), \
+                mock.patch.object(views.kanaele, "tiktok_env_name", lambda k: env_namen.get(k, "")), \
+                mock.patch.object(views.kanaele, "tiktok_account_id", lambda k: werte.get(k, "")), \
+                mock.patch.object(views.tiktok, "_api", side_effect=fake_api):
+            daten = views.tiktok_posts("astreamer", key="geheim")
+            text = views.bericht([], 0, tiktok_daten=daten)
+            self.assertEqual(aufrufe, [])  # keine Accounts-Abfrage, kein Rueckfall
+            self.assertIn("ZERNIO_TIKTOK_ACCOUNT_ID_2 fehlt", daten["fehler"])
+            self.assertIn("Keine TikTok-Zahlen: ZERNIO_TIKTOK_ACCOUNT_ID_2 fehlt", text)
+
+            # Der Hauptkanal mit eigener ID fragt weiterhin sein Konto ab.
+            haupt = views.tiktok_posts("haupt", key="geheim")
+        self.assertNotIn("fehler", haupt)
+        self.assertTrue(any("accountId=acc-haupt" in pfad for pfad in aufrufe))
+
+    def test_tiktok_fehler_und_fehlender_key_brechen_bericht_nicht_ab(self):
+        self.assertIn("ZERNIO_API_KEY fehlt", views.tiktok_posts("haupt", key="")["fehler"])
+        with mock.patch.object(views.tiktok, "_account_id", lambda *a, **k: ("acc-1", "", "")), \
+                mock.patch.object(views.tiktok, "_api", return_value=(402, '{"error":"Analytics add-on required"}', {})):
+            daten = views.tiktok_posts("haupt", key="geheim")
+        self.assertIn("HTTP 402", daten["fehler"])
+        text = views.bericht([], 0, tiktok_daten=daten)
+        self.assertIn("Keine TikTok-Zahlen: Zernio antwortet mit HTTP 402", text)
+
+
 if __name__ == "__main__":
     unittest.main()

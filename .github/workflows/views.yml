@@ -1,7 +1,8 @@
 name: Views
 
-# Holt die YouTube-Zahlen und schreibt data/viewsberichte_de.md (Hauptkanal) und
-# data/viewsberichte_na.md (A-Streamer). Aendert keine Gewichtung.
+# Holt die YouTube-Zahlen und die TikTok-Zahlen (ueber Zernio) und schreibt
+# data/viewsberichte_de.md (Hauptkanal) und data/viewsberichte_na.md (A-Streamer).
+# Aendert keine Gewichtung.
 
 on:
   schedule:
@@ -30,4 +31,7 @@ jobs:
       - name: Views holen und auswerten
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_TIKTOK_ACCOUNT_ID: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID }}
+          ZERNIO_TIKTOK_ACCOUNT_ID_2: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID_2 }}
         run: python scripts/views.py

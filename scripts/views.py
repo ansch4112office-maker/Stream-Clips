@@ -11,6 +11,10 @@ Zeitfenster (24h, 72h, 7d, jeweils mit Toleranz von einem Tag bis zum naechsten 
 eine Zeile mit video_id, fenster, alter_h, abgerufen_at, views, likes und kommentare. Die Zeilen
 sind ueber video_id mit data/uploads.jsonl verknuepfbar; alte Dateien/Zeilen bleiben gueltig.
 YouTube Analytics (Retention, angesehen vs. weggewischt) ist bewusst NICHT eingebaut.
+Zusaetzlich holt der Lauf pro Kanal die TikTok-Zahlen ueber Zernio (GET /v1/metrics/posts,
+Account-ID aus kanaele.json) und haengt sie als Abschnitt "TikTok" an den Bericht des Kanals.
+Dafuer noetig: Secret ZERNIO_API_KEY und die Account-IDs; fehlt etwas oder fehlt das
+Analytics-Add-on in Zernio, steht nur der Grund im TikTok-Abschnitt, der Rest laeuft weiter.
 Aendert KEINE Gewichtung, der Bericht ist nur zum Anschauen. Der Bericht gruppiert getrennt
 nach intro_gebaut (mit/ohne Intro, alte Uploads als "unbekannt (alt)"), nach intro_modus
 (loop/klassisch/kein, alte Uploads als "unbekannt (alt)") und nach Laenge. Die taeglichen
@@ -37,10 +41,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import kanaele
 import stand
+import tiktok
 
 API = "https://www.googleapis.com/youtube/v3/"
 VIEWS_JSONL = "data/views.jsonl"
@@ -52,6 +57,9 @@ BERICHT_NA = "data/viewsberichte_na.md"
 # nachtraeglich mit erfundenen Zeitfenstern aufgefuellt.
 FENSTER = (("24h", 24.0), ("72h", 72.0), ("7d", 168.0))
 FENSTER_TOLERANZ_H = 24.0
+# TikTok ueber Zernio: Zeitraum und Seitenschutz fuer die Post-Liste (Cursor-Paging).
+TIKTOK_TAGE = 365
+TIKTOK_SEITEN_MAX = 40
 MIN_ALTER = float(os.environ.get("MIN_ALTER_STUNDEN") or "72")
 MIN_GRUPPE = 5     # kleinere Gruppen werden nicht gezeigt
 MIN_GESAMT = 50    # darunter ist alles nur ein erster Eindruck
@@ -253,6 +261,107 @@ def longform_bericht(videos, zu_jung=0):
     return out
 
 
+def zahl(x):
+    """Zahl aus einer Zernio-Antwort; null, Text oder Wahrheitswert zaehlen als 0."""
+    return int(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
+
+
+def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE):
+    """TikTok-Posts eines Kanals mit Zahlen holen (Zernio GET /v1/metrics/posts).
+
+    Gibt {"posts": [...]} oder {"fehler": "..."} zurueck. Fehler brechen den Lauf nie ab:
+    der TikTok-Abschnitt nennt dann nur den Grund, der YouTube-Bericht bleibt gleich.
+    """
+    key = (key if key is not None else os.environ.get("ZERNIO_API_KEY", "")).strip()
+    if not key:
+        return {"fehler": "ZERNIO_API_KEY fehlt"}
+    env_name = kanaele.tiktok_env_name(kanal)
+    wunsch_id = kanaele.tiktok_account_id(kanal)
+    if kanal != kanaele.standard() and not wunsch_id:
+        # Kein Rueckfall auf den Hauptkanal: sonst landen dessen TikTok-Zahlen im falschen Bericht.
+        fehlt = env_name or f"tiktok_account_id fuer Kanal {kanal}"
+        return {"fehler": f"{fehlt} fehlt"}
+    account_id, status, grund = tiktok._account_id(
+        key, wunsch_id, env_name or "ZERNIO_TIKTOK_ACCOUNT_ID",
+    )
+    if status:
+        return {"fehler": grund or status}
+    jetzt = jetzt or datetime.now(timezone.utc)
+    heute = jetzt.astimezone(stand.BERLIN).date()
+    von = (heute - timedelta(days=tage)).isoformat()
+    posts, cursor = [], ""
+    for _ in range(TIKTOK_SEITEN_MAX):
+        params = {"accountId": account_id, "fromDate": von, "toDate": heute.isoformat(),
+                  "limit": "100", "metrics": "views,likes,comments,shares",
+                  "include": "post", "sort": "published-desc"}
+        if cursor:
+            params["cursor"] = cursor
+        try:
+            code, roh, _ = tiktok._api(key, "GET", "/v1/metrics/posts?" + urllib.parse.urlencode(params))
+        except Exception as e:  # noqa: BLE001
+            return {"fehler": "Zernio-Abfrage fehlgeschlagen: " + stand.kurz(repr(e), 200)}
+        if code != 200:
+            return {"fehler": f"Zernio antwortet mit HTTP {code}: {stand.kurz(roh, 240)}"}
+        try:
+            daten = json.loads(roh)
+        except ValueError:
+            return {"fehler": "Zernio-Antwort unlesbar: " + stand.kurz(roh, 200)}
+        zeilen = daten.get("data") if isinstance(daten, dict) else None
+        if not isinstance(zeilen, list):
+            return {"fehler": "Zernio-Antwort ohne Liste: " + stand.kurz(roh, 200)}
+        for z in zeilen:
+            if not isinstance(z, dict) or z.get("platform") not in (None, "tiktok"):
+                continue
+            m = z.get("metrics") or {}
+            titel = str((z.get("post") or {}).get("content") or "").replace("\n", " ").strip()
+            posts.append({
+                "post_id": z.get("platformPostId") or z.get("postId") or "",
+                "titel": stand.kurz(titel, 90) or "(ohne Text)",
+                "veroeffentlicht": z.get("publishedAt") or "",
+                "url": z.get("platformPostUrl") or "",
+                "views": zahl(m.get("views")), "likes": zahl(m.get("likes")),
+                "kommentare": zahl(m.get("comments")), "shares": zahl(m.get("shares")),
+            })
+        seite = daten.get("pagination") or {}
+        cursor = str(seite.get("nextCursor") or "")
+        if not seite.get("hasMore") or not cursor:
+            break
+    return {"posts": posts}
+
+
+def tiktok_bericht(daten):
+    """Abschnitt "TikTok" fuer einen Kanalbericht (Zahlen oder Fehlergrund)."""
+    out = ["", "## TikTok", ""]
+    if not daten:
+        out.append("Keine TikTok-Zahlen abgefragt.")
+        return out
+    if daten.get("fehler"):
+        out.append(f"Keine TikTok-Zahlen: {daten['fehler']}")
+        return out
+    posts = daten.get("posts") or []
+    if not posts:
+        out.append(f"Noch keine TikTok-Videos der letzten {TIKTOK_TAGE} Tage mit Zahlen.")
+        return out
+    median = statistics.median(p["views"] for p in posts)
+    gesamt = sum(p["views"] for p in posts)
+    out.append(f"{len(posts)} TikTok-Videos der letzten {TIKTOK_TAGE} Tage, gesamt {gesamt} Views, "
+               f"Median: {median:.0f} Views.")
+    sortiert = sorted(posts, key=lambda p: p["views"], reverse=True)
+    if len(sortiert) <= 12:
+        bloecke = (("TikTok-Videos", sortiert),)
+    else:
+        bloecke = (("Beste TikTok-Videos", sortiert[:10]),
+                   ("Schwaechste TikTok-Videos", sortiert[-10:][::-1]))
+    for name, liste in bloecke:
+        out += ["", f"### {name}", ""]
+        for p in liste:
+            datum = stand.berlin_date(p["veroeffentlicht"]) or ""
+            titel = f"[{p['titel']}]({p['url']})" if p["url"] else p["titel"]
+            out.append(f"- {datum}: {titel} – {p['views']} Views, {p['likes']} Likes, "
+                       f"{p['kommentare']} Kommentare, {p['shares']} Shares")
+    return out
+
+
 def jsonl_lesen(pfad):
     """Zeilen einer JSONL-Datei; kaputte Zeilen und fehlende Datei werden toleriert."""
     rows = []
@@ -310,7 +419,7 @@ def bericht_ziele():
 
 def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
             longform_videos=None, longform_zu_jung=0, ohne_zuordnung=0,
-            kanal=None, kuerzel=None):
+            kanal=None, kuerzel=None, tiktok_daten=None):
     kopf = "# Views-Auswertung"
     if kanal:
         kopf += f" {kuerzel or kanal} ({kanaele.name(kanal)})"
@@ -322,6 +431,7 @@ def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
     if not videos:
         out += ranking_bericht(ranking_videos or [], ranking_zu_jung)
         out += longform_bericht(longform_videos or [], longform_zu_jung)
+        out += tiktok_bericht(tiktok_daten)
         return "\n".join(out) + "\n"
     faktoren(videos)
     if len(videos) < MIN_GESAMT:
@@ -363,6 +473,7 @@ def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
         out += [f"| {k} | {r:+.2f} | {n} |" for r, k, n in korr]
     out += ranking_bericht(ranking_videos or [], ranking_zu_jung)
     out += longform_bericht(longform_videos or [], longform_zu_jung)
+    out += tiktok_bericht(tiktok_daten)
     return "\n".join(out) + "\n"
 
 
@@ -504,7 +615,7 @@ def main():
         t = staende[kanal]
         text = bericht(t["videos"], t["zu_jung"], t["ranking"], t["ranking_zu_jung"],
                        t["longform"], t["longform_zu_jung"], t["ohne_zuordnung"],
-                       kanal=kanal, kuerzel=kuerzel)
+                       kanal=kanal, kuerzel=kuerzel, tiktok_daten=tiktok_posts(kanal))
         with open(pfad, "w", encoding="utf-8") as f:
             f.write(text)
         print(text)
