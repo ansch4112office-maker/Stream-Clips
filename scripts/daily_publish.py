@@ -86,6 +86,9 @@ Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN
           ZERNIO_API_KEY (optional fuer TikTok; fehlt er, wird TikTok uebersprungen).
           Fuer weitere Kanaele die in kanaele.json genannten Variablen (z. B. YT2_CLIENT_ID,
           YT2_CLIENT_SECRET, YT2_REFRESH_TOKEN, ZERNIO_TIKTOK_ACCOUNT_ID_2).
+Upload-Pause: data/upload_pause.txt enthaelt Pausentage (YYYY-MM-DD, Europe/Berlin, ein Datum
+          pro Zeile, # = Kommentar). An einem Pausentag wird nichts ausgewaehlt, gerendert oder
+          hochgeladen (auch Ranking/Longform/TikTok nicht) und kein Slot auf den Tag gelegt.
 Optional: MAX_UPLOADS (Standard 10, Gesamtgrenze), NORMAL_MAX_UPLOADS (Standard 9 fuer normale
           Clips pro Tag), MAX_PER_STREAMER (Standard 3),
           TIKTOK_AKTIV (Standard "true"; "false" schaltet TikTok ab),
@@ -433,6 +436,9 @@ def slot_zeiten(anzahl, jetzt=None, kanal=None):
     fruehstens = jetzt + timedelta(minutes=SLOT_VORLAUF_MIN)
     zeiten, tag = [], jetzt.astimezone(stand.BERLIN).date()
     for _ in range(30):  # genug Tage im Voraus, auch fuer viele Clips
+        if stand.pause_grund(tag.isoformat()):  # Pausentag: kein Slot an diesem Tag
+            tag += timedelta(days=1)
+            continue
         for stunde in slot_stunden():
             basis = datetime(tag.year, tag.month, tag.day, stunde, tzinfo=stand.BERLIN)
             kapazitaet = kapazitaeten.get(stunde, SLOT_KAPAZITAET_STANDARD)
@@ -751,6 +757,16 @@ def auswahl():
     # haben, waehrend dieser Lauf lief.
     if not stand.git_pull():
         print("git pull fehlgeschlagen, Auswahl laeuft mit dem lokalen Stand weiter.")
+    pause = stand.pause_grund(None)
+    if pause:
+        print("Upload-Pause:", pause)
+        stand.write_json(AUSWAHL_JSON, {"anzahl": 0, "gruppen": [], "gewaehlt": [],
+                                       "pause": pause})
+        stand.summary(
+            "## Auswahl\n\nKeine Auswahl: " + pause + ".\n\n"
+            "An diesem Tag wird nichts gerendert und nichts hochgeladen. Die Laeufe bleiben pending.\n"
+        )
+        return 0
     kanaele_alle = kanaele.kanaele()
     gesperrt = {}
     for k in kanaele_alle:
@@ -902,7 +918,7 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
                    situations_tag="", titel_voll=None, beschreibung_text=None, tags_liste=None,
                    kanal=None):
     """Laedt hoch. Gibt (status, video_id, grund) zurueck:
-       hochgeladen | abgelehnt | quota | auth | unklar
+       hochgeladen | abgelehnt | quota | auth | unklar | pause
 
     Titel und Beschreibung entstehen aus Gemini-Titel (titel), Anzeigename, Situation,
     Spiel/Event, Situations-Tag, VOD-Link und start_abs (Sprungmarke). API-Tags: Anzeigename,
@@ -920,8 +936,12 @@ def youtube_upload(datei, titel, streamer, publish_at="", spiel="", hook_text=""
     Nur "hochgeladen" ist ein Erfolg. "abgelehnt" heisst, YouTube hat den Inhalt endgueltig
     abgelehnt (400/422). "quota" heisst Kontingent/Rate-Limit, "auth" heisst fehlende oder
     abgelehnte Zugangsdaten; beides hoert die Gruppe auf und laesst den Lauf pending.
-    "unklar" heisst, es ist nicht sicher, ob der Upload ankam."""
+    "unklar" heisst, es ist nicht sicher, ob der Upload ankam. "pause" heisst Upload-Pause
+    (data/upload_pause.txt) an heute oder am Slot-Tag; dann wird nicht hochgeladen."""
     kanal_key = kanal or kanaele.standard()
+    pause = stand.pause_grund(None) or stand.pause_grund(publish_at)
+    if pause:
+        return "pause", None, pause
     yt_env = kanaele.youtube_env(kanal_key)
     fehlend = kanaele.youtube_fehlt(kanal_key)
     if fehlend:
@@ -1021,12 +1041,15 @@ def pruefstatus_aus_meta(meta):
 def tiktok_upload(datei, titel, streamer, publish_at="", spiel="", kanal=None):
     """Laedt die Endfassung zusaetzlich zu TikTok (Zernio) hoch, analog zu youtube_upload.
 
-    Gibt (status, post_id, grund) zurueck: hochgeladen | abgelehnt | quota | auth | unklar.
+    Gibt (status, post_id, grund) zurueck: hochgeladen | abgelehnt | quota | auth | unklar | pause.
     Geplant wird nur mit derselben Slot-Zeit, die planbare_zeit() fuer YouTube liefert;
     sonst wird sofort veroeffentlicht. kanal waehlt die TikTok-Account-ID des Kanals
     (kanaele.json: tiktok_account_id); ohne kanal gilt der Hauptkanal.
     """
     kanal_key = kanal or kanaele.standard()
+    pause = stand.pause_grund(None) or stand.pause_grund(publish_at)
+    if pause:
+        return "pause", None, pause
     return tiktok.upload(
         datei, titel, streamer, spiel=spiel, geplant=planbare_zeit(publish_at),
         account_id=kanaele.tiktok_account_id(kanal_key),
@@ -1048,6 +1071,11 @@ def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel=""
     if lauf_test or stand.testlauf():
         print("würde zu TikTok hochladen (Testlauf)")
         out["grund"] = "Testlauf"
+        return out
+    pause = stand.pause_grund(None) or stand.pause_grund(publish_at)
+    if pause:
+        print("TikTok uebersprungen:", pause)
+        out["grund"] = pause
         return out
     if not tiktok.aktiv():
         print("TikTok uebersprungen: TIKTOK_AKTIV=false")
@@ -1173,6 +1201,14 @@ def gruppe(datei):
         if gesperrt:
             print("Upload-Limit aktiv, Kanal hoert auf:", kanal_key, gesperrt)
             gesperrte_kanale[kanal_key] = gesperrt
+            continue
+
+        # Upload-Pause: heute oder am Slot-Tag (publish_at) kein Upload. Dann wird der Clip
+        # nicht gerendert und der Lauf bleibt pending.
+        pause = stand.pause_grund(None) or stand.pause_grund(publish_at)
+        if pause:
+            print("Upload-Pause aktiv, Kanal hoert auf:", pause)
+            gesperrte_kanale[kanal_key] = pause
             continue
 
         # Kontingent vor jedem Clip neu pruefen (pro Kanal): parallele Gruppen und mehrere Laeufe
@@ -1473,7 +1509,7 @@ def gruppe(datei):
             ergebnis["clips"].append(ergebnis_eintrag(stand.STATUS_ABGELEHNT, titel, untertitel, grund=fehler))
             stand.write_json(ergebnis_pfad, ergebnis)
             stand.commit_push([up_pfad, ergebnis_pfad], f"Upload abgelehnt: {streamer} {clip}")
-        elif status in ("quota", "auth"):
+        elif status in ("quota", "auth", "pause"):
             print("Upload nicht moeglich, Gruppe hoert auf:", status, fehler)
             if os.path.exists(up_pfad):
                 os.remove(up_pfad)

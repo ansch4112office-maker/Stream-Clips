@@ -36,3 +36,8 @@ Alle fertigen Clips und das Ranking-Short nutzen dieselbe Gestaltung (Maße zent
 - Fehlen die Zugangsdaten eines zweiten Kanals, werden nur dessen Clips übersprungen (Status `auth`, Lauf bleibt pending); Clips auf `haupt` laufen normal weiter. Es gibt keinen Rückfall auf den Hauptkanal.
 
 Neuen Streamer einem Kanal zuordnen: in `kanaele.json` unter `streamer` z. B. `"trymacs": "astreamer"` eintragen. Danach die passenden Secrets/Variablen in GitHub setzen.
+
+## Upload-Pause (ein Tag ohne Upload)
+Für einen Tag mit absolut keinem Upload auf keinem Kanal und keiner Plattform steht in `data/upload_pause.txt` pro Zeile ein Datum `YYYY-MM-DD` (Europe/Berlin); Zeilen mit `#` sind Kommentare. Ist der heutige Tag oder der Slot-Tag eines Clips eingetragen, wird an dem Tag nichts ausgewählt, gerendert oder hochgeladen: keine normalen Clips, kein Ranking, kein Longform, kein TikTok, auch kein Upload-Test. Neue Upload-Slots werden nicht auf den Pausentag gelegt, sondern auf den nächsten freien Tag danach. Die Pause endet von selbst, die Zeile kann stehen bleiben; zum Beenden reicht es, das Datum zu entfernen.
+
+Damit keine schon geplanten Videos (YouTube privat mit `publishAt`, TikTok mit `scheduledFor`) auf den Pausentag fallen, das Datum möglichst früh eintragen, am besten zwei Tage vorher. Bereits geplante Uploads müssen im YouTube Studio bzw. bei Zernio von Hand verschoben oder gelöscht werden. Einen Branch-Wechsel braucht die Pause nicht.

@@ -1022,6 +1022,11 @@ def main():
     slot_kw = slot_berlin.date().isocalendar()[1]
     slot_woche = woche_key(slot_berlin.date())
     status_pfad = _status_pfad(slot_datum, kanal)
+    pause = stand.pause_grund(slot_datum)
+    if pause:
+        print("Upload-Pause, kein Longform:", pause)
+        _summary(f"## Longform {slot_datum}\n\nKein Longform: {pause}.")
+        return 0
 
     if not testlauf:
         alt = stand.read_json(status_pfad, None)
@@ -1196,7 +1201,7 @@ def main():
         stand.commit_push([status_pfad], f"Longform abgelehnt: {slot_datum}")
         _summary("\n".join(summ + ["", f"Longform-Upload abgelehnt: {stand.kurz(fehler, 300)}"]))
         return 0
-    if status in ("quota", "auth"):
+    if status in ("quota", "auth", "pause"):
         print("Longform-Upload nicht moeglich:", status, fehler)
         zustand.update({"status": "fehler", "grund": stand.kurz(fehler, 300)})
         stand.write_json(status_pfad, zustand)

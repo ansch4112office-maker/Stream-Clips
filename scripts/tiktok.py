@@ -312,7 +312,7 @@ def _scheduled_utc(geplant):
 
 def upload(datei, titel, streamer="", spiel="", geplant="", account_id="", account_env=""):
     """Laedt die Endfassung zu TikTok hoch. Gibt (status, post_id, grund) zurueck:
-       hochgeladen | abgelehnt | quota | auth | unklar
+       hochgeladen | abgelehnt | quota | auth | unklar | pause
 
     Nur "hochgeladen" ist ein Erfolg. Der Ablauf laut Doku:
       1. GET /v1/accounts -> TikTok-Account-ID
@@ -322,7 +322,11 @@ def upload(datei, titel, streamer="", spiel="", geplant="", account_id="", accou
     geplant ist die Slot-Zeit (UTC) oder leer fuer sofortiges Veroeffentlichen.
     account_id ist die TikTok-Account-ID des Kanals (aus kanaele.py), sonst "": dann gilt die
     bisherige Auswahl (ein Account, oder ZERNIO_TIKTOK_ACCOUNT_ID bei mehreren).
+    "pause" heisst Upload-Pause (data/upload_pause.txt) an heute oder am geplanten Tag.
     """
+    pause = stand.pause_grund(None) or stand.pause_grund(geplant)
+    if pause:
+        return "pause", None, pause
     key = os.environ.get("ZERNIO_API_KEY", "").strip()
     if not key:
         return "auth", None, "ZERNIO_API_KEY fehlt"

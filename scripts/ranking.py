@@ -1087,6 +1087,11 @@ def main():
         return 2
     jetzt = datetime.now(timezone.utc)
     datum = jetzt.astimezone(stand.BERLIN).date().isoformat()
+    pause = stand.pause_grund(datum)
+    if pause:
+        print("Upload-Pause, kein Ranking:", pause)
+        _summary(f"## Ranking {datum}\n\nKein Ranking: {pause}.")
+        return 0
     zeilen = stand.ranking_rows()
     if any(str(z.get("datum")) == datum and kanaele.kanal_fuer_eintrag(z) == kanal
            for z in zeilen):
@@ -1264,7 +1269,7 @@ def main():
         stand.commit_push([rank_pfad], f"Ranking abgelehnt: {datum}")
         _summary("\n".join(summ + ["", f"Ranking-Upload abgelehnt: {stand.kurz(fehler, 300)}"]))
         return 0
-    if status in ("quota", "auth"):
+    if status in ("quota", "auth", "pause"):
         print("Ranking-Upload nicht moeglich, Gruppe hoert auf:", status, fehler)
         if os.path.exists(rank_pfad):
             os.remove(rank_pfad)

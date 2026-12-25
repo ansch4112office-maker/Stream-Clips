@@ -46,6 +46,11 @@ LONGFORM_DIR = "data/longform"
 UPLOAD_LIMIT = "data/upload_limit.json"
 UPLOAD_LIMIT_STUNDEN = 1
 
+# Tage ohne Upload: eine Datei mit einem Datum (YYYY-MM-DD, Europe/Berlin) pro Zeile.
+# Zeilen mit # sind Kommentare. An diesen Tagen wird nichts ausgewaehlt, gerendert oder
+# hochgeladen (auch kein Ranking/Longform/TikTok) und kein Upload auf den Tag gelegt.
+PAUSE_DATEI = "data/upload_pause.txt"
+
 # Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
 # Neue Felder kommen hinten dazu: publish_at = geplante Veroeffentlichung (UTC) oder leer,
 # variante = Kennung der Titel-/Hook-Fassung, spiel = von Gemini erkanntes Spiel (oder leer).
@@ -288,6 +293,45 @@ def upload_limit_setzen(grund, kanal=None):
         daten["kanal"] = kanal
     write_json(pfad, daten)
     return pfad
+
+
+# ---------- Upload-Pause: Tage ohne jeden Upload in data/upload_pause.txt ----------
+
+def pause_tage():
+    """Menge der Pausentage (YYYY-MM-DD, Europe/Berlin) aus data/upload_pause.txt.
+
+    Ein Datum pro Zeile; alles ab # ist Kommentar. Fehlt die Datei oder steht nur Kommentar
+    drin, ist die Menge leer (keine Pause).
+    """
+    tage = set()
+    try:
+        with open(PAUSE_DATEI, encoding="utf-8") as f:
+            for zeile in f:
+                s = zeile.split("#", 1)[0].strip()
+                if len(s) == 10 and s[4] == "-" and s[7] == "-" and s.replace("-", "").isdigit():
+                    tage.add(s)
+    except OSError:
+        pass
+    return tage
+
+
+def pause_grund(datum=None, jetzt=None):
+    """Text, wenn an dem Tag (Europe/Berlin) kein Upload sein darf, sonst "".
+
+    datum darf ein reines Datum (YYYY-MM-DD) oder ein ISO-Zeitstempel sein; fehlt es, gilt
+    der heutige Tag in Europe/Berlin. So sperrt derselbe Pausentag auch geplante Slots
+    (publish_at), die auf diesen Tag fallen.
+    """
+    if datum is None:
+        jetzt = jetzt or datetime.now(timezone.utc)
+        tag_wert = jetzt.astimezone(BERLIN).date().isoformat()
+    else:
+        tag_wert = tag(datum)
+        if not tag_wert:
+            return ""
+    if tag_wert in pause_tage():
+        return f"Upload-Pause am {tag_wert} (data/upload_pause.txt)"
+    return ""
 
 
 def git_pull(timeout=180):

@@ -34,6 +34,7 @@ Veroeffentlichen und Tageslimit
 Clips laufen automatisch ueber die Workflows "Taeglich" und "Veroeffentlichen" (scripts/daily_publish.py). Nach jedem YouTube-Upload folgt ein TikTok-Upload ueber Zernio (TIKTOK_AKTIV=false schaltet ihn ab; ohne ZERNIO_API_KEY wird TikTok uebersprungen).
 Es gibt zwei Kanaele in kanaele.json (Standard "haupt", weiterer Kanal "astreamer"). Jeder Kanal hat ein eigenes YouTube- und TikTok-Konto.
 Pro Tag und Kanal gilt hoechstens MAX_UPLOADS = 10 Uploads: hoechstens 9 normale Clips, das Ranking ist der 10. Upload. Am Montag kommt das Longform-Video dazu, dann hoechstens 8 normale Clips.
+Upload-Pause: Fuer einen Tag ohne jeden Upload (alle Kanaele, YouTube und TikTok, auch Ranking und Longform) steht das Datum (YYYY-MM-DD, Europe/Berlin) in data/upload_pause.txt, ein Datum pro Zeile; # sind Kommentare. An dem Tag wird nichts ausgewaehlt, gerendert oder hochgeladen, und kein Slot wird auf den Tag gelegt. Einen Branch-Wechsel braucht die Pause nicht.
 Grenzen
 Nur Text und Ton-Daten, keine Bilder. Rein visuelle Momente werden nicht erkannt.
 "Viral" ist eine Einschaetzung nach Mustern, keine Garantie.
