@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-25T23:41:52+00:00",
+ "video_id": "K-2WFu2bgng",
  "clip_id": "51748946118/3_hugo_zuschauer_highlight",
  "streamer": "letshugotv",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-26T15:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-26",
- "youtube_id": null,
+ "youtube_id": "K-2WFu2bgng",
  "run_id": 51748946118,
  "clip": "3_hugo_zuschauer_highlight",
  "vod_id": "v2967645458",
