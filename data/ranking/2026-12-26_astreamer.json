@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-26",
+ "kanal": "astreamer",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-26T19:00:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Tfue, Tfue, sodapoppin",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "51535887880/1_tfue_stream_highlight",
+   "run_id": 51535887880,
+   "clip": "1_tfue_stream_highlight",
+   "streamer": "tfue",
+   "anzeigename": "Tfue",
+   "kurztitel": "Tfue: Hausüberfall schlägt fehl",
+   "clip_video_id": "bVlbls_R-P4",
+   "score": 0.7071
+  },
+  {
+   "platz": 2,
+   "clip_id": "51151115288/1_tfue_stream_highlight",
+   "run_id": 51151115288,
+   "clip": "1_tfue_stream_highlight",
+   "streamer": "tfue",
+   "anzeigename": "Tfue",
+   "kurztitel": "Tfue: Koffer geht schief",
+   "clip_video_id": "kDp8LTSP2Pc",
+   "score": 0.6729
+  },
+  {
+   "platz": 3,
+   "clip_id": "51151164143/3_sodapoppin_stream_highlight",
+   "run_id": 51151164143,
+   "clip": "3_sodapoppin_stream_highlight",
+   "streamer": "sodapoppin",
+   "anzeigename": "sodapoppin",
+   "kurztitel": "sodapoppin besiegt den König",
+   "clip_video_id": "08bW3BVCzCQ",
+   "score": 0.6586
+  },
+  {
+   "platz": 4,
+   "clip_id": "51535879081/1_jynxzi_stream_highlight",
+   "run_id": 51535879081,
+   "clip": "1_jynxzi_stream_highlight",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi: Schachmatt ging schief",
+   "clip_video_id": "MjsaXdDLBmI",
+   "score": 0.6529
+  },
+  {
+   "platz": 5,
+   "clip_id": "51151055472/2_kaicenat_stream_highlight",
+   "run_id": 51151055472,
+   "clip": "2_kaicenat_stream_highlight",
+   "streamer": "kaicenat",
+   "anzeigename": "KaiCenat",
+   "kurztitel": "KaiCenat: Drive-Thru Panik",
+   "clip_video_id": "4Y1Se9MiUxg",
+   "score": 0.6357
+  }
+ ],
+ "workflow_run": "51914382778"
+}
