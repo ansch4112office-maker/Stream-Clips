@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-26T21:25:10+00:00",
+ "video_id": "8BwRzKu8Etc",
  "clip_id": "51752535152/9_rohat_panik_bei_valorant_runde",
  "streamer": "xrohat",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-28T13:04:00Z",
+ "status": "fertig",
  "datum": "2026-12-26",
- "youtube_id": null,
+ "youtube_id": "8BwRzKu8Etc",
  "run_id": 51752535152,
  "clip": "9_rohat_panik_bei_valorant_runde",
  "vod_id": "v2967720198",
