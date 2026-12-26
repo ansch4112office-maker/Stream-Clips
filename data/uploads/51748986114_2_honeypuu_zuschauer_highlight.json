@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-26T04:02:53+00:00",
+ "video_id": "xSA8-N9g58I",
  "clip_id": "51748986114/2_honeypuu_zuschauer_highlight",
  "streamer": "honeypuu",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-26T17:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-26",
- "youtube_id": null,
+ "youtube_id": "xSA8-N9g58I",
  "run_id": 51748986114,
  "clip": "2_honeypuu_zuschauer_highlight",
  "vod_id": "v2967662490",
