@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-26T04:04:20+00:00",
+ "video_id": "aNaIS4OeUzw",
  "clip_id": "51748926915/3_trymacs_zuschauer_highlight",
  "streamer": "trymacs",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-26T17:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-26",
- "youtube_id": null,
+ "youtube_id": "aNaIS4OeUzw",
  "run_id": 51748926915,
  "clip": "3_trymacs_zuschauer_highlight",
  "vod_id": "v2967632702",
