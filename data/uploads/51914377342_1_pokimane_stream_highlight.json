@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-27T13:29:25+00:00",
+ "video_id": "ohDUezsr3QM",
  "clip_id": "51914377342/1_pokimane_stream_highlight",
  "streamer": "pokimane",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-27T15:02:00Z",
+ "status": "fertig",
  "datum": "2026-12-27",
- "youtube_id": null,
+ "youtube_id": "ohDUezsr3QM",
  "run_id": 51914377342,
  "clip": "1_pokimane_stream_highlight",
  "vod_id": "v2968651989",
