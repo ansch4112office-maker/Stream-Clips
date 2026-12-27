@@ -136,6 +136,12 @@ def _created(text):
 
 
 def main():
+    pause = stand.pause_grund(None)
+    if pause:
+        print("Upload-Pause, kein Taeglich-Lauf:", pause)
+        stand.summary(f"## Taeglich\n\nKein Lauf: {pause}.\n\n"
+                      "An diesem Tag werden keine VODs gesucht und keine Clip-Laeufe gestartet.\n")
+        return 0
     began = datetime.now(timezone.utc)
     done = stand.processed_ids()
     vergeben = stand.pending_vods()
