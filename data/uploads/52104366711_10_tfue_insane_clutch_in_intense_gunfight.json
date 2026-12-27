@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-27T13:19:48+00:00",
+ "video_id": "YI0by3LFEsA",
  "clip_id": "52104366711/10_tfue_insane_clutch_in_intense_gunfight",
  "streamer": "tfue",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-28T13:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-27",
- "youtube_id": null,
+ "youtube_id": "YI0by3LFEsA",
  "run_id": 52104366711,
  "clip": "10_tfue_insane_clutch_in_intense_gunfight",
  "vod_id": "v2969404151",
