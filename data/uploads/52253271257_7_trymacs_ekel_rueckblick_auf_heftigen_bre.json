@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-28T14:45:17+00:00",
+ "video_id": "1ZXoXFC7MR8",
  "clip_id": "52253271257/7_trymacs_ekel_rueckblick_auf_heftigen_bre",
  "streamer": "trymacs",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-29T13:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-28",
- "youtube_id": null,
+ "youtube_id": "1ZXoXFC7MR8",
  "run_id": 52253271257,
  "clip": "7_trymacs_ekel_rueckblick_auf_heftigen_bre",
  "vod_id": "v2970212599",
