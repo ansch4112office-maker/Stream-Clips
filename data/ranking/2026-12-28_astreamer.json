@@ -1,7 +1,7 @@
 {
  "datum": "2026-12-28",
  "kanal": "astreamer",
- "status": "laeuft",
+ "status": "fertig",
  "kind": "ranking",
  "variante": "ranking-top5",
  "publish_at": "2026-12-28T19:00:00Z",
@@ -63,5 +63,7 @@
    "score": 0.5979
   }
  ],
- "workflow_run": "52253757528"
+ "workflow_run": "52253757528",
+ "video_id": "C8cHXV5_Pak",
+ "uploaded_at": "2026-12-28T08:17:48+00:00"
 }
