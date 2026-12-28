@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-28T01:54:45+00:00",
+ "video_id": "lgBs2rkDsjk",
  "clip_id": "51914307252/1_bastighg_zuschauer_highlight",
  "streamer": "bastighg",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-28T15:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-28",
- "youtube_id": null,
+ "youtube_id": "lgBs2rkDsjk",
  "run_id": 51914307252,
  "clip": "1_bastighg_zuschauer_highlight",
  "vod_id": "v2968384388",
