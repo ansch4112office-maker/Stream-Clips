@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-28",
+ "kanal": "astreamer",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-28T19:00:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Jynxzi, pokimane, Tfue",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52073414976/1_jynxzi_stream_highlight",
+   "run_id": 52073414976,
+   "clip": "1_jynxzi_stream_highlight",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi verliert sicheres Schachspiel",
+   "clip_video_id": "ixBcm315QkU",
+   "score": 0.8583
+  },
+  {
+   "platz": 2,
+   "clip_id": "51914377342/1_pokimane_stream_highlight",
+   "run_id": 51914377342,
+   "clip": "1_pokimane_stream_highlight",
+   "streamer": "pokimane",
+   "anzeigename": "pokimane",
+   "kurztitel": "Pokimane zeigt zwei Kätzchen",
+   "clip_video_id": "ohDUezsr3QM",
+   "score": 0.8
+  },
+  {
+   "platz": 3,
+   "clip_id": "52104366711/2_tfue_stream_highlight",
+   "run_id": 52104366711,
+   "clip": "2_tfue_stream_highlight",
+   "streamer": "tfue",
+   "anzeigename": "Tfue",
+   "kurztitel": "Tfue findet massig Geld",
+   "clip_video_id": "IFVWq5Cr_i8",
+   "score": 0.7167
+  },
+  {
+   "platz": 4,
+   "clip_id": "51273827482/3_clix_stream_highlight",
+   "run_id": 51273827482,
+   "clip": "3_clix_stream_highlight",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix: Kam wirklich niemand?",
+   "clip_video_id": "g4WRVHzTevM",
+   "score": 0.6
+  },
+  {
+   "platz": 5,
+   "clip_id": "51273827482/1_clix_stream_highlight",
+   "run_id": 51273827482,
+   "clip": "1_clix_stream_highlight",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Wilde Fan-Bilder für Clix",
+   "clip_video_id": "JiKhiPWwWj0",
+   "score": 0.5979
+  }
+ ],
+ "workflow_run": "52253757528"
+}
