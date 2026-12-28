@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-28T14:38:15+00:00",
+ "video_id": "Qu1rBkQosSE",
  "clip_id": "52253401392/1_jynxzi_stream_highlight",
  "streamer": "jynxzi",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-28T15:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-28",
- "youtube_id": null,
+ "youtube_id": "Qu1rBkQosSE",
  "run_id": 52253401392,
  "clip": "1_jynxzi_stream_highlight",
  "vod_id": "v2970590878",
