@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-28",
+ "kanal": "haupt",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-28T19:00:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Hugo, Hugo, Kroko",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "51914278542/3_hugo_zuschauer_highlight",
+   "run_id": 51914278542,
+   "clip": "3_hugo_zuschauer_highlight",
+   "streamer": "letshugotv",
+   "anzeigename": "Hugo",
+   "kurztitel": "Hugos Lebkuchenhaus brennt",
+   "clip_video_id": "rfKkKzlZrV0",
+   "score": 0.787
+  },
+  {
+   "platz": 2,
+   "clip_id": "51914278542/2_hugo_zuschauer_highlight",
+   "run_id": 51914278542,
+   "clip": "2_hugo_zuschauer_highlight",
+   "streamer": "letshugotv",
+   "anzeigename": "Hugo",
+   "kurztitel": "Hugos wilde Sahneschlacht",
+   "clip_video_id": "JSC1hQmartI",
+   "score": 0.7463
+  },
+  {
+   "platz": 3,
+   "clip_id": "52073366500/4_kroko_zuschauer_highlight",
+   "run_id": 52073366500,
+   "clip": "4_kroko_zuschauer_highlight",
+   "streamer": "krokoboss",
+   "anzeigename": "Kroko",
+   "kurztitel": "Kroko holt epischen Sieg",
+   "clip_video_id": "5eIbGCPLISc",
+   "score": 0.65
+  },
+  {
+   "platz": 4,
+   "clip_id": "51535733309/1_rohat_zuschauer_highlight",
+   "run_id": 51535733309,
+   "clip": "1_rohat_zuschauer_highlight",
+   "streamer": "xrohat",
+   "anzeigename": "Rohat",
+   "kurztitel": "Rohat schläft tief ein",
+   "clip_video_id": "veuAjup2XxU",
+   "score": 0.6426
+  },
+  {
+   "platz": 5,
+   "clip_id": "51535846190/4_schradin_zuschauer_highlight",
+   "run_id": 51535846190,
+   "clip": "4_schradin_zuschauer_highlight",
+   "streamer": "schradin",
+   "anzeigename": "Schradin",
+   "kurztitel": "Schradin rastet komplett aus",
+   "clip_video_id": "_DwJxhhIQgg",
+   "score": 0.5759
+  }
+ ],
+ "workflow_run": "52253757528"
+}
