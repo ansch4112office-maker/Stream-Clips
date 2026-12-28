@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-28T14:36:34+00:00",
+ "video_id": "bQfAh5WCdxk",
  "clip_id": "52253428969/7_pokimane_getting_terrified_by_a_loud_noi",
  "streamer": "pokimane",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-29T13:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-28",
- "youtube_id": null,
+ "youtube_id": "bQfAh5WCdxk",
  "run_id": 52253428969,
  "clip": "7_pokimane_getting_terrified_by_a_loud_noi",
  "vod_id": "v2970502828",
