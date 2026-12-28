@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-28T14:41:38+00:00",
+ "video_id": "eVKEOsJhxXU",
  "clip_id": "52087331812/1_xqc_stream_highlight",
  "streamer": "xqc",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-28T15:02:00Z",
+ "status": "fertig",
  "datum": "2026-12-28",
- "youtube_id": null,
+ "youtube_id": "eVKEOsJhxXU",
  "run_id": 52087331812,
  "clip": "1_xqc_stream_highlight",
  "vod_id": "v2969723826",
