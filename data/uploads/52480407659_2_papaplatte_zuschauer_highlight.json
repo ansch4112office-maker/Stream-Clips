@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-29T22:03:07+00:00",
+ "video_id": "3crXXMjgU-c",
  "clip_id": "52480407659/2_papaplatte_zuschauer_highlight",
  "streamer": "papaplatte",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-30T15:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-29",
- "youtube_id": null,
+ "youtube_id": "3crXXMjgU-c",
  "run_id": 52480407659,
  "clip": "2_papaplatte_zuschauer_highlight",
  "vod_id": "v2971272509",
