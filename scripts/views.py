@@ -3,10 +3,12 @@
 Aufruf: python scripts/views.py
 
 Schreibt data/views.jsonl (eine Zeile pro Video und Abruftag, neue Zeilen mit "abgerufen_at")
-und zwei taegliche Berichte: data/viewsberichte_de.md fuer den Hauptkanal (Deutsche Streamer,
-Standardkanal "haupt") und data/viewsberichte_na.md fuer A-Streamer ("astreamer"). Jeder Bericht
-wertet nur die Videos seines Kanals aus (Clips, Ranking, Longform); alte Eintraege ohne Feld
-"kanal" gehoeren zum Hauptkanal. Zusaetzlich schreibt es data/views_fenster.jsonl: pro Video und festem
+und drei taegliche Berichte: data/viewsberichte_de.md fuer den Hauptkanal (Deutsche Streamer,
+Standardkanal "haupt"), data/viewsberichte_na.md fuer A-Streamer ("astreamer") und
+data/viewsberichte_alle.md als Gesamtbericht ueber alle in kanaele.json verbundenen Kanaele.
+Jeder Kanalbericht wertet nur die Videos seines Kanals aus (Clips, Ranking, Longform); der
+Gesamtbericht fuehrt alle Kanaele zusammen (mit Kanal-Tabelle und allen TikTok-Konten).
+Alte Eintraege ohne Feld "kanal" gehoeren zum Hauptkanal. Zusaetzlich schreibt es data/views_fenster.jsonl: pro Video und festem
 Zeitfenster (24h, 72h, 7d, jeweils mit Toleranz von einem Tag bis zum naechsten taeglichen Abruf)
 eine Zeile mit video_id, fenster, alter_h, abgerufen_at, views, likes und kommentare. Die Zeilen
 sind ueber video_id mit data/uploads.jsonl verknuepfbar; alte Dateien/Zeilen bleiben gueltig.
@@ -55,6 +57,7 @@ VIEWS_JSONL = "data/views.jsonl"
 FENSTER_JSONL = "data/views_fenster.jsonl"
 BERICHT_DE = "data/viewsberichte_de.md"
 BERICHT_NA = "data/viewsberichte_na.md"
+BERICHT_ALLE = "data/viewsberichte_alle.md"
 # Feste Zeitfenster nach Veroeffentlichung (Name, Stunden). Ein taeglicher Lauf trifft ein Fenster,
 # wenn das Video zwischen Zielalter und Zielalter + Toleranz alt ist; aeltere Videos werden nicht
 # nachtraeglich mit erfundenen Zeitfenstern aufgefuellt.
@@ -247,9 +250,13 @@ def ranking_bericht(videos, zu_jung=0):
                f"{MIN_ALTER:.0f} h und fehlen noch.")
     median = statistics.median(v["views"] for v in videos)
     out.append(f"Median: {median:.0f} Views.")
-    out += ["", "| Datum | Video | Views | Likes | Kommentare |", "|---|---|---|---|---|"]
+    mit_kanal = any(v.get("kanal_name") for v in videos)
+    out += ["", "| Datum | Kanal | Video | Views | Likes | Kommentare |" if mit_kanal
+            else "| Datum | Video | Views | Likes | Kommentare |",
+            "|---|---|---|---|---|---|" if mit_kanal else "|---|---|---|---|---|"]
     for v in sorted(videos, key=lambda v: v.get("veroeffentlicht", ""), reverse=True):
-        out.append(f"| {v.get('ranking_datum') or ''} | "
+        kanal_spalte = f"{v.get('kanal_name') or ''} | " if mit_kanal else ""
+        out.append(f"| {v.get('ranking_datum') or ''} | {kanal_spalte}"
                    f"[{v['titel']}](https://youtu.be/{v['video_id']}) | {v['views']} | "
                    f"{v['likes']} | {v['kommentare']} |")
     return out
@@ -266,9 +273,13 @@ def longform_bericht(videos, zu_jung=0):
                f"{MIN_ALTER:.0f} h und fehlen noch.")
     median = statistics.median(v["views"] for v in videos)
     out.append(f"Median: {median:.0f} Views.")
-    out += ["", "| Datum | Video | Views | Likes | Kommentare |", "|---|---|---|---|---|"]
+    mit_kanal = any(v.get("kanal_name") for v in videos)
+    out += ["", "| Datum | Kanal | Video | Views | Likes | Kommentare |" if mit_kanal
+            else "| Datum | Video | Views | Likes | Kommentare |",
+            "|---|---|---|---|---|---|" if mit_kanal else "|---|---|---|---|---|"]
     for v in sorted(videos, key=lambda v: v.get("veroeffentlicht", ""), reverse=True):
-        out.append(f"| {str(v.get('veroeffentlicht') or '')[:10]} | "
+        kanal_spalte = f"{v.get('kanal_name') or ''} | " if mit_kanal else ""
+        out.append(f"| {str(v.get('veroeffentlicht') or '')[:10]} | {kanal_spalte}"
                    f"[{v['titel']}](https://youtu.be/{v['video_id']}) | {v['views']} | "
                    f"{v['likes']} | {v['kommentare']} |")
     return out
@@ -384,17 +395,42 @@ def tiktok_posts(kanal, jetzt=None, key=None, tage=TIKTOK_TAGE, tool_ids=None):
     return {"posts": posts, "nicht_tool": nicht_tool}
 
 
+def tiktok_gesamt(daten_pro_kanal):
+    """TikTok-Zahlen aller Kanaele fuer den Gesamtbericht zusammenfassen.
+
+    Gibt {"posts": [...], "nicht_tool": n, "fehler": [...]} zurueck. Jeder Post traegt den
+    Kanalnamen (kanal_name); Fehler einzelner Kanaele stehen gesammelt in "fehler".
+    """
+    posts, nicht_tool, fehler = [], 0, []
+    for kanal, daten in (daten_pro_kanal or {}).items():
+        if not daten:
+            continue
+        name = kanaele.name(kanal)
+        if daten.get("fehler"):
+            fehler.append(f"{name}: {daten['fehler']}")
+            continue
+        posts += [dict(p, kanal_name=name) for p in daten.get("posts") or []]
+        nicht_tool += zahl(daten.get("nicht_tool"))
+    return {"posts": posts, "nicht_tool": nicht_tool, "fehler": fehler}
+
+
 def tiktok_bericht(daten):
     """Abschnitt "TikTok" fuer einen Kanalbericht (Zahlen oder Fehlergrund)."""
     out = ["", "## TikTok", ""]
     if not daten:
         out.append("Keine TikTok-Zahlen abgefragt.")
         return out
-    if daten.get("fehler"):
-        out.append(f"Keine TikTok-Zahlen: {daten['fehler']}")
-        return out
+    fehler = daten.get("fehler")
+    if isinstance(fehler, (list, tuple)):
+        fehler = "; ".join(str(x) for x in fehler if x)
+    fehler = fehler or ""
     posts = daten.get("posts") or []
     nicht_tool = zahl(daten.get("nicht_tool"))
+    if fehler and not posts:
+        out.append(f"Keine TikTok-Zahlen: {fehler}")
+        return out
+    if fehler:
+        out.append(f"Ohne TikTok-Zahlen: {fehler}")
     if not posts:
         out.append(f"Noch keine TikTok-Videos der letzten {TIKTOK_TAGE} Tage mit Zahlen.")
         if nicht_tool:
@@ -416,8 +452,9 @@ def tiktok_bericht(daten):
         out += ["", f"### {name}", ""]
         for p in liste:
             datum = stand.berlin_date(p["veroeffentlicht"]) or ""
+            kanal_txt = f" ({p['kanal_name']})" if p.get("kanal_name") else ""
             titel = f"[{p['titel']}]({p['url']})" if p["url"] else p["titel"]
-            out.append(f"- {datum}: {titel} – {p['views']} Views, {p['likes']} Likes, "
+            out.append(f"- {datum}{kanal_txt}: {titel} – {p['views']} Views, {p['likes']} Likes, "
                        f"{p['kommentare']} Kommentare, {p['shares']} Shares")
     return out
 
@@ -479,10 +516,11 @@ def bericht_ziele():
 
 def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
             longform_videos=None, longform_zu_jung=0, ohne_zuordnung=0,
-            kanal=None, kuerzel=None, tiktok_daten=None):
+            kanal=None, kuerzel=None, tiktok_daten=None, kanal_name=None,
+            kanal_gruppe=False):
     kopf = "# Views-Auswertung"
     if kanal:
-        kopf += f" {kuerzel or kanal} ({kanaele.name(kanal)})"
+        kopf += f" {kuerzel or kanal} ({kanal_name or kanaele.name(kanal)})"
     out = [f"{kopf} vom {stand.berlin_today()}", "",
            f"{len(videos)} Videos ausgewertet, {zu_jung} sind juenger als {MIN_ALTER:.0f} h und fehlen noch."]
     if ohne_zuordnung:
@@ -504,6 +542,8 @@ def bericht(videos, zu_jung, ranking_videos=None, ranking_zu_jung=0,
         out += ["", f"## {name}", ""]
         out += [f"- {v['views']} Views, {v['likes']} Likes: [{v['titel']}](https://youtu.be/{v['video_id']})"
                 f" ({v.get('streamer') or 'unbekannt'})" for v in liste]
+    if kanal_gruppe:
+        out += gruppen_tabelle("Kanal", videos, lambda v: v.get("kanal_name"))
     out += gruppen_tabelle("Streamer", videos, lambda v: v.get("streamer"))
     out += gruppen_tabelle("Art", videos, lambda v: v.get("kind"))
     # Getrennte Gruppen: erst nach intro_gebaut, dann nach Laenge (nicht vermischt).
@@ -587,13 +627,15 @@ def main():
 
     ziele = bericht_ziele()
     standard = kanaele.standard()
+    # Gesamtbericht: alle in kanaele.json verbundenen Kanaele (plus die festen Berichtsziele).
+    alle_kanaele = list(dict.fromkeys(kanaele.kanaele() + [k for k, _, _ in ziele]))
 
     def ziel_kanal(kanal):
         return kanal if kanal in staende else standard
 
     staende = {kanal: {"videos": [], "zu_jung": 0, "ranking": [], "ranking_zu_jung": 0,
                        "longform": [], "longform_zu_jung": 0, "ohne_zuordnung": 0}
-              for kanal, _, _ in ziele}
+              for kanal in alle_kanaele}
     # YouTube-Kanal-ID (Feld "kanal" in video_infos) -> Kanalschluessel aus kanaele.json,
     # abgeleitet aus den zugeordneten Videos. So landen Kanal-Videos ohne Eintrag in
     # uploads/ranking/longform im Bericht ihres Kanals.
@@ -677,18 +719,41 @@ def main():
             **{k: r.get(k) for k in ("streamer", "kind", "laenge", "score", "einzelnoten",
                                      "signale", "intro_gebaut", "intro_modus")},
         })
+    # TikTok-Zahlen je Kanal einmal holen; der Gesamtbericht nutzt dieselben Antworten.
+    tiktok_pro_kanal = {kanal: tiktok_posts(kanal) for kanal in alle_kanaele}
     pfade = [VIEWS_JSONL]
     texte = []
     for kanal, kuerzel, pfad in ziele:
         t = staende[kanal]
         text = bericht(t["videos"], t["zu_jung"], t["ranking"], t["ranking_zu_jung"],
                        t["longform"], t["longform_zu_jung"], t["ohne_zuordnung"],
-                       kanal=kanal, kuerzel=kuerzel, tiktok_daten=tiktok_posts(kanal))
+                       kanal=kanal, kuerzel=kuerzel,
+                       tiktok_daten=tiktok_pro_kanal.get(kanal))
         with open(pfad, "w", encoding="utf-8") as f:
             f.write(text)
         print(text)
         texte.append(text)
         pfade.append(pfad)
+    # Gesamtbericht ueber alle Kanaele: Clips, Ranking, Longform und TikTok zusammen.
+    gesamt = {"videos": [], "zu_jung": 0, "ranking": [], "ranking_zu_jung": 0,
+              "longform": [], "longform_zu_jung": 0, "ohne_zuordnung": 0}
+    for kanal in alle_kanaele:
+        t = staende[kanal]
+        name = kanaele.name(kanal)
+        for feld in ("videos", "ranking", "longform"):
+            gesamt[feld] += [dict(v, kanal_name=name) for v in t[feld]]
+        for feld in ("zu_jung", "ranking_zu_jung", "longform_zu_jung", "ohne_zuordnung"):
+            gesamt[feld] += t[feld]
+    text = bericht(
+        gesamt["videos"], gesamt["zu_jung"], gesamt["ranking"], gesamt["ranking_zu_jung"],
+        gesamt["longform"], gesamt["longform_zu_jung"], gesamt["ohne_zuordnung"],
+        kanal="alle", kuerzel="ALLE", kanal_name="alle Kanaele", kanal_gruppe=True,
+        tiktok_daten=tiktok_gesamt({k: tiktok_pro_kanal[k] for k in alle_kanaele}))
+    with open(BERICHT_ALLE, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(text)
+    texte.append(text)
+    pfade.append(BERICHT_ALLE)
     stand.summary("\n\n".join(t.rstrip() for t in texte))
     if os.path.exists(FENSTER_JSONL):
         pfade.append(FENSTER_JSONL)

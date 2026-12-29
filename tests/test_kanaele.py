@@ -463,6 +463,133 @@ class ViewsBerichteKanalTests(unittest.TestCase):
         self.assertIn("data/viewsberichte_de.md", pushes[0][0])
         self.assertIn("data/viewsberichte_na.md", pushes[0][0])
 
+    def test_gesamtbericht_ueber_alle_kanaele(self):
+        alt = stand.iso_utc(datetime.now(timezone.utc) - timedelta(days=4))
+        uploads = [
+            {"video_id": "H1", "streamer": "papaplatte", "kind": "clip", "kanal": "haupt",
+             "variante": "v4-klassisch-ohne-schnitt", "laenge": 20, "publish_at": ""},
+            {"video_id": "A1", "streamer": "trymacs", "kind": "clip", "kanal": "astreamer",
+             "variante": "v4-klassisch-ohne-schnitt", "laenge": 20, "publish_at": ""},
+            {"video_id": "LH", "streamer": "Longform", "kind": "longform",
+             "variante": "longform", "title": "Longform Haupt", "laenge": 490, "publish_at": ""},
+            {"video_id": "LA", "streamer": "Longform", "kind": "longform",
+             "kanal": "astreamer", "variante": "longform", "title": "Longform NA",
+             "laenge": 490, "publish_at": ""},
+        ]
+        with open("data/uploads.jsonl", "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(z) + "\n" for z in uploads)
+        with open("data/ranking.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps({"datum": "2026-12-19", "video_id": "RH", "kind": "ranking",
+                                "variante": "ranking-top5", "titel": "Top 5 Haupt",
+                                "clips": []}) + "\n")
+            f.write(json.dumps({"datum": "2026-12-19", "video_id": "RA", "kind": "ranking",
+                                "kanal": "astreamer", "variante": "ranking-top5",
+                                "titel": "Top 5 NA", "clips": []}) + "\n")
+        with open("data/longform.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps({"woche": "2026-W50", "clip_id": "1/c", "video_id": "C1",
+                                "longform_video_id": "LH"}) + "\n")
+            f.write(json.dumps({"woche": "2026-W50", "clip_id": "2/c", "video_id": "C2",
+                                "kanal": "astreamer", "longform_video_id": "LA"}) + "\n")
+
+        def info(vid, kanal, views):
+            return {"video_id": vid, "kanal": kanal, "titel": f"Titel {vid}",
+                    "veroeffentlicht": alt, "views": views, "likes": 1, "kommentare": 0}
+
+        infos = {
+            "H1": info("H1", "YT_DE", 100), "A1": info("A1", "YT_NA", 200),
+            "RH": info("RH", "YT_DE", 300), "RA": info("RA", "YT_NA", 400),
+            "LH": info("LH", "YT_DE", 500), "LA": info("LA", "YT_NA", 600),
+        }
+
+        def fake_tiktok(kanal):
+            if kanal == "haupt":
+                return {"posts": [{"post_id": "tt-h", "titel": "TT Haupt",
+                                   "veroeffentlicht": alt,
+                                   "url": "https://www.tiktok.com/@de/video/1", "views": 11,
+                                   "likes": 1, "kommentare": 0, "shares": 0}],
+                        "nicht_tool": 0}
+            return {"posts": [{"post_id": "tt-a", "titel": "TT NA",
+                               "veroeffentlicht": alt,
+                               "url": "https://www.tiktok.com/@na/video/2", "views": 22,
+                               "likes": 2, "kommentare": 0, "shares": 0}],
+                    "nicht_tool": 0}
+
+        pushes = []
+
+        def fake_push(pfade, msg, *a, **k):
+            pushes.append((list(pfade), msg))
+            return True
+
+        with mock.patch.object(views, "video_infos",
+                               side_effect=lambda ids: {i: infos[i] for i in ids}), \
+                mock.patch.object(views, "kanal_videos", lambda k: []), \
+                mock.patch.object(views, "tiktok_posts", side_effect=fake_tiktok), \
+                mock.patch.object(stand, "commit_push", side_effect=fake_push), \
+                redirect_stdout(io.StringIO()):
+            rc = views.main()
+        self.assertEqual(rc, 0)
+        with open("data/viewsberichte_alle.md", encoding="utf-8") as f:
+            alle = f.read()
+        clips, rest = alle.split("## Ranking", 1)
+        rank, rest = rest.split("## Longform", 1)
+        lang, tiktok = rest.split("## TikTok", 1)
+        self.assertIn("# Views-Auswertung ALLE (alle Kanaele) vom", alle)
+        # Clips beider Kanaele zusammen.
+        self.assertIn("2 Videos ausgewertet", clips)
+        self.assertIn("https://youtu.be/H1", clips)
+        self.assertIn("https://youtu.be/A1", clips)
+        # Ranking und Longform beider Kanaele mit Kanal-Spalte.
+        self.assertIn("2 Ranking-Videos ausgewertet", rank)
+        for vid in ("RH", "RA"):
+            self.assertIn(f"https://youtu.be/{vid}", rank)
+        self.assertIn("| Datum | Kanal | Video |", rank)
+        self.assertIn("| Deutsche Streamer |", rank)
+        self.assertIn("| A-Streamer |", rank)
+        self.assertIn("2 Longform-Videos ausgewertet", lang)
+        for vid in ("LH", "LA"):
+            self.assertIn(f"https://youtu.be/{vid}", lang)
+        # TikTok beider Konten samt Kanalname.
+        self.assertIn("TT Haupt", tiktok)
+        self.assertIn("TT NA", tiktok)
+        self.assertIn("(Deutsche Streamer)", tiktok)
+        self.assertIn("(A-Streamer)", tiktok)
+        self.assertIn("gesamt 33 Views", tiktok)
+        # Kanalberichte bleiben getrennt.
+        with open("data/viewsberichte_de.md", encoding="utf-8") as f:
+            de = f.read()
+        with open("data/viewsberichte_na.md", encoding="utf-8") as f:
+            na = f.read()
+        self.assertIn("TT Haupt", de)
+        self.assertNotIn("TT NA", de)
+        self.assertIn("TT NA", na)
+        self.assertNotIn("TT Haupt", na)
+        with open(self.summary_pfad, encoding="utf-8") as f:
+            summary = f.read()
+        self.assertIn("# Views-Auswertung ALLE (alle Kanaele) vom", summary)
+        self.assertEqual(len(pushes), 1)
+        self.assertIn("data/viewsberichte_alle.md", pushes[0][0])
+
+    def test_gesamtbericht_zeigt_kanal_tabelle(self):
+        alt = stand.iso_utc(datetime.now(timezone.utc) - timedelta(days=4))
+        videos = [
+            {"video_id": f"H{i}", "kanal_name": "Deutsche Streamer", "titel": f"H{i}",
+             "veroeffentlicht": alt, "views": 100 + i, "likes": 0, "kommentare": 0,
+             "streamer": "a", "kind": "clip", "laenge": 20, "variante": "v4"}
+            for i in range(5)
+        ] + [
+            {"video_id": f"A{i}", "kanal_name": "A-Streamer", "titel": f"A{i}",
+             "veroeffentlicht": alt, "views": 200 + i, "likes": 0, "kommentare": 0,
+             "streamer": "b", "kind": "clip", "laenge": 20, "variante": "v4"}
+            for i in range(5)
+        ]
+        text = views.bericht(videos, 0, kanal="alle", kuerzel="ALLE",
+                             kanal_name="alle Kanaele", kanal_gruppe=True)
+        self.assertIn("## Kanal", text)
+        self.assertIn("| Deutsche Streamer | 5 |", text)
+        self.assertIn("| A-Streamer | 5 |", text)
+        # Ohne kanal_gruppe bleibt die Kanal-Tabelle weg.
+        self.assertNotIn("## Kanal", views.bericht(videos, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

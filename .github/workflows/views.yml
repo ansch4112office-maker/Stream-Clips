@@ -1,7 +1,8 @@
 name: Views
 
 # Holt die YouTube-Zahlen und die TikTok-Zahlen (ueber Zernio) und schreibt
-# data/viewsberichte_de.md (Hauptkanal) und data/viewsberichte_na.md (A-Streamer).
+# data/viewsberichte_de.md (Hauptkanal), data/viewsberichte_na.md (A-Streamer)
+# und data/viewsberichte_alle.md (alle in kanaele.json verbundenen Kanaele).
 # Aendert keine Gewichtung.
 
 on:
