@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-29T04:08:07+00:00",
+ "video_id": "3ddDTxnDjBk",
  "clip_id": "52073381907/8_bastighg_verzweifelte_suche_nach_dem_per",
  "streamer": "bastighg",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-29T15:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-29",
- "youtube_id": null,
+ "youtube_id": "3ddDTxnDjBk",
  "run_id": 52073381907,
  "clip": "8_bastighg_verzweifelte_suche_nach_dem_per",
  "vod_id": "v2969663177",
