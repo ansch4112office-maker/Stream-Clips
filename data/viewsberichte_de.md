@@ -1,6 +1,6 @@
 # Views-Auswertung DE (Deutsche Streamer) vom 2026-12-29
 
-170 Videos ausgewertet, 24 sind juenger als 72 h und fehlen noch.
+171 Videos ausgewertet, 23 sind juenger als 72 h und fehlen noch.
 72 Kanal-Videos ohne Eintrag in data/uploads.jsonl, data/ranking.jsonl oder data/longform.jsonl sind nicht gezaehlt.
 
 Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
@@ -42,7 +42,7 @@ Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 | xrohat | 8 | 4 | 1.11 |
 | schradin | 5 | 18 | 1.00 |
 | wichtiger | 7 | 12 | 1.00 |
-| letshugotv | 22 | 5 | 1.00 |
+| letshugotv | 23 | 5 | 1.00 |
 | montanablack88 | 5 | 1 | 1.00 |
 | jynxzi | 7 | 1 | 1.00 |
 | zarbex | 18 | 2 | 0.93 |
@@ -58,7 +58,7 @@ Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | action | 22 | 2 | 1.50 |
-| reaktion | 140 | 5 | 1.00 |
+| reaktion | 141 | 5 | 1.00 |
 | witz | 8 | 3 | 1.00 |
 
 ## Intro
@@ -66,7 +66,7 @@ Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | ohne Intro | 20 | 36 | 1.00 |
-| mit Intro | 27 | 16 | 1.00 |
+| mit Intro | 28 | 14 | 1.00 |
 | unbekannt (alt) | 123 | 3 | 1.00 |
 
 ## Intro-Modus
@@ -75,15 +75,15 @@ Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 |---|---|---|---|
 | loop | 5 | 42 | 2.56 |
 | kein | 20 | 36 | 1.00 |
+| klassisch | 23 | 10 | 1.00 |
 | unbekannt (alt) | 123 | 3 | 1.00 |
-| klassisch | 22 | 12 | 0.92 |
 
 ## Laenge
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | 36-60 s | 40 | 2 | 1.20 |
-| bis 20 s | 69 | 9 | 1.00 |
+| bis 20 s | 70 | 8 | 1.00 |
 | 21-35 s | 50 | 4 | 0.98 |
 | ueber 60 s | 11 | 3 | 0.80 |
 
@@ -92,9 +92,9 @@ Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | 18-19 Uhr | 26 | 12 | 1.31 |
-| 16-17 Uhr | 39 | 4 | 1.02 |
+| 16-17 Uhr | 40 | 5 | 1.01 |
+| 14-15 Uhr | 42 | 8 | 1.00 |
 | andere | 36 | 1 | 1.00 |
-| 14-15 Uhr | 42 | 8 | 0.99 |
 | 20-21 Uhr | 27 | 4 | 0.86 |
 
 ## Variante
@@ -103,11 +103,11 @@ Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 |---|---|---|---|
 | v4-loop-ohne-schnitt | 5 | 42 | 2.56 |
 | v4-ohne-intro-ohne-schnitt | 20 | 36 | 1.00 |
+| v4-klassisch-ohne-schnitt | 23 | 10 | 1.00 |
 | v3-intro | 15 | 8 | 1.00 |
 | v1-titel-hook | 20 | 6 | 1.00 |
 | v2-intro-box | 27 | 3 | 1.00 |
 | ohne (alt) | 46 | 1 | 1.00 |
-| v4-klassisch-ohne-schnitt | 22 | 12 | 0.92 |
 | v3-ohne-intro | 15 | 6 | 0.83 |
 
 ## Welche Bewertung sagt die Views voraus?
@@ -116,20 +116,20 @@ Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.
 
 | Merkmal | Zusammenhang | Videos |
 |---|---|---|
-| Note emotion | +0.06 | 170 |
-| Note hook | +0.06 | 170 |
-| Zuschauer-Clip-Views | +0.01 | 170 |
-| punkte_laut | -0.02 | 170 |
-| loud_peak | -0.03 | 170 |
-| Note pointe | -0.04 | 170 |
-| score | -0.04 | 170 |
-| Note verstaendlich | -0.08 | 170 |
-| punkte_clip | -0.08 | 170 |
-| chat_factor | -0.09 | 170 |
-| clips | -0.10 | 170 |
-| punkte_chat | -0.11 | 170 |
-| punkte | -0.19 | 170 |
-| punkte_text | -0.19 | 170 |
+| Note hook | +0.07 | 171 |
+| Note emotion | +0.06 | 171 |
+| Zuschauer-Clip-Views | +0.02 | 171 |
+| punkte_laut | -0.02 | 171 |
+| loud_peak | -0.03 | 171 |
+| score | -0.04 | 171 |
+| Note pointe | -0.05 | 171 |
+| punkte_clip | -0.08 | 171 |
+| chat_factor | -0.09 | 171 |
+| Note verstaendlich | -0.09 | 171 |
+| clips | -0.10 | 171 |
+| punkte_chat | -0.11 | 171 |
+| punkte | -0.19 | 171 |
+| punkte_text | -0.20 | 171 |
 
 ## Ranking
 
