@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-29",
+ "kanal": "astreamer",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-29T19:00:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Jynxzi, Jynxzi, KaiCenat",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52253401392/1_jynxzi_stream_highlight",
+   "run_id": 52253401392,
+   "clip": "1_jynxzi_stream_highlight",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi spielt diesen Zug",
+   "clip_video_id": "Qu1rBkQosSE",
+   "score": 0.8848
+  },
+  {
+   "platz": 2,
+   "clip_id": "51914354126/2_jynxzi_stream_highlight",
+   "run_id": 51914354126,
+   "clip": "2_jynxzi_stream_highlight",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi rastet komplett aus",
+   "clip_video_id": "Hbt8r4M5DpA",
+   "score": 0.6978
+  },
+  {
+   "platz": 3,
+   "clip_id": "51749002799/1_kaicenat_stream_highlight",
+   "run_id": 51749002799,
+   "clip": "1_kaicenat_stream_highlight",
+   "streamer": "kaicenat",
+   "anzeigename": "KaiCenat",
+   "kurztitel": "KaiCenat drückt zu lange",
+   "clip_video_id": "TH7Lzjbhi5s",
+   "score": 0.6478
+  },
+  {
+   "platz": 4,
+   "clip_id": "52253447549/6_clix_finding_out_the_entire_trio_was_dru",
+   "run_id": 52253447549,
+   "clip": "6_clix_finding_out_the_entire_trio_was_dru",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix ganzes Trio betrunken",
+   "clip_video_id": "L5kinNtiWqk",
+   "score": 0.5804
+  },
+  {
+   "platz": 5,
+   "clip_id": "51535927471/6_clix_insane_clutch_in_fortnite_chaos",
+   "run_id": 51535927471,
+   "clip": "6_clix_insane_clutch_in_fortnite_chaos",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix überrascht seinen Gegner",
+   "clip_video_id": "16T78oJVI28",
+   "score": 0.5761
+  }
+ ],
+ "workflow_run": "52480754409"
+}
