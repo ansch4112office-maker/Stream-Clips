@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-29T22:14:26+00:00",
+ "video_id": "m6onj6zJOsU",
  "clip_id": "52480464218/1_bastighg_unglaublicher_drop_im_nether",
  "streamer": "bastighg",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-30T13:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-29",
- "youtube_id": null,
+ "youtube_id": "m6onj6zJOsU",
  "run_id": 52480464218,
  "clip": "1_bastighg_unglaublicher_drop_im_nether",
  "vod_id": "v2971462556",
