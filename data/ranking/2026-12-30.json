@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-30",
+ "kanal": "haupt",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-30T19:00:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: BastiGHG, Zarbex, Rohat",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52480464218/1_bastighg_unglaublicher_drop_im_nether",
+   "run_id": 52480464218,
+   "clip": "1_bastighg_unglaublicher_drop_im_nether",
+   "streamer": "bastighg",
+   "anzeigename": "BastiGHG",
+   "kurztitel": "BastiGHG: Verrückter Nether-Drop",
+   "clip_video_id": "m6onj6zJOsU",
+   "score": 0.7889
+  },
+  {
+   "platz": 2,
+   "clip_id": "52480416886/1_zarbex_zuschauer_highlight",
+   "run_id": 52480416886,
+   "clip": "1_zarbex_zuschauer_highlight",
+   "streamer": "zarbex",
+   "anzeigename": "Zarbex",
+   "kurztitel": "Zarbex: Fassungslos am Esstisch",
+   "clip_video_id": "lKOZekCzPHU",
+   "score": 0.7778
+  },
+  {
+   "platz": 3,
+   "clip_id": "52073346232/1_rohat_zuschauer_highlight",
+   "run_id": 52073346232,
+   "clip": "1_rohat_zuschauer_highlight",
+   "streamer": "xrohat",
+   "anzeigename": "Rohat",
+   "kurztitel": "Rohat: Türsteher-Gespräch am Matrix",
+   "clip_video_id": "nmXWRcSc0nI",
+   "score": 0.7028
+  },
+  {
+   "platz": 4,
+   "clip_id": "52480407659/2_papaplatte_zuschauer_highlight",
+   "run_id": 52480407659,
+   "clip": "2_papaplatte_zuschauer_highlight",
+   "streamer": "papaplatte",
+   "anzeigename": "Papaplatte",
+   "kurztitel": "Papaplatte: Wurf-Aktion eskaliert",
+   "clip_video_id": "3crXXMjgU-c",
+   "score": 0.6333
+  },
+  {
+   "platz": 5,
+   "clip_id": "52480416886/6_zarbex_ueberraschende_sponsoring_beichte",
+   "run_id": 52480416886,
+   "clip": "6_zarbex_ueberraschende_sponsoring_beichte",
+   "streamer": "zarbex",
+   "anzeigename": "Zarbex",
+   "kurztitel": "Zarbex: Überraschende Sponsoring-Beichte",
+   "clip_video_id": "S-igXhaduO4",
+   "score": 0.5889
+  }
+ ],
+ "workflow_run": "52707046900"
+}
