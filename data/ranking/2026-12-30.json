@@ -1,7 +1,7 @@
 {
  "datum": "2026-12-30",
  "kanal": "haupt",
- "status": "laeuft",
+ "status": "fertig",
  "kind": "ranking",
  "variante": "ranking-top5",
  "publish_at": "2026-12-30T19:00:00Z",
@@ -63,5 +63,7 @@
    "score": 0.5889
   }
  ],
- "workflow_run": "52707046900"
+ "workflow_run": "52707046900",
+ "video_id": "ErVaQh123zU",
+ "uploaded_at": "2026-12-30T07:57:02+00:00"
 }
