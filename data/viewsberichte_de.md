@@ -1,14 +1,14 @@
 # Views-Auswertung DE (Deutsche Streamer) vom 2026-12-30
 
-173 Videos ausgewertet, 21 sind juenger als 72 h und fehlen noch.
+173 Videos ausgewertet, 25 sind juenger als 72 h und fehlen noch.
 72 Kanal-Videos ohne Eintrag in data/uploads.jsonl, data/ranking.jsonl oder data/longform.jsonl sind nicht gezaehlt.
 
 Median: 5 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
 
 ## Beste Videos
 
+- 287 Views, 0 Likes: [BastiGHG: Verwirrter Spieler beim GHG Community Chess Cup](https://youtu.be/MQohjgtS8wo) (bastighg)
 - 286 Views, 1 Likes: [Dimeax: Unerwarteter Sieg im Schach](https://youtu.be/9j1lcsAc2vo) (dimeax)
-- 286 Views, 0 Likes: [BastiGHG: Verwirrter Spieler beim GHG Community Chess Cup](https://youtu.be/MQohjgtS8wo) (bastighg)
 - 125 Views, 1 Likes: [Rewinside: Absolutes Chaos um Sindy und Ugur](https://youtu.be/HJW86x5k_40) (rewinside)
 - 123 Views, 1 Likes: [Hugo: Völlige Panik auf der Attraktion beim XMAS Event](https://youtu.be/tMEi99FnYBc) (letshugotv)
 - 104 Views, 0 Likes: [Dimeax: Lustiges Streitgespräch mit BastiGHG über Schach](https://youtu.be/cc9oNfibSK0) (dimeax)

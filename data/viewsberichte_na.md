@@ -1,6 +1,6 @@
 # Views-Auswertung NA (A-Streamer) vom 2026-12-30
 
-36 Videos ausgewertet, 18 sind juenger als 72 h und fehlen noch.
+36 Videos ausgewertet, 22 sind juenger als 72 h und fehlen noch.
 **Unter 50 Videos: nur ein erster Eindruck, noch nichts an der Gewichtung aendern.**
 
 Median: 22 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.

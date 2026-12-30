@@ -1,6 +1,6 @@
 # Views-Auswertung ALLE (alle Kanaele) vom 2026-12-30
 
-209 Videos ausgewertet, 39 sind juenger als 72 h und fehlen noch.
+209 Videos ausgewertet, 47 sind juenger als 72 h und fehlen noch.
 72 Kanal-Videos ohne Eintrag in data/uploads.jsonl, data/ranking.jsonl oder data/longform.jsonl sind nicht gezaehlt.
 
 Median: 6 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
@@ -16,7 +16,7 @@ Median: 6 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 - 884 Views, 1 Likes: [KaiCenat: Epic Basketball Fail](https://youtu.be/HUqO4ZFTmwM) (kaicenat)
 - 659 Views, 5 Likes: [caseoh_: Loses his mind and screams over a sudden game crash](https://youtu.be/HdG0g4SPLsE) (caseoh_)
 - 370 Views, 2 Likes: [xQc: Argues With AI Over Saving Robots](https://youtu.be/A8M6qAtutn4) (xqc)
-- 286 Views, 1 Likes: [Dimeax: Unerwarteter Sieg im Schach](https://youtu.be/9j1lcsAc2vo) (dimeax)
+- 287 Views, 0 Likes: [BastiGHG: Verwirrter Spieler beim GHG Community Chess Cup](https://youtu.be/MQohjgtS8wo) (bastighg)
 
 ## Schwaechste Videos
 
@@ -82,7 +82,7 @@ Median: 6 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| loop | 8 | 40 | 2.30 |
+| loop | 8 | 40 | 2.34 |
 | kein | 38 | 26 | 1.00 |
 | klassisch | 40 | 18 | 1.00 |
 | unbekannt (alt) | 123 | 3 | 1.00 |
@@ -110,7 +110,7 @@ Median: 6 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| v4-loop-ohne-schnitt | 8 | 40 | 2.30 |
+| v4-loop-ohne-schnitt | 8 | 40 | 2.34 |
 | v4-ohne-intro-ohne-schnitt | 38 | 26 | 1.00 |
 | v4-klassisch-ohne-schnitt | 40 | 18 | 1.00 |
 | v3-intro | 15 | 8 | 1.00 |
