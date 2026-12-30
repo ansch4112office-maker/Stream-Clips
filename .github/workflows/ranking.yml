@@ -1,13 +1,13 @@
 name: Ranking
 
 # Baut einmal pro Tag das Ranking-Short "Top 5" aus den besten Clips der letzten
-# 4 Tage und laedt es auf dem eigenen 20-Uhr-Slot (Europe/Berlin) hoch: erst auf YouTube, danach
-# auf TikTok (Zernio), mit demselben 20-Uhr-Slot und dem TikTok-Konto des Kanals. Normale Clips
+# 4 Tage und laedt es auf dem eigenen 20:03-Slot (Europe/Berlin) hoch: erst auf YouTube, danach
+# auf TikTok (Zernio), mit demselben 20:03-Slot und dem TikTok-Konto des Kanals. Normale Clips
 # gehen ueber veroeffentlichen.yml (hoechstens 9 pro Tag); das Ranking ist der 10. Upload.
 #
 # Der Lauf startet frueh am Tag, zeitgleich mit daily.yml, und plant die Veroeffentlichung fuer
-# 20 Uhr. GitHub loest geplante Laeufe oft viele Stunden spaeter oder gar nicht aus; ein Lauf
-# vor 19:40 Uhr Berlin (20 Uhr minus 20 Minuten Vorlauf) ist Pflicht, sonst gibt ranking.py auf.
+# 20:03 Uhr. GitHub loest geplante Laeufe oft viele Stunden spaeter oder gar nicht aus; ein Lauf
+# vor 19:43 Uhr Berlin (20:03 Uhr minus 20 Minuten Vorlauf) ist Pflicht, sonst gibt ranking.py auf.
 # Die Backup-Zeiten holen einen verpassten Lauf nach. Doppelte Laeufe sind unkritisch, weil
 # ranking.py einen Stand in data/ranking/ oder data/ranking.jsonl fuer denselben Tag ueberspringt
 # und die Concurrency-Gruppe "ranking" parallele Laeufe verhindert.
@@ -55,7 +55,7 @@ env:
   YT2_CLIENT_ID: ${{ secrets.YT2_CLIENT_ID }}
   YT2_CLIENT_SECRET: ${{ secrets.YT2_CLIENT_SECRET }}
   YT2_REFRESH_TOKEN: ${{ secrets.YT2_REFRESH_TOKEN }}
-  # TikTok (Zernio) fuer beide Kanaele: eigenes Konto je Kanal, derselbe 20-Uhr-Slot.
+  # TikTok (Zernio) fuer beide Kanaele: eigenes Konto je Kanal, derselbe 20:03-Slot.
   # TIKTOK_AKTIV=false schaltet den TikTok-Upload ab; ohne ZERNIO_API_KEY wird er uebersprungen.
   ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
   TIKTOK_AKTIV: ${{ vars.TIKTOK_AKTIV || 'true' }}

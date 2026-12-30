@@ -296,20 +296,20 @@ class DesignTests(unittest.TestCase):
         self.assertGreaterEqual(groesse, 28)
         self.assertLessEqual(ranking._text_breite(text_ass.replace("\\N", " "), groesse), 894)
 
-    def test_slot_20_uhr_berlin(self):
+    def test_slot_2003_uhr_berlin(self):
         jetzt = datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc)  # 11:00 Berlin
         slot = stand.parse_iso(ranking.ranking_slot(jetzt)).astimezone(stand.BERLIN)
-        self.assertEqual((slot.date().isoformat(), slot.hour, slot.minute), ("2026-12-19", 20, 0))
+        self.assertEqual((slot.date().isoformat(), slot.hour, slot.minute), ("2026-12-19", 20, 3))
         spaet = datetime(2026, 12, 19, 19, 55, tzinfo=timezone.utc)  # 20:55 Berlin
         slot2 = stand.parse_iso(ranking.ranking_slot(spaet)).astimezone(stand.BERLIN)
-        self.assertEqual((slot2.date().isoformat(), slot2.hour), ("2026-12-20", 20))
+        self.assertEqual((slot2.date().isoformat(), slot2.hour, slot2.minute), ("2026-12-20", 20, 3))
 
 
 class TimingTests(unittest.TestCase):
-    def test_frist_ist_20_minuten_vor_20_uhr(self):
+    def test_frist_ist_20_minuten_vor_2003_uhr(self):
         jetzt = datetime(2026, 12, 19, 17, 17, tzinfo=timezone.utc)
         frist = ranking.slot_frist(jetzt).astimezone(stand.BERLIN)
-        self.assertEqual((frist.date().isoformat(), frist.hour, frist.minute), ("2026-12-19", 19, 40))
+        self.assertEqual((frist.date().isoformat(), frist.hour, frist.minute), ("2026-12-19", 19, 43))
 
     def test_wartet_auf_veroeffentlichen_bis_fertig(self):
         start = datetime(2026, 12, 19, 17, 17, tzinfo=timezone.utc)
@@ -743,7 +743,7 @@ class AblaufTests(unittest.TestCase):
                 return True
 
             tt = mock.Mock(return_value=("hochgeladen", "TT-1", ""))
-            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}, clear=False), \
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k", "TIKTOK_MAX_PRO_TAG": "0"}, clear=False), \
                     mock.patch.object(ranking.stand, "testlauf", lambda: False), \
                     mock.patch.object(ranking.stand, "commit_push", fake_push), \
                     mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
@@ -792,7 +792,7 @@ class AblaufTests(unittest.TestCase):
             stand.write_json(pfad, {"datum": "2026-12-22", "status": "fertig",
                                     "video_id": "YT1"})
             tt = mock.Mock(return_value=("auth", None, "ZERNIO_API_KEY fehlt"))
-            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}, clear=False), \
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k", "TIKTOK_MAX_PRO_TAG": "0"}, clear=False), \
                     mock.patch.object(ranking.stand, "testlauf", lambda: False), \
                     mock.patch.object(ranking.stand, "commit_push", lambda *a, **k: True), \
                     mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
@@ -820,6 +820,24 @@ class AblaufTests(unittest.TestCase):
                                                  "2026-12-22T19:00:00Z", "haupt")
             self.assertEqual(tr["tiktok_status"], "uebersprungen")
             self.assertFalse(tt.called)
+            self.assertNotIn("tiktok_status", stand.read_json(pfad, {}))
+
+    def test_tiktok_ist_fuer_die_besten_clips_reserviert(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = os.path.join(tmp, "2026-12-22.json")
+            datei = os.path.join(tmp, "ranking.mp4")
+            with open(datei, "wb") as f:
+                f.write(b"video")
+            stand.write_json(pfad, {"datum": "2026-12-22", "status": "fertig", "video_id": "YT1"})
+            tt = mock.Mock()
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}, clear=True), \
+                    mock.patch.object(ranking.stand, "testlauf", lambda: False), \
+                    mock.patch.object(ranking.daily_publish, "tiktok_upload", tt):
+                tr = ranking.tiktok_nach_youtube(pfad, {}, datei, "Top 5 Clips",
+                                                 "2026-12-22T19:00:00Z", "haupt")
+            self.assertEqual(tr["tiktok_status"], "uebersprungen")
+            self.assertFalse(tt.called)
+            self.assertIn("reserviert", tr["grund"])
             self.assertNotIn("tiktok_status", stand.read_json(pfad, {}))
 
     def test_youtube_upload_nutzt_fertige_ranking_texte(self):

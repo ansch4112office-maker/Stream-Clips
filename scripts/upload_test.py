@@ -70,7 +70,10 @@ def main(argv=None):
         env_name = kanaele.tiktok_env_name(kanal)
         account_id = kanaele.tiktok_account_id(kanal)
         print(f"\nTikTok: Account-Variable {env_name or '(keine)'}")
-        if not tiktok.aktiv():
+        tpause = stand.pause_grund(None) or stand.tiktok_pause_grund(None)
+        if tpause:
+            print("  uebersprungen:", tpause)
+        elif not tiktok.aktiv():
             print("  uebersprungen: TIKTOK_AKTIV ist aus")
         elif not os.environ.get("ZERNIO_API_KEY", "").strip():
             print("  FEHLER: ZERNIO_API_KEY fehlt")

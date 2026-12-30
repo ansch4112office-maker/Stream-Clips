@@ -20,6 +20,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+from datetime import date, datetime
 
 import stand
 
@@ -32,6 +33,14 @@ VERSUCHE_VOR_POST = 2  # presign/PUT duerfen wiederholt werden, POST /v1/posts n
 TIKTOK_CAPTION_MAX = 2200  # Zeichen, Videocaption laut docs.zernio.com/platforms/tiktok
 TIKTOK_VIDEO_MAX_BYTES = 4 * 1024 * 1024 * 1024  # 4 GB laut derselben Seite
 TIKTOK_FESTE_HASHTAGS = ("#Clip", "#Twitch")
+# Hoechstens so viele TikTok-Posts pro Kanal und Tag (Europe/Berlin). Ueber TIKTOK_MAX_PRO_TAG
+# aenderbar; 0 schaltet die TikTok-Posts der Clips ab (wie TIKTOK_AKTIV=false).
+TIKTOK_MAX_PRO_TAG_STANDARD = 2
+# Feste TikTok-Uhrzeiten (Europe/Berlin, HH:MM) fuer die TikTok-Posts eines Tages, in Reihenfolge:
+# der 1. TikTok-Clip des Tages geht um die 1. Uhrzeit raus, der 2. um die 2. usw. Ueber
+# TIKTOK_ZEITEN aenderbar (kommagetrennt). Ist die Liste kuerzer als die Zahl der TikTok-Clips,
+# gilt fuer die uebrigen Clips die YouTube-Slot-Zeit (bisheriges Verhalten).
+TIKTOK_ZEITEN_STANDARD = "14:07,18:37"
 
 # Werte, die die Zernio-Doku fuer privacy_level auf TikTok nennt.
 PRIVACY_LEVELS = {
@@ -66,6 +75,87 @@ def aktiv():
     """False, wenn TIKTOK_AKTIV ausdruecklich aus ist (Standard: an)."""
     wert = os.environ.get("TIKTOK_AKTIV", "true").strip().lower()
     return wert not in ("false", "0", "no", "nein", "aus")
+
+
+def _uhrzeiten_lesen(text):
+    """Liste (Stunde, Minute) aus kommagetrenntem "HH:MM"; unbrauchbare Werte fallen mit Warnung weg."""
+    out = []
+    for teil in str(text or "").split(","):
+        s = teil.strip()
+        if not s:
+            continue
+        stunde_s, _, minute_s = s.partition(":")
+        try:
+            stunde, minute = int(stunde_s), int(minute_s)
+        except ValueError:
+            stunde, minute = -1, -1
+        if not (0 <= stunde <= 23 and 0 <= minute <= 59):
+            print(f"WARNUNG: TIKTOK_ZEITEN-Wert {s!r} ist keine Uhrzeit HH:MM, wird ignoriert.")
+            continue
+        if (stunde, minute) not in out:
+            out.append((stunde, minute))
+    return out
+
+
+def tiktok_zeiten():
+    """Feste TikTok-Uhrzeiten (Europe/Berlin) als Liste (Stunde, Minute), in Reihenfolge.
+
+    Aus TIKTOK_ZEITEN (Standard "14:07,18:37"). Unbrauchbare Werte fallen mit Warnung weg;
+    bleibt nichts uebrig, gilt der Standard.
+    """
+    roh = os.environ.get("TIKTOK_ZEITEN")
+    if roh is None:  # nicht gesetzt: Standard
+        return _uhrzeiten_lesen(TIKTOK_ZEITEN_STANDARD)
+    zeiten = _uhrzeiten_lesen(roh)
+    if not zeiten:
+        return _uhrzeiten_lesen(TIKTOK_ZEITEN_STANDARD)
+    return zeiten
+
+
+def zeiten_text():
+    """Die TikTok-Uhrzeiten als Text "14:07, 18:37" fuer Log und Zusammenfassung."""
+    return ", ".join(f"{h:02d}:{m:02d}" for h, m in tiktok_zeiten())
+
+
+def tiktok_zeit_fuer(tag_wert, index):
+    """UTC-ISO-Zeit der index-ten TikTok-Uhrzeit (0 = erste) am Tag (YYYY-MM-DD, Berlin).
+
+    Gibt "" zurueck, wenn es fuer den Index keine feste Uhrzeit gibt oder der Tag unbrauchbar
+    ist. Dann gilt die Slot-Zeit des Clips (bisheriges Verhalten).
+    """
+    try:
+        index = int(index)
+    except (TypeError, ValueError):
+        return ""
+    zeiten = tiktok_zeiten()
+    if index < 0 or index >= len(zeiten):
+        return ""
+    try:
+        tag_datum = date.fromisoformat(str(tag_wert or ""))
+    except ValueError:
+        return ""
+    stunde, minute = zeiten[index]
+    zeit = datetime(tag_datum.year, tag_datum.month, tag_datum.day, stunde, minute,
+                    tzinfo=stand.BERLIN)
+    return stand.iso_utc(zeit)
+
+
+def max_pro_tag():
+    """Hoechstens so viele TikTok-Posts pro Kanal und Tag (Europe/Berlin).
+
+    Wert aus TIKTOK_MAX_PRO_TAG, Standard 2. Unbrauchbare Werte (keine ganze Zahl, kleiner
+    als 0) bekommen den Standard mit einer Warnung, damit nie etwas Grosses rausgeht.
+    """
+    roh = os.environ.get("TIKTOK_MAX_PRO_TAG", str(TIKTOK_MAX_PRO_TAG_STANDARD)).strip()
+    try:
+        wert = int(roh)
+    except ValueError:
+        wert = -1
+    if wert < 0:
+        print(f"WARNUNG: TIKTOK_MAX_PRO_TAG-Wert {roh!r} ist keine ganze Zahl ab 0, "
+              f"nehme {TIKTOK_MAX_PRO_TAG_STANDARD}.")
+        return TIKTOK_MAX_PRO_TAG_STANDARD
+    return wert
 
 
 def privacy_level():
@@ -322,11 +412,15 @@ def upload(datei, titel, streamer="", spiel="", geplant="", account_id="", accou
     geplant ist die Slot-Zeit (UTC) oder leer fuer sofortiges Veroeffentlichen.
     account_id ist die TikTok-Account-ID des Kanals (aus kanaele.py), sonst "": dann gilt die
     bisherige Auswahl (ein Account, oder ZERNIO_TIKTOK_ACCOUNT_ID bei mehreren).
-    "pause" heisst Upload-Pause (data/upload_pause.txt) an heute oder am geplanten Tag.
+    "pause" heisst Upload-Pause (data/upload_pause.txt) oder TikTok-Pause (data/tiktok_pause.txt)
+    an heute oder am geplanten Tag.
     """
     pause = stand.pause_grund(None) or stand.pause_grund(geplant)
     if pause:
         return "pause", None, pause
+    tpause = stand.tiktok_pause_grund(None) or stand.tiktok_pause_grund(geplant)
+    if tpause:
+        return "pause", None, tpause
     key = os.environ.get("ZERNIO_API_KEY", "").strip()
     if not key:
         return "auth", None, "ZERNIO_API_KEY fehlt"

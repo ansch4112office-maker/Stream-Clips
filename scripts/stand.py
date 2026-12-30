@@ -50,6 +50,9 @@ UPLOAD_LIMIT_STUNDEN = 1
 # Zeilen mit # sind Kommentare. An diesen Tagen wird nichts ausgewaehlt, gerendert oder
 # hochgeladen (auch kein Ranking/Longform/TikTok) und kein Upload auf den Tag gelegt.
 PAUSE_DATEI = "data/upload_pause.txt"
+# TikTok-Pause: dieselbe Form wie PAUSE_DATEI, sperrt aber nur TikTok. YouTube (mit Ranking
+# und Longform) laeuft an diesen Tagen normal weiter. Fuer einen sauberen TikTok-Test.
+TIKTOK_PAUSE_DATEI = "data/tiktok_pause.txt"
 
 # Reihenfolge der Felder in data/uploads.jsonl (wie bisher, damit die Datei kompatibel bleibt).
 # Neue Felder kommen hinten dazu: publish_at = geplante Veroeffentlichung (UTC) oder leer,
@@ -297,15 +300,15 @@ def upload_limit_setzen(grund, kanal=None):
 
 # ---------- Upload-Pause: Tage ohne jeden Upload in data/upload_pause.txt ----------
 
-def pause_tage():
-    """Menge der Pausentage (YYYY-MM-DD, Europe/Berlin) aus data/upload_pause.txt.
+def _pausentage(pfad):
+    """Menge der Pausentage (YYYY-MM-DD, Europe/Berlin) aus einer Pausen-Datei.
 
     Ein Datum pro Zeile; alles ab # ist Kommentar. Fehlt die Datei oder steht nur Kommentar
     drin, ist die Menge leer (keine Pause).
     """
     tage = set()
     try:
-        with open(PAUSE_DATEI, encoding="utf-8") as f:
+        with open(pfad, encoding="utf-8") as f:
             for zeile in f:
                 s = zeile.split("#", 1)[0].strip()
                 if len(s) == 10 and s[4] == "-" and s[7] == "-" and s.replace("-", "").isdigit():
@@ -315,8 +318,18 @@ def pause_tage():
     return tage
 
 
-def pause_grund(datum=None, jetzt=None):
-    """Text, wenn an dem Tag (Europe/Berlin) kein Upload sein darf, sonst "".
+def pause_tage():
+    """Menge der Pausentage (YYYY-MM-DD, Europe/Berlin) aus data/upload_pause.txt."""
+    return _pausentage(PAUSE_DATEI)
+
+
+def tiktok_pause_tage():
+    """Menge der TikTok-Pausentage (YYYY-MM-DD, Europe/Berlin) aus data/tiktok_pause.txt."""
+    return _pausentage(TIKTOK_PAUSE_DATEI)
+
+
+def _tag_oder_heute(datum=None, jetzt=None):
+    """Tag (YYYY-MM-DD, Europe/Berlin) fuer die Pausen-Pruefung; None, wenn datum unbrauchbar ist.
 
     datum darf ein reines Datum (YYYY-MM-DD) oder ein ISO-Zeitstempel sein; fehlt es, gilt
     der heutige Tag in Europe/Berlin. So sperrt derselbe Pausentag auch geplante Slots
@@ -324,13 +337,34 @@ def pause_grund(datum=None, jetzt=None):
     """
     if datum is None:
         jetzt = jetzt or datetime.now(timezone.utc)
-        tag_wert = jetzt.astimezone(BERLIN).date().isoformat()
-    else:
-        tag_wert = tag(datum)
-        if not tag_wert:
-            return ""
+        return jetzt.astimezone(BERLIN).date().isoformat()
+    return tag(datum) or None
+
+
+def pause_grund(datum=None, jetzt=None):
+    """Text, wenn an dem Tag (Europe/Berlin) kein Upload sein darf, sonst "".
+
+    Gilt fuer alles: YouTube, Ranking, Longform und TikTok (data/upload_pause.txt).
+    """
+    tag_wert = _tag_oder_heute(datum, jetzt)
+    if not tag_wert:
+        return ""
     if tag_wert in pause_tage():
         return f"Upload-Pause am {tag_wert} (data/upload_pause.txt)"
+    return ""
+
+
+def tiktok_pause_grund(datum=None, jetzt=None):
+    """Text, wenn an dem Tag (Europe/Berlin) nur TikTok pausiert, sonst "".
+
+    Liest data/tiktok_pause.txt (gleiche Form wie data/upload_pause.txt). YouTube, Ranking
+    und Longform laufen an diesen Tagen normal weiter.
+    """
+    tag_wert = _tag_oder_heute(datum, jetzt)
+    if not tag_wert:
+        return ""
+    if tag_wert in tiktok_pause_tage():
+        return f"TikTok-Pause am {tag_wert} (data/tiktok_pause.txt)"
     return ""
 
 

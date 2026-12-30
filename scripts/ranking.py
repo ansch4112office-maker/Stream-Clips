@@ -3,13 +3,13 @@
 Aufruf: python scripts/ranking.py  (TESTLAUF=true: nur bauen und Vorschaubilder erzeugen)
 
 Der Workflow startet frueh am Tag (zeitgleich mit daily.yml) und plant die Veroeffentlichung
-fuer den 20-Uhr-Slot am selben Tag.
+fuer den 20:03-Slot am selben Tag.
 
 Ablauf:
   1. Warten: Vor der Auswahl wartet der Job hoechstens 30 Minuten und bis 20 Minuten vor dem
-     20-Uhr-Slot darauf, dass laufende veroeffentlichen-Laeufe fertig sind. Erst danach wird der
+     20:03-Slot darauf, dass laufende veroeffentlichen-Laeufe fertig sind. Erst danach wird der
      neueste Stand geholt, damit die Hauptteil-Artefakte da sind. Spaetestens 20 Minuten vor dem
-     20-Uhr-Slot bricht der Lauf ab (heute kein Ranking).
+     20:03-Slot bricht der Lauf ab (heute kein Ranking).
   2. Kandidaten: fertige Uploads der letzten 4 Tage mit peak_start, gesichertem Hauptteil-Artefakt
      und noch nicht in data/ranking.jsonl (oder data/ranking/*.json) verwendet. Aeltere Clips ohne
      peak_start werden ausgelassen, nichts wird geraten.
@@ -22,9 +22,9 @@ Ablauf:
      (0,15 s Einblenden) und bleibt. Clip-Box 720x864 an x=180, y=700 mit eigenem Rahmen; die
      Untertitel stecken schon im 1000x1200-Box-Video. Nur dieses Format ist als Hauptteil gueltig.
   6. Upload ueber daily_publish.youtube_upload (gleiche Quota-, Token- und Slot-Logik), eigener Slot
-     um 20 Uhr Europe/Berlin. Danach geht dasselbe Video zusaetzlich auf TikTok (Zernio) mit
-     demselben 20-Uhr-Slot und dem TikTok-Konto des Kanals, wie bei normalen Clips. Daten in
-     data/ranking.jsonl, TikTok-Status in der Statusdatei. Zusaetzlich zwei Vorschaubilder (PNG).
+     um 20:03 Europe/Berlin. Auf TikTok geht es nur, solange TIKTOK_MAX_PRO_TAG 0 ist; sonst
+     sind die TikTok-Plaetze des Tages fuer die besten Clips reserviert (siehe tiktok_nach_youtube).
+     Daten in data/ranking.jsonl, TikTok-Status in der Statusdatei. Zusaetzlich zwei Vorschaubilder (PNG).
 
 Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN (bzw. die Variablennamen des
 Kanals aus kanaele.json), ZERNIO_API_KEY, ZERNIO_TIKTOK_ACCOUNT_ID(_2), GH_TOKEN (Artefakte holen),
@@ -77,9 +77,10 @@ RANKING_MAX_S = 11.0          # so lang darf jeder Clip hoechstens sein
 RANKING_GESAMT_MAX_S = 60.0   # Gesamtlaenge hoechstens so lang
 
 # ---------- Upload ----------
-RANKING_SLOT_STUNDE = 20      # eigener Slot um 20 Uhr Europe/Berlin
+RANKING_SLOT_STUNDE = 20      # eigener Slot um 20:03 Europe/Berlin (letzter Upload des Tages)
+RANKING_SLOT_MINUTE = 3
 RANKING_WARTE_MAX_MIN = 30    # so lange hoechstens auf laufende veroeffentlichen-Laeufe warten
-RANKING_SLOT_VORLAUF_MIN = 20 # so viele Minuten vor dem 20-Uhr-Slot muss das Warten enden
+RANKING_SLOT_VORLAUF_MIN = 20 # so viele Minuten vor dem 20:03-Slot muss das Warten enden
 RANKING_WARTE_POLL_S = 15     # Abfrageabstand beim Warten in Sekunden
 RANKING_KIND = "ranking"
 RANKING_VARIANTE = "ranking-top5"
@@ -556,10 +557,11 @@ def ranking_beschreibung(clips, hashtags):
 
 
 def slot_frist(jetzt=None):
-    """Spaetester Zeitpunkt fuer Warten und Auswahl, damit der Upload vor 20 Uhr passiert."""
+    """Spaetester Zeitpunkt fuer Warten und Auswahl, damit der Upload vor 20:03 passiert."""
     jetzt = jetzt or datetime.now(timezone.utc)
     tag = jetzt.astimezone(stand.BERLIN).date()
-    slot = datetime(tag.year, tag.month, tag.day, RANKING_SLOT_STUNDE, 0, tzinfo=stand.BERLIN)
+    slot = datetime(tag.year, tag.month, tag.day, RANKING_SLOT_STUNDE, RANKING_SLOT_MINUTE,
+                    tzinfo=stand.BERLIN)
     return slot - timedelta(minutes=RANKING_SLOT_VORLAUF_MIN)
 
 
@@ -630,12 +632,13 @@ def heute_belegt(jetzt=None, kanal=None):
 
 
 def ranking_slot(jetzt=None):
-    """Naechster 20-Uhr-Slot (Europe/Berlin) als UTC-ISO-Text (mindestens 10 Minuten voraus)."""
+    """Naechster 20:03-Slot (Europe/Berlin) als UTC-ISO-Text (mindestens 10 Minuten voraus)."""
     jetzt = jetzt or datetime.now(timezone.utc)
     tag = jetzt.astimezone(stand.BERLIN).date()
     for i in range(0, 4):
         d = tag + timedelta(days=i)
-        zeit = datetime(d.year, d.month, d.day, RANKING_SLOT_STUNDE, 0, tzinfo=stand.BERLIN)
+        zeit = datetime(d.year, d.month, d.day, RANKING_SLOT_STUNDE, RANKING_SLOT_MINUTE,
+                        tzinfo=stand.BERLIN)
         if zeit - jetzt >= timedelta(minutes=daily_publish.PUBLISH_VORLAUF_MIN):
             return stand.iso_utc(zeit)
     return stand.iso_utc(datetime(tag.year, tag.month, tag.day, 0, 0, tzinfo=stand.BERLIN)
@@ -1014,9 +1017,12 @@ def _summary(text):
 def tiktok_nach_youtube(rank_pfad, zustand, datei, titel, slot, kanal, datum=""):
     """TikTok-Schritt direkt nach dem erfolgreichen YouTube-Upload des Rankings.
 
-    Plant dasselbe Video auf demselben 20-Uhr-Slot auf dem TikTok-Konto des Kanals. Schreibt vor
+    Plant dasselbe Video auf demselben 20:03-Slot auf dem TikTok-Konto des Kanals.     Schreibt vor
     dem Post "tiktok_status": "laeuft" in die Statusdatei und pusht sie; klappt der Push nicht,
     wird nicht gepostet. Steht schon "laeuft" oder "fertig" drin, wird nie erneut gepostet.
+    Solange TIKTOK_MAX_PRO_TAG groesser als 0 ist (Standard 2), wird das Ranking-Short nicht auf
+    TikTok gepostet: die TikTok-Plaetze des Tages gehoeren den besten Clips. Mit
+    TIKTOK_MAX_PRO_TAG=0 gilt wieder der bisherige Weg.
     Gibt ein dict mit tiktok_status, tiktok_id, grund und datei_geaendert zurueck. Der Aufrufer
     committet die geaenderte Statusdatei. Fehler hier aendern den YouTube-Status nie.
     """
@@ -1025,6 +1031,11 @@ def tiktok_nach_youtube(rank_pfad, zustand, datei, titel, slot, kanal, datum="")
     if stand.testlauf():
         print("wuerde zu TikTok hochladen (Testlauf)")
         out["grund"] = "Testlauf"
+        return out
+    tpause = stand.tiktok_pause_grund(None) or stand.tiktok_pause_grund(slot)
+    if tpause:
+        print("TikTok uebersprungen:", tpause)
+        out["grund"] = tpause
         return out
     if not tiktok.aktiv():
         print("TikTok uebersprungen: TIKTOK_AKTIV=false")
@@ -1046,6 +1057,15 @@ def tiktok_nach_youtube(rank_pfad, zustand, datei, titel, slot, kanal, datum="")
     if vorhanden:
         print(f"TikTok hat schon Status {vorhanden}, wird nicht erneut gepostet")
         out.update(tiktok_status=vorhanden, tiktok_id=d.get("tiktok_post_id"))
+        return out
+    if tiktok.max_pro_tag() > 0:
+        # Die TikTok-Plaetze des Tages gehoeren den besten Clips (TIKTOK_MAX_PRO_TAG). Das Ranking
+        # laeuft morgens, bevor die Clips ausgewaehlt sind, und wuerde sonst einen Clip-Platz
+        # belegen. Mit TIKTOK_MAX_PRO_TAG=0 (Clips aus) gilt wieder der bisherige Weg.
+        grund = ("TikTok ist fuer die besten Clips des Tages reserviert "
+                 f"(TIKTOK_MAX_PRO_TAG={tiktok.max_pro_tag()})")
+        print("TikTok uebersprungen:", grund)
+        out["grund"] = grund
         return out
 
     d["tiktok_status"] = "laeuft"
@@ -1121,8 +1141,8 @@ def main():
         jetzt = datetime.now(timezone.utc)
         deadline = min(jetzt + timedelta(minutes=RANKING_WARTE_MAX_MIN), slot_frist(jetzt))
         if jetzt >= deadline:
-            print("Zu spaet vor dem 20-Uhr-Slot, heute kein Ranking.")
-            _summary(f"## Ranking {datum}\n\nKein Ranking: zu spaet vor dem 20-Uhr-Slot.")
+            print("Zu spaet vor dem 20:03-Slot, heute kein Ranking.")
+            _summary(f"## Ranking {datum}\n\nKein Ranking: zu spaet vor dem 20:03-Slot.")
             return 0
         if not warte_auf_veroeffentlichen(deadline):
             print("veroeffentlichen-Laeufe nicht rechtzeitig fertig, heute kein Ranking.")
@@ -1243,7 +1263,7 @@ def main():
                                  f"Ranking hochgeladen: {datum} (YouTube {video_id})"):
             print("WARNUNG: Ranking-Status konnte nicht gepusht werden.")
         summ.append(f"- Hochgeladen: https://youtu.be/{video_id} (geplant {slot})")
-        # TikTok direkt nach erfolgreichem YouTube-Upload: gleiches Video, gleicher 20-Uhr-Slot,
+        # TikTok direkt nach erfolgreichem YouTube-Upload: gleiches Video, gleicher 20:03-Slot,
         # TikTok-Konto des Kanals. Fehler hier aendern den YouTube-Status nie.
         try:
             tr = tiktok_nach_youtube(rank_pfad, zustand, ausgabe, titel_voll, slot, kanal, datum)

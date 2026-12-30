@@ -13,6 +13,7 @@ import tempfile
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -140,6 +141,7 @@ class BaseTikTokTest(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {"ZERNIO_API_KEY": API_KEY}, clear=False)
         self.env.start()
         for name in ("TIKTOK_AKTIV", "TIKTOK_PRIVACY", "ZERNIO_TIKTOK_ACCOUNT_ID",
+                     "TIKTOK_MAX_PRO_TAG", "TIKTOK_ZEITEN", "SLOT_ZEITEN",
                      "TESTLAUF", "GITHUB_STEP_SUMMARY", "GITHUB_RUN_ID", "GRUPPE_NR"):
             os.environ.pop(name, None)
         with open("clip_final.mp4", "wb") as f:
@@ -740,6 +742,253 @@ class AbschlussTests(BaseTikTokTest):
         self.assertEqual(len(rows), 3)
         for row in rows:
             self.assertEqual(set(row.keys()), set(stand.ROW_FIELDS))
+
+
+class TageslimitTests(BaseTikTokTest):
+    def _tiktok_fertig(self, name, kanal="haupt", **extra):
+        pfad = os.path.join("data", "uploads", f"{name}.json")
+        d = {"status": "fertig", "video_id": "yt-" + name, "streamer": "demo",
+             "kanal": kanal, "tiktok_status": "fertig", "tiktok_post_id": "p-" + name,
+             "published_at": None, "publish_at": None, "uploaded_at": stand.iso_now()}
+        d.update(extra)
+        stand.write_json(pfad, d)
+        return pfad
+
+    def _cands(self, kanal="haupt", anzahl=4):
+        return [{"id": i, "run_id": 1, "clip": f"c{i}", "streamer": "s",
+                 "vod_id": "1", "vod_url": "", "kanal": kanal} for i in range(anzahl)]
+
+    def _flaggen(self, gruppen):
+        return {c["clip"]: c["tiktok"] for g in gruppen for c in g["clips"]}
+
+    def test_verteile_markiert_nur_die_besten_zwei_je_kanal(self):
+        cands = self._cands("haupt") + self._cands("astreamer")
+        for i, c in enumerate(cands):
+            c["id"], c["clip"] = i, f"k{i}"
+        ids = list(range(8))
+        zeiten = {i: "2026-12-31T13:00:00Z" for i in ids}
+        gruppen = daily_publish.verteile(ids, cands, zeiten)
+        flags = self._flaggen(gruppen)
+        self.assertEqual({k for k, v in flags.items() if v}, {"k0", "k1", "k4", "k5"})
+
+    def test_schon_zwei_gepostet_dann_kein_weiterer_fuer_den_kanal(self):
+        self._tiktok_fertig("a", publish_at="2026-12-31T13:00:00Z")
+        self._tiktok_fertig("b", publish_at="2026-12-31T13:01:00Z")
+        cands = self._cands("haupt", 3) + self._cands("astreamer", 2)
+        for i, c in enumerate(cands):
+            c["id"], c["clip"] = i, f"k{i}"
+        ids = list(range(5))
+        zeiten = {i: "2026-12-31T13:00:00Z" for i in ids}
+        flags = self._flaggen(daily_publish.verteile(ids, cands, zeiten))
+        self.assertEqual(flags, {"k0": False, "k1": False, "k2": False,
+                                  "k3": True, "k4": True})
+
+    def test_vorgemerkter_clip_belegt_platz(self):
+        stand.write_json(os.path.join("data", "uploads", "x.json"), {
+            "status": "fertig", "video_id": "yt-x", "kanal": "haupt",
+            "tiktok_geplant": True, "publish_at": None, "uploaded_at": stand.iso_now(),
+        })
+        self.assertEqual(daily_publish.tiktok_belegt_am_tag("haupt", stand.berlin_today()), 1)
+        self.assertEqual(daily_publish.tiktok_anzahl_am_tag("haupt", stand.berlin_today()), 0)
+
+    def test_nach_youtube_tageslimit_erreicht(self):
+        self._tiktok_fertig("a")
+        self._tiktok_fertig("b")
+        pfad = os.path.join("data", "uploads", "123_clip.json")
+        stand.write_json(pfad, {"status": "fertig", "video_id": "yt-1", "streamer": "demo",
+                                "title": "Titel", "publish_at": None, "run_id": 123,
+                                "clip": "clip", "kanal": "haupt"})
+        vorher = stand.read_json(pfad, {})
+        ausgabe = io.StringIO()
+        with mock.patch("urllib.request.urlopen",
+                        side_effect=AssertionError("kein HTTP")) as opener, \
+                mock.patch.object(stand, "commit_push",
+                                  side_effect=AssertionError("kein Commit")), \
+                redirect_stdout(ausgabe):
+            out = daily_publish.tiktok_nach_youtube(
+                pfad, "clip_final.mp4", "Titel", "demo", "", kanal="haupt"
+            )
+        self.assertEqual(out["tiktok_status"], "uebersprungen")
+        self.assertEqual(opener.call_count, 0)
+        self.assertIn("Tageslimit", out["grund"])
+        self.assertEqual(stand.read_json(pfad, {}), vorher)
+
+    def test_nach_youtube_nicht_gewaehlt(self):
+        pfad = os.path.join("data", "uploads", "123_clip.json")
+        stand.write_json(pfad, {"status": "fertig", "video_id": "yt-1", "streamer": "demo",
+                                "title": "Titel", "publish_at": None, "run_id": 123,
+                                "clip": "clip", "kanal": "haupt"})
+        vorher = stand.read_json(pfad, {})
+        with mock.patch("urllib.request.urlopen",
+                        side_effect=AssertionError("kein HTTP")) as opener, \
+                mock.patch.object(stand, "commit_push",
+                                  side_effect=AssertionError("kein Commit")):
+            out = daily_publish.tiktok_nach_youtube(
+                pfad, "clip_final.mp4", "Titel", "demo", "", kanal="haupt",
+                tiktok_gewaehlt=False,
+            )
+        self.assertEqual(out["tiktok_status"], "uebersprungen")
+        self.assertEqual(opener.call_count, 0)
+        self.assertIn("besten 2", out["grund"])
+        self.assertEqual(stand.read_json(pfad, {}), vorher)
+
+    def test_max_pro_tag(self):
+        os.environ.pop("TIKTOK_MAX_PRO_TAG", None)
+        self.assertEqual(tiktok.max_pro_tag(), 2)
+        os.environ["TIKTOK_MAX_PRO_TAG"] = "3"
+        self.assertEqual(tiktok.max_pro_tag(), 3)
+        os.environ["TIKTOK_MAX_PRO_TAG"] = "0"
+        self.assertEqual(tiktok.max_pro_tag(), 0)
+        os.environ["TIKTOK_MAX_PRO_TAG"] = "quatsch"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tiktok.max_pro_tag(), 2)
+
+
+class SlotZeitenTests(BaseTikTokTest):
+    def test_feste_uhrzeiten_der_reihe_nach(self):
+        with mock.patch.object(daily_publish, "SLOT_ZEITEN",
+                               "14:07,14:41,15:16,15:52,16:09,17:02,18:11,18:37,19:25"):
+            jetzt = datetime(2026, 12, 31, 0, 0, tzinfo=timezone.utc)
+            zeiten = daily_publish.slot_zeiten(9, jetzt=jetzt)
+        self.assertEqual(zeiten, [
+            "2026-12-31T13:07:00Z", "2026-12-31T13:41:00Z", "2026-12-31T14:16:00Z",
+            "2026-12-31T14:52:00Z", "2026-12-31T15:09:00Z", "2026-12-31T16:02:00Z",
+            "2026-12-31T17:11:00Z", "2026-12-31T17:37:00Z", "2026-12-31T18:25:00Z",
+        ])
+
+    def test_feste_uhrzeiten_ueberspringen_belegte(self):
+        stand.write_json(os.path.join("data", "uploads", "alt.json"), {
+            "status": "fertig", "video_id": "yt-alt", "kanal": "haupt",
+            "publish_at": "2026-12-31T13:07:00Z",
+        })
+        with mock.patch.object(daily_publish, "SLOT_ZEITEN", "14:07,14:41,15:16"):
+            jetzt = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
+            zeiten = daily_publish.slot_zeiten(3, jetzt=jetzt)
+        self.assertEqual(zeiten, [
+            "2026-12-31T13:41:00Z", "2026-12-31T14:16:00Z", "2027-01-01T13:07:00Z",
+        ])
+
+    def test_feste_uhrzeiten_mit_zu_kurzem_vorlauf(self):
+        with mock.patch.object(daily_publish, "SLOT_ZEITEN", "14:07,14:41"):
+            # 13:00 UTC = 14:00 Berlin: 14:07 ist nur 7 Minuten voraus, faellt weg.
+            jetzt = datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc)
+            zeiten = daily_publish.slot_zeiten(2, jetzt=jetzt)
+        self.assertEqual(zeiten, ["2026-12-31T13:41:00Z", "2027-01-01T13:07:00Z"])
+
+
+class TiktokZeitenTests(BaseTikTokTest):
+    def test_standard_zeiten(self):
+        self.assertEqual(tiktok.tiktok_zeiten(), [(14, 7), (18, 37)])
+        self.assertEqual(tiktok.tiktok_zeit_fuer("2026-12-31", 0), "2026-12-31T13:07:00Z")
+        self.assertEqual(tiktok.tiktok_zeit_fuer("2026-12-31", 1), "2026-12-31T17:37:00Z")
+        self.assertEqual(tiktok.tiktok_zeit_fuer("2026-12-31", 2), "")
+        self.assertEqual(tiktok.tiktok_zeit_fuer("", 0), "")
+
+    def test_eigene_zeiten_sommerzeit_und_fallback(self):
+        os.environ["TIKTOK_ZEITEN"] = "10:00,18:37"
+        self.assertEqual(tiktok.tiktok_zeit_fuer("2026-07-01", 0), "2026-07-01T08:00:00Z")
+        os.environ["TIKTOK_ZEITEN"] = "quatsch"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tiktok.tiktok_zeiten(), [(14, 7), (18, 37)])
+
+    def test_verteile_setzt_tiktok_zeiten(self):
+        cands = [{"id": i, "run_id": 1, "clip": f"c{i}", "streamer": "s",
+                  "vod_id": "1", "vod_url": "", "kanal": "haupt"} for i in range(3)]
+        zeiten = {i: "2026-12-31T13:07:00Z" for i in range(3)}
+        gruppen = daily_publish.verteile([0, 1, 2], cands, zeiten)
+        eintraege = {c["clip"]: c for g in gruppen for c in g["clips"]}
+        self.assertEqual(eintraege["c0"]["tiktok_zeit"], "2026-12-31T13:07:00Z")
+        self.assertEqual(eintraege["c1"]["tiktok_zeit"], "2026-12-31T17:37:00Z")
+        self.assertEqual(eintraege["c2"]["tiktok_zeit"], "")
+        self.assertFalse(eintraege["c2"]["tiktok"])
+
+    def test_tiktok_zeit_wird_als_termin_geplant(self):
+        pfad = os.path.join("data", "uploads", "123_clip.json")
+        stand.write_json(pfad, {"status": "fertig", "video_id": "yt-1", "streamer": "demo",
+                                "title": "Titel", "publish_at": "2030-06-01T12:00:00Z",
+                                "run_id": 123, "clip": "clip", "kanal": "haupt"})
+        fake = FakeZernio()
+        with mock.patch("urllib.request.urlopen", side_effect=fake), \
+                mock.patch.object(stand, "commit_push", return_value=True):
+            out = daily_publish.tiktok_nach_youtube(
+                pfad, "clip_final.mp4", "Titel", "demo", "2030-06-01T12:00:00Z",
+                kanal="haupt", tiktok_zeit="2030-06-01T16:37:00Z",
+            )
+        self.assertEqual(out["tiktok_status"], "fertig")
+        payload = fake.post_json()
+        self.assertEqual(payload["scheduledFor"], "2030-06-01T16:37:00Z")
+        self.assertEqual(payload["timezone"], "UTC")
+
+
+class PauseTests(BaseTikTokTest):
+    def _pause(self, pfad, tag):
+        os.makedirs(os.path.dirname(pfad), exist_ok=True)
+        with open(pfad, "w", encoding="utf-8") as f:
+            f.write(f"# Kommentar\n{tag}\n")
+
+    def test_tiktok_pause_heute_kein_http(self):
+        self._pause(os.path.join("data", "tiktok_pause.txt"), stand.berlin_today())
+        fake = FakeZernio()
+        with mock.patch("urllib.request.urlopen", side_effect=fake):
+            status, post_id, grund = tiktok.upload("clip_final.mp4", "Titel")
+        self.assertEqual(status, "pause")
+        self.assertIsNone(post_id)
+        self.assertIn("TikTok-Pause", grund)
+        self.assertEqual(fake.calls, [])
+
+    def test_tiktok_pause_gilt_fuer_den_geplanten_tag(self):
+        self._pause(os.path.join("data", "tiktok_pause.txt"), "2026-12-18")
+        fake = FakeZernio()
+        with mock.patch("urllib.request.urlopen", side_effect=fake):
+            status, _, grund = tiktok.upload(
+                "clip_final.mp4", "Titel", geplant="2026-12-18T13:00:00Z"
+            )
+        self.assertEqual(status, "pause")
+        self.assertIn("TikTok-Pause", grund)
+        self.assertEqual(fake.calls, [])
+        fake2 = FakeZernio()
+        with mock.patch("urllib.request.urlopen", side_effect=fake2):
+            status2, _, _ = tiktok.upload(
+                "clip_final.mp4", "Titel", geplant="2026-12-19T13:00:00Z"
+            )
+        self.assertEqual(status2, "hochgeladen")
+
+    def test_upload_pause_sperrt_weiterhin_alles(self):
+        self._pause(os.path.join("data", "upload_pause.txt"), stand.berlin_today())
+        fake = FakeZernio()
+        with mock.patch("urllib.request.urlopen", side_effect=fake):
+            status, _, grund = tiktok.upload("clip_final.mp4", "Titel")
+        self.assertEqual(status, "pause")
+        self.assertIn("Upload-Pause", grund)
+        self.assertEqual(fake.calls, [])
+
+    def test_nach_youtube_tiktok_pause_ueberspringt_ohne_commit(self):
+        pfad = os.path.join("data", "uploads", "123_clip.json")
+        stand.write_json(pfad, {
+            "status": "fertig", "video_id": "yt-1", "streamer": "demo",
+            "title": "Titel", "publish_at": None, "run_id": 123, "clip": "clip",
+        })
+        self._pause(os.path.join("data", "tiktok_pause.txt"), stand.berlin_today())
+        vorher = self._lesen(pfad)
+        ausgabe = io.StringIO()
+        with mock.patch("urllib.request.urlopen",
+                        side_effect=AssertionError("kein HTTP")) as opener, \
+                mock.patch.object(stand, "write_json",
+                                  side_effect=AssertionError("kein Schreiben")), \
+                mock.patch.object(stand, "commit_push",
+                                  side_effect=AssertionError("kein Commit")), \
+                redirect_stdout(ausgabe):
+            out = daily_publish.tiktok_nach_youtube(
+                pfad, "clip_final.mp4", "Titel", "demo", "", spiel="Fortnite"
+            )
+        self.assertEqual(out["tiktok_status"], "uebersprungen")
+        self.assertIsNone(out["tiktok_id"])
+        self.assertEqual(opener.call_count, 0)
+        self.assertEqual(self._lesen(pfad), vorher)
+        self.assertIn("TikTok-Pause", ausgabe.getvalue())
+
+    def _lesen(self, pfad):
+        return stand.read_json(pfad, {})
 
 
 if __name__ == "__main__":

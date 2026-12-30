@@ -57,6 +57,10 @@ env:
   TIKTOK_AKTIV: ${{ vars.TIKTOK_AKTIV || 'true' }}
   # "public" (Standard) oder "privat" (wird zu SELF_ONLY, fuer Tests).
   TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY || 'public' }}
+  # TikTok: hoechstens so viele Posts pro Kanal und Tag (nur die besten Clips des Tages),
+  # Uhrzeiten (Europe/Berlin) fuer den 1. und 2. TikTok-Clip des Tages.
+  TIKTOK_MAX_PRO_TAG: ${{ vars.TIKTOK_MAX_PRO_TAG || '2' }}
+  TIKTOK_ZEITEN: "14:07,18:37"
   # Nur noetig, wenn mehrere TikTok-Accounts in Zernio verbunden sind.
   ZERNIO_TIKTOK_ACCOUNT_ID: ${{ vars.ZERNIO_TIKTOK_ACCOUNT_ID }}
   FINAL_WHISPER_MODEL: ${{ vars.FINAL_WHISPER_MODEL || 'large-v3-turbo' }}
@@ -68,12 +72,19 @@ env:
   # Gilt fuer alle Kanaele gleich; ueber die GitHub-Variable MAX_UPLOADS aenderbar.
   MAX_UPLOADS: ${{ vars.MAX_UPLOADS || '10' }}
   MAX_PER_STREAMER: "3"
-  # Uhrzeiten (Europe/Berlin), auf die die Gewinner verteilt werden. Die Zuteilung passiert einmal
-  # im Job "auswahl" (je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von
-  # SLOT_VERSATZ_MIN Minuten), damit die parallelen Gruppen keine Zeit doppelt belegen.
+  # Feste Upload-Zeiten (Europe/Berlin, HH:MM), auf die die Gewinner verteilt werden: je Zeit
+  # ein Clip, der beste Clip bekommt den fruehesten freien Platz. Die Zuteilung passiert einmal
+  # im Job "auswahl", damit die parallelen Gruppen keine Zeit doppelt belegen. 20:03 gehoert
+  # dem Ranking (scripts/ranking.py) und steht deshalb nicht in der Clip-Liste. Ist SLOT_ZEITEN
+  # leer, gilt stattdessen die alte Stunden-Logik (SLOT_STUNDEN, SLOT_KAPAZITAET,
+  # SLOT_VERSATZ_MIN).
+  SLOT_ZEITEN: "14:07,14:41,15:16,15:52,16:09,17:02,18:11,18:37,19:25"
+  # Alte Logik (nur wenn SLOT_ZEITEN leer ist): Uhrzeiten (Europe/Berlin), auf die die Gewinner
+  # verteilt werden, je Slot so viele Clips wie SLOT_KAPAZITAET nennt, weitere im Abstand von
+  # SLOT_VERSATZ_MIN Minuten.
   SLOT_STUNDEN: "14,16,18"
   # Kapazitaet je Slot, kommagetrennt in derselben Reihenfolge wie SLOT_STUNDEN: 14 Uhr 4,
-  # 16 Uhr 3, 18 Uhr 3 Clips (zusammen 10 Plaetze pro Tag und Kanal; 20 Uhr gehoert dem Ranking
+  # 16 Uhr 3, 18 Uhr 3 Clips (zusammen 10 Plaetze pro Tag und Kanal; 20:03 gehoert dem Ranking
   # auf dem Hauptkanal). Beide Kanaele haben dieselben Slots und dasselbe Tageslimit von 10.
   # Fehlende oder unbrauchbare Werte bekommen 1, mit einer Warnung im Log.
   SLOT_KAPAZITAET: "4,3,3"

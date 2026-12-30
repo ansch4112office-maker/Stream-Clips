@@ -11,8 +11,8 @@ auswahl:
   entscheidet der Score. Neu: es gilt nur das restliche Tageskontingent (MAX_UPLOADS insgesamt,
   MAX_PER_STREAMER pro Streamer, Kalendertag Europe/Berlin, Uploads von heute zaehlen mit) und
   schon hochgeladene Clips werden nie erneut gewaehlt. Die Gewinner werden reihum nach Rang auf
-  hoechstens 5 Gruppen verteilt (je hoechstens 10). Die Upload-Zeit wird hier EINMAL fuer alle
-  Gewinner vergeben (nach Rang, siehe SLOT_STUNDEN) und steht als "publish_at" in jedem
+  hoechstens 5 Gruppen verteilt (je hoechstens 10).   Die Upload-Zeit wird hier EINMAL fuer alle
+  Gewinner vergeben (nach Rang, siehe SLOT_ZEITEN bzw. SLOT_STUNDEN) und steht als "publish_at" in jedem
   Gruppen-Eintrag; die parallelen Gruppen laden damit nur hoch und vergeben nichts selbst.
   Der Stand (data/auswahl/<run_id>.json mit den
   gewaehlten Clips und "erstellt", dem Tag des Laufs in Europe/Berlin) wird committet und gepusht.
@@ -70,7 +70,17 @@ gruppe:
   Titel als Ueberschrift oben.
   data/uploads.jsonl schreibt nur der Job abschluss.
   TikTok: Direkt nach einem erfolgreichen YouTube-Upload (Status fertig) geht dieselbe Endfassung
-  zusaetzlich ueber Zernio auf TikTok (tiktok.py), mit demselben Titel und derselben Slot-Zeit.
+  zusaetzlich ueber Zernio auf TikTok (tiktok.py), mit demselben Titel.
+  Auf TikTok gehen nur die besten Clips des Tages: je Kanal und Veroeffentlichungstag (Europe/
+  Berlin) hoechstens TIKTOK_MAX_PRO_TAG (Standard 2) Clips, in der Rangfolge der Auswahl (bester
+  zuerst). Der Rest bekommt "tiktok": false im Gruppen-Eintrag und wird fuer TikTok uebersprungen
+  (tiktok_status "uebersprungen"), nie nachgeholt. Die TikTok-Uhrzeiten sind fest (TIKTOK_ZEITEN,
+  Standard "14:07,18:37", Europe/Berlin): der 1. TikTok-Clip des Tages geht um die 1. Uhrzeit
+  raus, der 2. um die 2.; Gruppen-Eintrag "tiktok_zeit" traegt die Zeit als UTC-ISO. Gibt es
+  fuer den Index keine feste Uhrzeit, gilt die YouTube-Slot-Zeit. Zusaetzlich prueft
+  tiktok_nach_youtube vor dem Post, wie viele TikTok-Posts der Kanal an dem Tag schon hat
+  (data/uploads/, data/ranking/, inklusive geplanter Clips mit tiktok_geplant); ist das Limit
+  erreicht, wird uebersprungen.
   Vorher wird "tiktok_status": "laeuft" in die Upload-Datei geschrieben und gepusht; klappt der
   Push nicht, wird nicht gepostet. Danach "tiktok_status": "fertig" und "tiktok_post_id".
   Steht schon laeuft oder fertig drin, wird nie erneut gepostet. TikTok-Fehler aendern nie den
@@ -89,14 +99,25 @@ Secrets als Umgebungsvariablen: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN
 Upload-Pause: data/upload_pause.txt enthaelt Pausentage (YYYY-MM-DD, Europe/Berlin, ein Datum
           pro Zeile, # = Kommentar). An einem Pausentag wird nichts ausgewaehlt, gerendert oder
           hochgeladen (auch Ranking/Longform/TikTok nicht) und kein Slot auf den Tag gelegt.
+          TikTok-Pause: data/tiktok_pause.txt hat dieselbe Form und sperrt nur TikTok. YouTube,
+          Ranking und Longform laufen an diesen Tagen weiter; der TikTok-Schritt wird wie bei
+          TIKTOK_AKTIV=false uebersprungen (tiktok_status bleibt "uebersprungen") und nie
+          nachgeholt.
 Optional: MAX_UPLOADS (Standard 10, Gesamtgrenze), NORMAL_MAX_UPLOADS (Standard 9 fuer normale
           Clips pro Tag), MAX_PER_STREAMER (Standard 3),
           TIKTOK_AKTIV (Standard "true"; "false" schaltet TikTok ab),
+          TIKTOK_MAX_PRO_TAG (Standard 2; hoechstens so viele TikTok-Posts pro Kanal und Tag),
           TIKTOK_PRIVACY (Standard "public"; "privat" wird zu SELF_ONLY),
           ZERNIO_TIKTOK_ACCOUNT_ID (nur bei mehreren TikTok-Accounts in Zernio noetig),
           PRIVACY (Standard public),
+          SLOT_ZEITEN (Europe/Berlin, HH:MM, kommagetrennt, z. B. "14:07,14:41,..."): feste
+          Upload-Zeiten fuer die Gewinner, je Zeit ein Clip, bester Clip zuerst (20:03 gehoert
+          dem Ranking und steht nicht in der Liste). Ist SLOT_ZEITEN leer, gilt die alte Logik
+          mit SLOT_STUNDEN/SLOT_KAPAZITAET/SLOT_VERSATZ_MIN.
+          TIKTOK_ZEITEN (Standard "14:07,18:37", Europe/Berlin): feste TikTok-Uhrzeiten fuer den
+          1. und 2. TikTok-Clip des Tages (Reihenfolge wie angegeben).
           SLOT_STUNDEN (Standard "14,16,18", Europe/Berlin): Uhrzeiten der Upload-Slots fuer die
-          Gewinner.
+          Gewinner (nur wenn SLOT_ZEITEN leer ist).
           SLOT_KAPAZITAET (Standard "4,3,3", kommagetrennt in derselben Reihenfolge wie
           SLOT_STUNDEN): hoechstens so viele Clips je Slot. Fehlende oder unbrauchbare Werte
           bekommen 1, mit einer Warnung im Log. Ein Platz, der weniger als 20 Minuten in der
@@ -142,6 +163,10 @@ LONGFORM_SLOT_STUNDE = 14
 LONGFORM_SLOT_MINUTE = 0
 RANKING_UPLOADS_PRO_TAG = 1
 LONGFORM_UPLOADS_PRO_TAG = 1
+# Feste Upload-Zeiten (Europe/Berlin, HH:MM, kommagetrennt): je Zeit ein Clip. Ist SLOT_ZEITEN
+# gesetzt und enthaelt brauchbare Werte, gilt diese Liste und SLOT_STUNDEN/SLOT_KAPAZITAET/
+# SLOT_VERSATZ_MIN werden nicht benutzt. Ist SLOT_ZEITEN leer, gilt die alte Stunden-Logik.
+SLOT_ZEITEN = os.environ.get("SLOT_ZEITEN", "")
 SLOT_STUNDEN = os.environ.get("SLOT_STUNDEN", "14,16,18")
 SLOT_KAPAZITAET = os.environ.get("SLOT_KAPAZITAET", "4,3,3")
 SLOT_KAPAZITAET_STANDARD = 1  # gilt fuer fehlende oder unbrauchbare Kapazitaets-Werte
@@ -392,6 +417,76 @@ def belegte_slots(jetzt, kanal=None):
     return belegt
 
 
+def slot_uhrzeiten():
+    """Feste Slot-Uhrzeiten (Europe/Berlin) aus SLOT_ZEITEN als Liste (Stunde, Minute).
+
+    Ein Wert pro Durchgang im Format HH:MM (z. B. "14:07"), ein Clip je Zeit. Unbrauchbare
+    Werte fallen mit einer Warnung weg. Ist SLOT_ZEITEN leer, ist die Liste leer und es gilt
+    die alte Stunden-Logik (SLOT_STUNDEN, SLOT_KAPAZITAET, SLOT_VERSATZ_MIN).
+    """
+    out = []
+    for teil in str(SLOT_ZEITEN).split(","):
+        s = teil.strip()
+        if not s:
+            continue
+        stunde_s, _, minute_s = s.partition(":")
+        try:
+            stunde, minute = int(stunde_s), int(minute_s)
+        except ValueError:
+            stunde, minute = -1, -1
+        if not (0 <= stunde <= 23 and 0 <= minute <= 59):
+            print(f"WARNUNG: SLOT_ZEITEN-Wert {s!r} ist keine Uhrzeit HH:MM, wird ignoriert.")
+            continue
+        if (stunde, minute) not in out:
+            out.append((stunde, minute))
+    return sorted(out)
+
+
+def belegte_zeiten(jetzt, kanal=None):
+    """(Tag, "HH:MM")-Menge der Slots, die laut data/uploads/ in der Zukunft belegt sind.
+
+    Fuer feste Uhrzeiten aus SLOT_ZEITEN: jeder Upload mit Status laeuft oder fertig und
+    publish_at in der Zukunft (Europe/Berlin) belegt seinen Platz (Tag und Uhrzeit auf die
+    Minute). Mit kanal zaehlen nur Uploads dieses Kanals.
+    """
+    belegt = set()
+    for d in stand.upload_files():
+        if d.get("status") not in (stand.STATUS_LAEUFT, stand.STATUS_FERTIG):
+            continue
+        if kanal is not None and kanaele.kanal_fuer_eintrag(d) != kanal:
+            continue
+        zeit = stand.parse_iso(d.get("publish_at"))
+        if not zeit or zeit <= jetzt:
+            continue
+        berlin = zeit.astimezone(stand.BERLIN)
+        belegt.add((berlin.date().isoformat(), berlin.strftime("%H:%M")))
+    return belegt
+
+
+def _slot_zeiten_fest(anzahl, uhrzeiten, jetzt, kanal):
+    """publish_at fuer feste Uhrzeiten (SLOT_ZEITEN): je Zeit ein Clip, fruehester freier Platz.
+
+    Belegte Zeiten (data/uploads/, kuenftige Uploads) und Zeiten weniger als SLOT_VORLAUF_MIN
+    Minuten in der Zukunft sind vorbei; Pausentage (data/upload_pause.txt) werden uebersprungen.
+    """
+    fruehstens = jetzt + timedelta(minutes=SLOT_VORLAUF_MIN)
+    belegt = belegte_zeiten(jetzt, kanal)
+    zeiten, tag = [], jetzt.astimezone(stand.BERLIN).date()
+    for _ in range(30):  # genug Tage im Voraus, auch fuer viele Clips
+        if stand.pause_grund(tag.isoformat()):  # Pausentag: kein Slot an diesem Tag
+            tag += timedelta(days=1)
+            continue
+        for stunde, minute in uhrzeiten:
+            zeit = datetime(tag.year, tag.month, tag.day, stunde, minute, tzinfo=stand.BERLIN)
+            if zeit < fruehstens or (tag.isoformat(), zeit.strftime("%H:%M")) in belegt:
+                continue
+            if len(zeiten) >= anzahl:
+                return zeiten
+            zeiten.append(stand.iso_utc(zeit))
+        tag += timedelta(days=1)
+    return zeiten
+
+
 def normale_clips_max(jetzt=None, kanal=None):
     """So viele normale Clips darf veroeffentlichen heute hoechstens auswaehlen.
 
@@ -428,6 +523,9 @@ def slot_zeiten(anzahl, jetzt=None, kanal=None):
     jetzt = jetzt or datetime.now(timezone.utc)
     if anzahl <= 0:
         return []
+    uhrzeiten = slot_uhrzeiten()
+    if uhrzeiten:
+        return _slot_zeiten_fest(anzahl, uhrzeiten, jetzt, kanal)
     kapazitaeten = slot_kapazitaeten()
     versatz_minuten = slot_versatz_minuten()
     belegt = belegte_slots(jetzt, kanal)
@@ -720,15 +818,20 @@ def zeiten_fuer_auswahl(chosen, cands, jetzt=None):
 def verteile(ids, cands, zeiten=None):
     """Gewinner reihum nach Rang auf min(5, ceil(Clips/2)) Gruppen verteilen.
 
-    Die Upload-Zeit wird hier EINMAL fuer alle Gewinner vergeben (nach Rang, fruehester freier
+    Die Upload-    Zeit wird hier EINMAL fuer alle Gewinner vergeben (nach Rang, fruehester freier
     Slot zuerst), damit die parallelen Gruppen keine Zeit doppelt belegen. Sie steht als
-    publish_at in jedem Eintrag, dazu der Kanal (kanal).
+    publish_at in jedem Eintrag, dazu der Kanal (kanal), "tiktok" (True nur fuer die besten
+    Clips des Tages, je Kanal und Tag hoechstens tiktok.max_pro_tag(), siehe
+    tiktok_gewaehlte_ids) und "tiktok_zeit" (die feste TikTok-Uhrzeit fuer diesen Clip als
+    UTC-ISO-Zeit; leer, wenn keine feste Uhrzeit passt oder der Clip nicht auf TikTok geht).
     """
     if not ids:
         return []
     if zeiten is None:
         zeiten = zeiten_fuer_auswahl(ids, cands)
     anzahl = gruppen_anzahl(len(ids))
+    # TikTok: nur die besten Clips des Tages, je Kanal und Tag hoechstens max_pro_tag().
+    tiktok_plan = tiktok_gewaehlte_ids(ids, cands, zeiten)
     # Intro-Test: feste Haelfte mit Intro, die andere ohne. Die Entscheidung steht im Eintrag,
     # damit alle Gruppen sie gleich lesen.
     mit_intro = intro_verteilung([(cands[i]["run_id"], cands[i]["clip"]) for i in ids])
@@ -739,6 +842,7 @@ def verteile(ids, cands, zeiten=None):
             zeit = zeiten.get(i)
         else:
             zeit = zeiten[rang] if rang < len(zeiten) else None
+        plan = tiktok_plan.get(i)
         gruppen[rang % anzahl].append({
             "run_id": int(c["run_id"]),
             "clip": c["clip"],
@@ -748,6 +852,9 @@ def verteile(ids, cands, zeiten=None):
             "vod_url": c["vod_url"],
             "publish_at": zeit,
             "intro": (str(c["run_id"]), c["clip"]) in mit_intro,
+            "tiktok": plan is not None,
+            "tiktok_zeit": (tiktok.tiktok_zeit_fuer(plan["tag"], plan["index"])
+                            if plan else ""),
         })
     return [{"nr": nr, "clips": clips} for nr, clips in enumerate(gruppen, 1)]
 
@@ -886,11 +993,19 @@ def auswahl():
         summ.append(f"- {len(verfallen)} Laeufe aelter als {stand.VERFALL_TAGE} Kalendertage: nicht mehr waehlbar")
     summ.append(f"- Gewaehlt: {len(chosen)} ({quelle}), auf {len(gruppen)} Gruppe(n) verteilt "
                 f"(min(5, Clips/2))")
-    kapazitaeten = slot_kapazitaeten()
-    summ.append("- Upload-Slots: " + ", ".join(
-        f"{stunde} Uhr {kapazitaeten.get(stunde, SLOT_KAPAZITAET_STANDARD)} Clips"
-        for stunde in slot_stunden()
-    ) + f" (Europe/Berlin), +{slot_versatz_minuten()} Minuten Versatz")
+    uhrzeiten = slot_uhrzeiten()
+    if uhrzeiten:
+        summ.append("- Upload-Slots: " + ", ".join(
+            f"{h:02d}:{m:02d}" for h, m in uhrzeiten
+        ) + " (Europe/Berlin, je 1 Clip)")
+    else:
+        kapazitaeten = slot_kapazitaeten()
+        summ.append("- Upload-Slots: " + ", ".join(
+            f"{stunde} Uhr {kapazitaeten.get(stunde, SLOT_KAPAZITAET_STANDARD)} Clips"
+            for stunde in slot_stunden()
+        ) + f" (Europe/Berlin), +{slot_versatz_minuten()} Minuten Versatz")
+    summ.append(f"- TikTok: hoechstens {tiktok.max_pro_tag()} pro Tag und Kanal, "
+                f"Uhrzeiten {tiktok.zeiten_text()} (Europe/Berlin)")
     if chosen:
         summ.append("")
         for nr, i in enumerate(chosen):
@@ -1038,6 +1153,84 @@ def pruefstatus_aus_meta(meta):
     return BESTANDEN if (meta or {}).get("geprueft") is True else NICHT_GEPRUEFT
 
 
+def tiktok_publish_tag(publish_at=""):
+    """Veroeffentlichungstag (YYYY-MM-DD, Europe/Berlin) fuer die TikTok-Zaehlung.
+
+    Wird der Clip geplant (planbare_zeit), gilt der Tag seines Slots, sonst der heutige Tag.
+    """
+    geplant = planbare_zeit(publish_at)
+    return (stand.tag(geplant) if geplant else "") or stand.berlin_today()
+
+
+def tiktok_anzahl_am_tag(kanal, tag_wert):
+    """So viele TikTok-Posts (Status laeuft, fertig oder unklar) hat ein Kanal am Tag (Berlin).
+
+    Gelesen werden data/uploads/ und data/ranking/; gezaehlt wird ueber publish_at, sonst
+    uploaded_at, sonst datum. So zaehlen auch geplante Posts fuer ihren Slot-Tag mit.
+    """
+    anzahl = 0
+    for d in stand.upload_files() + stand.ranking_files():
+        if str(d.get("tiktok_status") or "") not in ("laeuft", "fertig", "unklar"):
+            continue
+        if kanaele.kanal_fuer_eintrag(d) != kanal:
+            continue
+        wann = d.get("publish_at") or d.get("uploaded_at") or d.get("datum")
+        if stand.tag(wann) == tag_wert:
+            anzahl += 1
+    return anzahl
+
+
+def tiktok_belegt_am_tag(kanal, tag_wert):
+    """Wie tiktok_anzahl_am_tag, zusaetzlich zaehlen vorgemerkte Clips (tiktok_geplant) mit.
+
+    Ein Clip mit tiktok_geplant true und noch leerem tiktok_status ist fuer TikTok vorgemerkt
+    (der TikTok-Schritt kommt erst nach dem YouTube-Upload) und belegt damit schon einen Platz.
+    """
+    anzahl = tiktok_anzahl_am_tag(kanal, tag_wert)
+    for d in stand.upload_files():
+        if d.get("tiktok_geplant") is not True:
+            continue
+        if str(d.get("tiktok_status") or ""):
+            continue  # Status schon gesetzt: oben gezaehlt oder endgueltig nicht gepostet
+        if kanaele.kanal_fuer_eintrag(d) != kanal:
+            continue
+        wann = d.get("publish_at") or d.get("uploaded_at") or d.get("datum")
+        if stand.tag(wann) == tag_wert:
+            anzahl += 1
+    return anzahl
+
+
+def tiktok_gewaehlte_ids(ids, cands, zeiten):
+    """ids (bester zuerst) -> {id: {"tag": "YYYY-MM-DD", "index": n}} fuer die TikTok-Clips.
+
+    Je Kanal und Tag (Europe/Berlin) hoechstens tiktok.max_pro_tag() Clips (Standard 2). Schon
+    gepostete oder vorgemerkte TikTok-Clips des Tages zaehlen mit; index ist die Nummer des
+    TikTok-Posts an dem Tag (0 = erster, 1 = zweiter, ...) und bestimmt die TikTok-Uhrzeit
+    (tiktok.tiktok_zeit_fuer). Die Reihenfolge in ids ist die Rangfolge der Auswahl (bester
+    zuerst), also bekommen die besten Clips des Tages den Platz.
+    """
+    def zeit_von(i, rang):
+        if isinstance(zeiten, dict):
+            return zeiten.get(i)
+        return zeiten[rang] if rang < len(zeiten) else None
+
+    max_pro_tag = tiktok.max_pro_tag()
+    naechste, gewaehlt = {}, {}
+    for rang, i in enumerate(ids):
+        c = cands[i]
+        kanal = c.get("kanal") or kanaele.kanal_fuer(c.get("streamer", ""))
+        zeit = zeit_von(i, rang)
+        tag_wert = stand.tag(zeit) if zeit else stand.berlin_today()
+        schluessel = (kanal, tag_wert)
+        if schluessel not in naechste:
+            naechste[schluessel] = tiktok_belegt_am_tag(kanal, tag_wert)
+        index = naechste[schluessel]
+        if index < max_pro_tag:
+            gewaehlt[i] = {"tag": tag_wert, "index": index}
+            naechste[schluessel] = index + 1
+    return gewaehlt
+
+
 def tiktok_upload(datei, titel, streamer, publish_at="", spiel="", kanal=None):
     """Laedt die Endfassung zusaetzlich zu TikTok (Zernio) hoch, analog zu youtube_upload.
 
@@ -1047,7 +1240,8 @@ def tiktok_upload(datei, titel, streamer, publish_at="", spiel="", kanal=None):
     (kanaele.json: tiktok_account_id); ohne kanal gilt der Hauptkanal.
     """
     kanal_key = kanal or kanaele.standard()
-    pause = stand.pause_grund(None) or stand.pause_grund(publish_at)
+    pause = (stand.pause_grund(None) or stand.pause_grund(publish_at)
+             or stand.tiktok_pause_grund(None) or stand.tiktok_pause_grund(publish_at))
     if pause:
         return "pause", None, pause
     return tiktok.upload(
@@ -1058,13 +1252,19 @@ def tiktok_upload(datei, titel, streamer, publish_at="", spiel="", kanal=None):
 
 
 def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel="",
-                        lauf_test=False, gestoppt="", kanal=None):
+                        lauf_test=False, gestoppt="", kanal=None, tiktok_gewaehlt=True,
+                        tiktok_zeit=""):
     """TikTok-Schritt direkt nach einem erfolgreichen YouTube-Upload.
 
     Schreibt vor dem Post "tiktok_status": "laeuft" in die Upload-Datei und pusht sie; klappt
     der Push nicht, wird nicht gepostet. Steht schon "laeuft" oder "fertig" drin, wird nie
-    erneut gepostet. Gibt ein dict mit tiktok_status, tiktok_id, grund, stoppt und
-    datei_geaendert zurueck. Der Aufrufer schreibt das Gruppen-Ergebnis und committet es.
+    erneut gepostet. tiktok_gewaehlt False (Feld "tiktok": false im Gruppen-Eintrag) heisst:
+    der Clip ist nicht unter den besten TikTok-Clips des Tages und wird uebersprungen. Ebenso,
+    wenn der Kanal am Veroeffentlichungstag schon tiktok.max_pro_tag() TikTok-Posts hat.
+    tiktok_zeit ist die feste TikTok-Uhrzeit aus dem Gruppen-Eintrag (Feld "tiktok_zeit",
+    UTC-ISO); fehlt sie, gilt wie bisher die Slot-Zeit publish_at.
+    Gibt ein dict mit tiktok_status, tiktok_id, grund, stoppt und datei_geaendert zurueck.
+    Der Aufrufer schreibt das Gruppen-Ergebnis und committet es.
     """
     out = {"tiktok_status": "uebersprungen", "tiktok_id": None, "grund": "",
            "stoppt": "", "datei_geaendert": False}
@@ -1072,10 +1272,17 @@ def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel=""
         print("würde zu TikTok hochladen (Testlauf)")
         out["grund"] = "Testlauf"
         return out
-    pause = stand.pause_grund(None) or stand.pause_grund(publish_at)
+    tiktok_termin = str(tiktok_zeit or "").strip() or publish_at
+    pause = (stand.pause_grund(None) or stand.pause_grund(tiktok_termin)
+             or stand.tiktok_pause_grund(None) or stand.tiktok_pause_grund(tiktok_termin))
     if pause:
         print("TikTok uebersprungen:", pause)
         out["grund"] = pause
+        return out
+    if not tiktok_gewaehlt:
+        grund = f"nicht unter den besten {tiktok.max_pro_tag()} des Tages"
+        print("TikTok uebersprungen:", grund)
+        out["grund"] = grund
         return out
     if not tiktok.aktiv():
         print("TikTok uebersprungen: TIKTOK_AKTIV=false")
@@ -1106,6 +1313,14 @@ def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel=""
         print(f"TikTok hat schon Status {vorhanden}, wird nicht erneut gepostet")
         out.update(tiktok_status=vorhanden, tiktok_id=d.get("tiktok_post_id"))
         return out
+    kanal_key = kanal or kanaele.standard()
+    tag_wert = tiktok_publish_tag(tiktok_termin)
+    if tiktok_anzahl_am_tag(kanal_key, tag_wert) >= tiktok.max_pro_tag():
+        grund = (f"TikTok-Tageslimit erreicht: hoechstens {tiktok.max_pro_tag()} pro Tag "
+                 f"und Kanal ({tag_wert})")
+        print("TikTok uebersprungen:", grund)
+        out["grund"] = grund
+        return out
 
     d["tiktok_status"] = "laeuft"
     stand.write_json(up_pfad, d)
@@ -1116,7 +1331,7 @@ def tiktok_nach_youtube(up_pfad, datei, titel, streamer, publish_at="", spiel=""
         out.update(tiktok_status="fehler", grund="Stand (laeuft) konnte nicht gepusht werden, kein TikTok-Post")
         return out
 
-    status, post_id, fehler = tiktok_upload(datei, titel, streamer, publish_at, spiel=spiel,
+    status, post_id, fehler = tiktok_upload(datei, titel, streamer, tiktok_termin, spiel=spiel,
                                              kanal=kanal)
     if status == stand.STATUS_HOCHGELADEN:
         d["tiktok_status"] = "fertig"
@@ -1438,6 +1653,9 @@ def gruppe(datei):
             "haupt_artefakt": (f"haupt-clips-{arbeits_run}-{arbeits_attempt}-{nr}"
                                if arbeits_run else None),
             "render_run_id": arbeits_run or None,
+            # Fuer TikTok vorgemerkt (bester Clip des Tages, siehe verteile). Zaehlt in
+            # tiktok_belegt_am_tag mit, damit eine spaetere Auswahl den Platz nicht doppelt vergibt.
+            "tiktok_geplant": bool(e.get("tiktok", True)),
         })
         stand.write_json(up_pfad, upload_datei)
         if not stand.commit_push([up_pfad], f"Upload vormerken: {streamer} {clip}"):
@@ -1483,7 +1701,9 @@ def gruppe(datei):
                 tr = tiktok_nach_youtube(up_pfad, datei, titel_plain, streamer, publish_at,
                                          spiel=spiel, lauf_test=lauf_test,
                                          gestoppt=tiktok_stopp.get(kanal_key, ""),
-                                         kanal=kanal_key)
+                                         kanal=kanal_key,
+                                         tiktok_gewaehlt=bool(e.get("tiktok", True)),
+                                         tiktok_zeit=str(e.get("tiktok_zeit") or ""))
                 res["tiktok_status"] = tr.get("tiktok_status", "uebersprungen")
                 res["tiktok_id"] = tr.get("tiktok_id")
                 if tr.get("stoppt"):
