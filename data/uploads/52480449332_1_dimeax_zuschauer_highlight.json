@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-30T09:29:24+00:00",
+ "video_id": "kU6e6uIfoVI",
  "clip_id": "52480449332/1_dimeax_zuschauer_highlight",
  "streamer": "dimeax",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-30T17:01:00Z",
+ "status": "fertig",
  "datum": "2026-12-30",
- "youtube_id": null,
+ "youtube_id": "kU6e6uIfoVI",
  "run_id": 52480449332,
  "clip": "1_dimeax_zuschauer_highlight",
  "vod_id": "v2971277391",
