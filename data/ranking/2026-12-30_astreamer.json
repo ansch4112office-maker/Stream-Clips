@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-30",
+ "kanal": "astreamer",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-30T19:00:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Tfue, Clix, sodapoppin",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52496000073/1_tfue_stream_highlight",
+   "run_id": 52496000073,
+   "clip": "1_tfue_stream_highlight",
+   "streamer": "tfue",
+   "anzeigename": "Tfue",
+   "kurztitel": "Tfue flieht vor Gegner",
+   "clip_video_id": "5piQzUsORf0",
+   "score": 0.8974
+  },
+  {
+   "platz": 2,
+   "clip_id": "52480572229/1_clix_stream_highlight",
+   "run_id": 52480572229,
+   "clip": "1_clix_stream_highlight",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix schafft 1v3 Clutch",
+   "clip_video_id": "hgmluFzmzkw",
+   "score": 0.7026
+  },
+  {
+   "platz": 3,
+   "clip_id": "52480562425/2_sodapoppin_stream_highlight",
+   "run_id": 52480562425,
+   "clip": "2_sodapoppin_stream_highlight",
+   "streamer": "sodapoppin",
+   "anzeigename": "sodapoppin",
+   "kurztitel": "sodapoppin lacht über Namen",
+   "clip_video_id": "6fiBZwYy020",
+   "score": 0.6605
+  },
+  {
+   "platz": 4,
+   "clip_id": "52253401392/7_jynxzi_begs_opponent_for_a_draw_in_chess",
+   "run_id": 52253401392,
+   "clip": "7_jynxzi_begs_opponent_for_a_draw_in_chess",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi fleht um Remis",
+   "clip_video_id": "Lu6PxeEfsBE",
+   "score": 0.65
+  },
+  {
+   "platz": 5,
+   "clip_id": "52480523430/8_jynxzi_absolute_meltdown_after_chess_blu",
+   "run_id": 52480523430,
+   "clip": "8_jynxzi_absolute_meltdown_after_chess_blu",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi verliert das Schachspiel",
+   "clip_video_id": "Dio69oNOjaw",
+   "score": 0.6342
+  }
+ ],
+ "workflow_run": "52707046900"
+}
