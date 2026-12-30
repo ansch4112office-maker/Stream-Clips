@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-30T09:27:03+00:00",
+ "video_id": "2akCLT-eI5E",
  "clip_id": "52480393740/6_trymacs_fabrik_chaos_eskaliert_komplett",
  "streamer": "trymacs",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-30T17:00:00Z",
+ "status": "fertig",
  "datum": "2026-12-30",
- "youtube_id": null,
+ "youtube_id": "2akCLT-eI5E",
  "run_id": 52480393740,
  "clip": "6_trymacs_fabrik_chaos_eskaliert_komplett",
  "vod_id": "v2971309714",
