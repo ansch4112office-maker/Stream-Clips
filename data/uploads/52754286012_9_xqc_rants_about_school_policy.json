@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T01:02:49+00:00",
+ "video_id": "aw6vGatIuUI",
  "clip_id": "52754286012/9_xqc_rants_about_school_policy",
  "streamer": "xqc",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T17:11:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "aw6vGatIuUI",
  "run_id": 52754286012,
  "clip": "9_xqc_rants_about_school_policy",
  "vod_id": "v2972581237",
