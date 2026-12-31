@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T01:04:46+00:00",
+ "video_id": "sr_x50B24IA",
  "clip_id": "52706906354/6_jynxzi_grandmaster_move_in_chess",
  "streamer": "jynxzi",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T14:52:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "sr_x50B24IA",
  "run_id": 52706906354,
  "clip": "6_jynxzi_grandmaster_move_in_chess",
  "vod_id": "v2972459424",
