@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T00:50:51+00:00",
+ "video_id": "NSXuvUmyKGg",
  "clip_id": "52706861611/6_bastighg_zerstoert_die_konkurrenz_beim_f",
  "streamer": "bastighg",
  "kanal": "haupt",
@@ -74,10 +74,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T13:41:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "NSXuvUmyKGg",
  "run_id": 52706861611,
  "clip": "6_bastighg_zerstoert_die_konkurrenz_beim_f",
  "vod_id": "v2972350527",
