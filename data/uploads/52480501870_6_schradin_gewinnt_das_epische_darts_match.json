@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T00:51:52+00:00",
+ "video_id": "s0mJh1LeunU",
  "clip_id": "52480501870/6_schradin_gewinnt_das_epische_darts_match",
  "streamer": "schradin",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T14:52:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "s0mJh1LeunU",
  "run_id": 52480501870,
  "clip": "6_schradin_gewinnt_das_epische_darts_match",
  "vod_id": "v2971260717",
