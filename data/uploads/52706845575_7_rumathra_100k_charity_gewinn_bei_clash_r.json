@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T09:53:02+00:00",
+ "video_id": "YI2jO5afNR8",
  "clip_id": "52706845575/7_rumathra_100k_charity_gewinn_bei_clash_r",
  "streamer": "rumathra",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T18:25:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "YI2jO5afNR8",
  "run_id": 52706845575,
  "clip": "7_rumathra_100k_charity_gewinn_bei_clash_r",
  "vod_id": "v2972137087",
