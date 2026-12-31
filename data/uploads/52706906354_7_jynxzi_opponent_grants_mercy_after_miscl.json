@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T01:01:56+00:00",
+ "video_id": "_GJZ5AwgA3Q",
  "clip_id": "52706906354/7_jynxzi_opponent_grants_mercy_after_miscl",
  "streamer": "jynxzi",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T14:16:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "_GJZ5AwgA3Q",
  "run_id": 52706906354,
  "clip": "7_jynxzi_opponent_grants_mercy_after_miscl",
  "vod_id": "v2972459424",
