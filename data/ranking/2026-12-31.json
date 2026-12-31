@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-31",
+ "kanal": "haupt",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-31T19:03:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Rohat, Trymacs, Dimeax",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52706812959/3_rohat_zuschauer_highlight",
+   "run_id": 52706812959,
+   "clip": "3_rohat_zuschauer_highlight",
+   "streamer": "xrohat",
+   "anzeigename": "Rohat",
+   "kurztitel": "Rohats ekliges Experiment schief",
+   "clip_video_id": "-gxV85hc_ns",
+   "score": 0.8778
+  },
+  {
+   "platz": 2,
+   "clip_id": "52706804818/2_trymacs_zuschauer_highlight",
+   "run_id": 52706804818,
+   "clip": "2_trymacs_zuschauer_highlight",
+   "streamer": "trymacs",
+   "anzeigename": "Trymacs",
+   "kurztitel": "Trymacs lustige Gesangseinlage",
+   "clip_video_id": "pwz4sDwHtJA",
+   "score": 0.75
+  },
+  {
+   "platz": 3,
+   "clip_id": "52480449332/1_dimeax_zuschauer_highlight",
+   "run_id": 52480449332,
+   "clip": "1_dimeax_zuschauer_highlight",
+   "streamer": "dimeax",
+   "anzeigename": "Dimeax",
+   "kurztitel": "Dimeax und seine Katze",
+   "clip_video_id": "kU6e6uIfoVI",
+   "score": 0.6556
+  },
+  {
+   "platz": 4,
+   "clip_id": "52706812959/2_rohat_zuschauer_highlight",
+   "run_id": 52706812959,
+   "clip": "2_rohat_zuschauer_highlight",
+   "streamer": "xrohat",
+   "anzeigename": "Rohat",
+   "kurztitel": "Rohats Kampf im Supermarkt",
+   "clip_video_id": "nqn8SEE7LhE",
+   "score": 0.6111
+  },
+  {
+   "platz": 5,
+   "clip_id": "52706827247/2_zarbex_zuschauer_highlight",
+   "run_id": 52706827247,
+   "clip": "2_zarbex_zuschauer_highlight",
+   "streamer": "zarbex",
+   "anzeigename": "Zarbex",
+   "kurztitel": "Zarbex zerstört den Chat",
+   "clip_video_id": "pTNm5QUV3Ec",
+   "score": 0.5889
+  }
+ ],
+ "workflow_run": "52927355197"
+}
