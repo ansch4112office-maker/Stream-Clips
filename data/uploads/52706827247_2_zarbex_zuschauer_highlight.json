@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2026-12-31T01:05:47+00:00",
+ "video_id": "pTNm5QUV3Ec",
  "clip_id": "52706827247/2_zarbex_zuschauer_highlight",
  "streamer": "zarbex",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2026-12-31T14:16:00Z",
+ "status": "fertig",
  "datum": "2026-12-31",
- "youtube_id": null,
+ "youtube_id": "pTNm5QUV3Ec",
  "run_id": 52706827247,
  "clip": "2_zarbex_zuschauer_highlight",
  "vod_id": "v2972156632",
