@@ -1,7 +1,7 @@
 {
  "datum": "2026-12-31",
  "kanal": "astreamer",
- "status": "laeuft",
+ "status": "fertig",
  "kind": "ranking",
  "variante": "ranking-top5",
  "publish_at": "2026-12-31T19:03:00Z",
@@ -63,5 +63,7 @@
    "score": 0.5826
   }
  ],
- "workflow_run": "52927355197"
+ "workflow_run": "52927355197",
+ "video_id": "h2DqQjR_GCA",
+ "uploaded_at": "2026-12-31T08:00:53+00:00"
 }
