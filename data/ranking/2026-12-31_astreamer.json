@@ -1,0 +1,67 @@
+{
+ "datum": "2026-12-31",
+ "kanal": "astreamer",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2026-12-31T19:03:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Clix, Jynxzi, Jynxzi",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52706937464/1_clix_stream_highlight",
+   "run_id": 52706937464,
+   "clip": "1_clix_stream_highlight",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix meistert den Clutch",
+   "clip_video_id": "Suot4uDlEl4",
+   "score": 0.8261
+  },
+  {
+   "platz": 2,
+   "clip_id": "52706906354/7_jynxzi_opponent_grants_mercy_after_miscl",
+   "run_id": 52706906354,
+   "clip": "7_jynxzi_opponent_grants_mercy_after_miscl",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi verklickt sich bitter",
+   "clip_video_id": "_GJZ5AwgA3Q",
+   "score": 0.7087
+  },
+  {
+   "platz": 3,
+   "clip_id": "52480523430/6_jynxzi_blundering_checkmate_at_700_elo_i",
+   "run_id": 52480523430,
+   "clip": "6_jynxzi_blundering_checkmate_at_700_elo_i",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi knackt 700 ELO",
+   "clip_video_id": "4__zSZpu1c4",
+   "score": 0.6348
+  },
+  {
+   "platz": 4,
+   "clip_id": "52073434216/1_clix_stream_highlight",
+   "run_id": 52073434216,
+   "clip": "1_clix_stream_highlight",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix schafft das Unmögliche",
+   "clip_video_id": "msQRMTOfLAg",
+   "score": 0.6
+  },
+  {
+   "platz": 5,
+   "clip_id": "52706923165/1_caseoh_stream_highlight",
+   "run_id": 52706923165,
+   "clip": "1_caseoh_stream_highlight",
+   "streamer": "caseoh_",
+   "anzeigename": "caseoh_",
+   "kurztitel": "caseoh_ befürchtet Daten-Leak",
+   "clip_video_id": "HUqL2q3jTc4",
+   "score": 0.5826
+  }
+ ],
+ "workflow_run": "52927355197"
+}
