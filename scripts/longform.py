@@ -372,10 +372,28 @@ def _optimiere(pool):
     return auswahl, info
 
 
+def _haupt_dauer(pfad):
+    """Tatsaechliche Dauer des Hauptteil-Artefakts in Sekunden; None, wenn nicht messbar.
+
+    Die Laengen in den Upload-Daten stammen aus review.json und sind auf 0,1 s gerundet;
+    finalize.py kann beim Pausenkuerzen zusaetzlich Laenge wegnehmen. Fuer die Auswahl zaehlt
+    die echte Datei, sonst liegt das fertige Video neben dem Plan (z. B. 7:59 statt 8:00).
+    """
+    if not pfad or not os.path.exists(pfad):
+        return None
+    try:
+        dauer = probe_duration(pfad)
+    except (Exception, subprocess.SubprocessError, OSError, ValueError, KeyError) as e:  # noqa: BLE001
+        print("Dauer des Hauptteils nicht messbar:", stand.kurz(e, 200))
+        return None
+    return dauer if dauer and math.isfinite(dauer) and dauer > 0 else None
+
+
 def waehle_clips(cands, video_pruefen=None):
     """Auswahl mit Laengenfenster und Constraints; fehlende Artefakte werden uebersprungen.
 
     video_pruefen(clip) gibt True/False zurueck und darf clip[\"_video_pfad\"] setzen.
+    Ist das Artefakt da, wird seine echte Dauer gemessen und die Auswahl damit neu gerechnet.
     """
     pool = [dict(c) for c in (cands or []) if isinstance(c, dict)]
     if not pool:
@@ -385,32 +403,49 @@ def waehle_clips(cands, video_pruefen=None):
         return auswahl
     gefunden = {}
     fehlend = set()
+    echt = {}
     while pool:
         auswahl, info = _optimiere(pool)
         if not auswahl:
             print("Keine passende Auswahl:", info.get("grund", ""))
             return []
         neues_fehlteil = False
+        neue_dauer = False
         for c in auswahl:
             cid = c.get("clip_id") or clip_id_von(c)
             if cid in gefunden:
                 c["_video_pfad"] = gefunden[cid]
-                continue
-            ok, pfad = False, None
-            try:
-                ok = bool(video_pruefen(c))
-                pfad = c.get("_video_pfad")
-            except Exception as e:  # noqa: BLE001
-                print("Artefakt nicht pruefbar:", cid, stand.kurz(e, 200))
-            if ok:
-                gefunden[cid] = pfad
-                c["_video_pfad"] = pfad
             else:
-                fehlend.add(cid)
-                neues_fehlteil = True
-        if not neues_fehlteil:
-            return auswahl
-        pool = [c for c in pool if (c.get("clip_id") or clip_id_von(c)) not in fehlend]
+                ok, pfad = False, None
+                try:
+                    ok = bool(video_pruefen(c))
+                    pfad = c.get("_video_pfad")
+                except Exception as e:  # noqa: BLE001
+                    print("Artefakt nicht pruefbar:", cid, stand.kurz(e, 200))
+                if ok:
+                    gefunden[cid] = pfad
+                    c["_video_pfad"] = pfad
+                else:
+                    fehlend.add(cid)
+                    neues_fehlteil = True
+                    continue
+            if cid not in echt:
+                dauer = _haupt_dauer(gefunden.get(cid))
+                if dauer is not None:
+                    echt[cid] = dauer
+                    neue_dauer = True
+        for c in pool:
+            cid = c.get("clip_id") or clip_id_von(c)
+            if cid in echt:
+                c["clip_dauer"] = round(echt[cid], 3)
+                c["dauer"] = round(echt[cid] + LONGFORM_KARTE_S, 3)
+        if neues_fehlteil:
+            pool = [c for c in pool if (c.get("clip_id") or clip_id_von(c)) not in fehlend]
+            continue
+        if neue_dauer:
+            # Mit den echten Dauern weitersuchen, bis die Auswahl zur Laenge passt.
+            continue
+        return auswahl
     return []
 
 
@@ -1017,6 +1052,9 @@ def main():
         print(f"Unbekannter Kanal {kanal!r}. Erlaubt: {', '.join(kanaele.kanaele())}")
         return 2
     jetzt = datetime.now(timezone.utc)
+    heute = jetzt.astimezone(stand.BERLIN).date()
+    heute_montag = (heute - timedelta(days=heute.weekday())).isoformat()
+    heute_woche = woche_key(heute)
     slot_iso, slot_berlin = longform_slot(jetzt)
     slot_datum = slot_berlin.date().isoformat()
     slot_kw = slot_berlin.date().isocalendar()[1]
@@ -1029,19 +1067,28 @@ def main():
         return 0
 
     if not testlauf:
-        alt = stand.read_json(status_pfad, None)
-        if isinstance(alt, dict) and alt.get("status") in (
-                stand.STATUS_LAEUFT, stand.STATUS_FERTIG, "unklar", "fehler"):
-            grund = alt.get("status")
-            print(f"Longform fuer {slot_datum} steht auf {grund}, kein zweiter Versuch.")
-            _summary(f"## Longform {slot_datum}\n\nLongform steht schon auf `{grund}` "
-                     f"({'Ausgang unklar, kein zweiter Versuch' if grund == 'unklar' else grund}).")
-            return 0
-        if any(str(z.get("longform_woche") or "") == slot_woche and z.get("longform_video_id")
+        # Ein spaet gestarteter Backup-Lauf an einem Montag wuerde auf den naechsten Montag
+        # ausweichen; deshalb zaehlt auch der Stand des Montags dieser Woche.
+        status_pfade = [status_pfad]
+        if heute_montag != slot_datum:
+            status_pfade.append(_status_pfad(heute_montag, kanal))
+        for pfad in status_pfade:
+            alt = stand.read_json(pfad, None)
+            if isinstance(alt, dict) and alt.get("status") in (
+                    stand.STATUS_LAEUFT, stand.STATUS_FERTIG, "unklar", "fehler"):
+                grund = alt.get("status")
+                datum_alt = alt.get("datum") or slot_datum
+                print(f"Longform fuer {datum_alt} steht auf {grund}, kein zweiter Versuch.")
+                _summary(f"## Longform {datum_alt}\n\nLongform steht schon auf `{grund}` "
+                         f"({'Ausgang unklar, kein zweiter Versuch' if grund == 'unklar' else grund}).")
+                return 0
+        erledigte_wochen = {w for w in (slot_woche, heute_woche) if w}
+        if any(str(z.get("longform_woche") or "") in erledigte_wochen
+               and z.get("longform_video_id")
                and kanaele.kanal_fuer_eintrag(z) == kanal
                for z in stand.longform_rows()):
             print(f"Longform fuer {slot_woche} ist schon in {LONGFORM_JSONL}.")
-            _summary(f"## Longform {slot_datum}\n\nFuer KW {slot_kw} steht schon ein Longform "
+            _summary(f"## Longform {slot_datum}\n\nFuer diese Woche steht schon ein Longform "
                      f"in `{LONGFORM_JSONL}`.")
             return 0
         if not stand.git_pull():
