@@ -4,9 +4,9 @@ name: Longform
 # aus den besten Clips der letzten 3 Kalenderwochen und plant es auf Montag 14:00 Europe/Berlin
 # (status.publishAt). Kein TikTok fuer dieses Video.
 #
-# Cron in UTC: 05:00 UTC am Montag = 06:00 Uhr Berlin im Winter, 07:00 Uhr Berlin im Sommer.
-# Damit ist der Bau mindestens 7 Stunden vor 14:00 Uhr fertig, auch wenn er eine Stunde dauert
-# und GitHub den Lauf etwas spaeter startet. Sommer-/Winterzeit rechnet das Skript mit zoneinfo.
+# Die Cron-Zeiten in UTC liegen frueh am Montag (00:17 bis 03:15 UTC). Auch wenn GitHub den
+# Lauf um viele Stunden verspaetet startet, ist der Bau vor Montag 14:00 Uhr Berlin fertig.
+# Sommer-/Winterzeit rechnet das Skript mit zoneinfo.
 #
 # Die Hauptteil-Artefakte haupt-clips-... werden in veroeffentlichen.yml 28 Tage aufgehoben
 # (statt 7), damit die letzten 3 Wochen erreichbar sind. Fehlt ein Artefakt, wird der Clip
@@ -17,7 +17,15 @@ name: Longform
 
 on:
   schedule:
-    - cron: "0 5 * * 1"   # Montag 05:00 UTC = 06:00 Berlin (Winter) / 07:00 Berlin (Sommer)
+    # GitHub loest geplante Laeufe oft viele Stunden spaeter aus (beobachtet: 7 bis 9 Stunden).
+    # Ein einzelner Lauf um 05:00 UTC kam deshalb erst nach 13:50 UTC an, also nach dem
+    # 14-Uhr-Slot Berlin, und das Video waere auf den naechsten Montag gerutscht. Die fruehen
+    # Zeiten (Montag 00:17 bis 03:15 UTC = 01:17 bis 04:15 Berlin) liegen auch mit Verzoegerung
+    # noch vor dem Slot; der Stand in data/longform/ verhindert doppelte Laeufe.
+    - cron: "17 0 * * 1"
+    - cron: "43 0 * * 1"
+    - cron: "32 1 * * 1"
+    - cron: "15 3 * * 1"
   workflow_dispatch:
     inputs:
       testlauf:
