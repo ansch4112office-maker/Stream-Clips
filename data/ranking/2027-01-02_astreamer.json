@@ -1,0 +1,67 @@
+{
+ "datum": "2027-01-02",
+ "kanal": "astreamer",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2027-01-02T19:03:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Clix, Jynxzi, NICKMERCS",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52927394410/1_clix_stream_highlight",
+   "run_id": 52927394410,
+   "clip": "1_clix_stream_highlight",
+   "streamer": "clix",
+   "anzeigename": "Clix",
+   "kurztitel": "Clix trifft letzte Sekunde",
+   "clip_video_id": "A8FEdOfXyxI",
+   "score": 0.8583
+  },
+  {
+   "platz": 2,
+   "clip_id": "52927358583/1_jynxzi_getting_destroyed_by_fried_liver_",
+   "run_id": 52927358583,
+   "clip": "1_jynxzi_getting_destroyed_by_fried_liver_",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzi fällt darauf rein",
+   "clip_video_id": "x-0lQ-EDPjo",
+   "score": 0.7417
+  },
+  {
+   "platz": 3,
+   "clip_id": "52927416732/1_nickmercs_stream_highlight",
+   "run_id": 52927416732,
+   "clip": "1_nickmercs_stream_highlight",
+   "streamer": "nickmercs",
+   "anzeigename": "NICKMERCS",
+   "kurztitel": "NICKMERCS Schuss knapp daneben",
+   "clip_video_id": "sKBI8Zfar7c",
+   "score": 0.6361
+  },
+  {
+   "platz": 4,
+   "clip_id": "52706906354/1_jynxzi_stream_highlight",
+   "run_id": 52706906354,
+   "clip": "1_jynxzi_stream_highlight",
+   "streamer": "jynxzi",
+   "anzeigename": "Jynxzi",
+   "kurztitel": "Jynxzis unglaubliche Antwort",
+   "clip_video_id": "YQYiJozuuL8",
+   "score": 0.5361
+  },
+  {
+   "platz": 5,
+   "clip_id": "52927365161/5_tfue_stream_highlight",
+   "run_id": 52927365161,
+   "clip": "5_tfue_stream_highlight",
+   "streamer": "tfue",
+   "anzeigename": "Tfue",
+   "kurztitel": "Tfues schlechtester Kamerawinkel",
+   "clip_video_id": "86xBgGuod7s",
+   "score": 0.5139
+  }
+ ],
+ "workflow_run": "53267953096"
+}
