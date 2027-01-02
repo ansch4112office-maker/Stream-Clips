@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:43:33+00:00",
+ "video_id": "QRG_1sJIlRE",
  "clip_id": "52927388022/1_sodapoppin_stream_highlight",
  "streamer": "sodapoppin",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T17:11:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "QRG_1sJIlRE",
  "run_id": 52927388022,
  "clip": "1_sodapoppin_stream_highlight",
  "vod_id": "v2973383265",
