@@ -1,0 +1,67 @@
+{
+ "datum": "2027-01-02",
+ "kanal": "haupt",
+ "status": "laeuft",
+ "kind": "ranking",
+ "variante": "ranking-top5",
+ "publish_at": "2027-01-02T19:03:00Z",
+ "titel": "Top 5 Twitch Clips der Woche: Zarbex, Zarbex, Trymacs",
+ "clips": [
+  {
+   "platz": 1,
+   "clip_id": "52927270662/6_zarbex_hundert_atombomben_in_fireworks_m",
+   "run_id": 52927270662,
+   "clip": "6_zarbex_hundert_atombomben_in_fireworks_m",
+   "streamer": "zarbex",
+   "anzeigename": "Zarbex",
+   "kurztitel": "Überlebt Zarbex' PC?",
+   "clip_video_id": "qM3loLrAMxo",
+   "score": 0.7647
+  },
+  {
+   "platz": 2,
+   "clip_id": "52927270662/1_zarbex_zuschauer_highlight",
+   "run_id": 52927270662,
+   "clip": "1_zarbex_zuschauer_highlight",
+   "streamer": "zarbex",
+   "anzeigename": "Zarbex",
+   "kurztitel": "Zarbex gegen die KI",
+   "clip_video_id": "t_yGqjbZn8g",
+   "score": 0.7441
+  },
+  {
+   "platz": 3,
+   "clip_id": "52927249522/1_trymacs_zuschauer_highlight",
+   "run_id": 52927249522,
+   "clip": "1_trymacs_zuschauer_highlight",
+   "streamer": "trymacs",
+   "anzeigename": "Trymacs",
+   "kurztitel": "Trymacs zieht seine Wunschkarte",
+   "clip_video_id": "2jCXpwFtpcw",
+   "score": 0.7147
+  },
+  {
+   "platz": 4,
+   "clip_id": "52480474279/4_fregepaul_zuschauer_highlight",
+   "run_id": 52480474279,
+   "clip": "4_fregepaul_zuschauer_highlight",
+   "streamer": "fregepaul",
+   "anzeigename": "FregePaul",
+   "kurztitel": "Keiner glaubt an FregePaul",
+   "clip_video_id": "7EiyBaIZPKA",
+   "score": 0.5618
+  },
+  {
+   "platz": 5,
+   "clip_id": "52706861611/6_bastighg_zerstoert_die_konkurrenz_beim_f",
+   "run_id": 52706861611,
+   "clip": "6_bastighg_zerstoert_die_konkurrenz_beim_f",
+   "streamer": "bastighg",
+   "anzeigename": "BastiGHG",
+   "kurztitel": "BastiGHG rastet völlig aus",
+   "clip_video_id": "NSXuvUmyKGg",
+   "score": 0.5588
+  }
+ ],
+ "workflow_run": "53267953096"
+}
