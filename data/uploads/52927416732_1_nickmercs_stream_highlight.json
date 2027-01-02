@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:45:52+00:00",
+ "video_id": "sKBI8Zfar7c",
  "clip_id": "52927416732/1_nickmercs_stream_highlight",
  "streamer": "nickmercs",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T14:52:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "sKBI8Zfar7c",
  "run_id": 52927416732,
  "clip": "1_nickmercs_stream_highlight",
  "vod_id": "v2973068212",
