@@ -1,8 +1,8 @@
-# Views-Auswertung NA (A-Streamer) vom 2027-01-01
+# Views-Auswertung NA (A-Streamer) vom 2027-01-02
 
-54 Videos ausgewertet, 18 sind juenger als 72 h und fehlen noch.
+58 Videos ausgewertet, 16 sind juenger als 72 h und fehlen noch.
 
-Median: 26 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
+Median: 28 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
 
 ## Beste Videos
 
@@ -10,16 +10,15 @@ Median: 26 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gu
 - 1404 Views, 5 Likes: [Jynxzi: Jynxzi Blunders Winning Lead and Rages at Chess](https://youtu.be/vyo2klpVZ1o) (jynxzi)
 - 1344 Views, 2 Likes: [Clix: Massiver Ansturm beim Pop-up-Store](https://youtu.be/g4WRVHzTevM) (clix)
 - 1283 Views, 8 Likes: [Jynxzi: Chess Opponent Refuses Draw Over 1999 Bombing](https://youtu.be/Yx8kCrurYlo) (jynxzi)
-- 1276 Views, 13 Likes: [Jynxzi: Brilliant Chess Move Meltdown](https://youtu.be/rk-PJf6vfyY) (jynxzi)
+- 1279 Views, 13 Likes: [Jynxzi: Brilliant Chess Move Meltdown](https://youtu.be/rk-PJf6vfyY) (jynxzi)
 - 1175 Views, 3 Likes: [Jynxzi: Hilarious Christmas Call Reaction](https://youtu.be/8UQCUToc8Gc) (jynxzi)
 - 1082 Views, 7 Likes: [Clix: Massiver Andrang beim Store-Eröffnen in New Jersey](https://youtu.be/JiKhiPWwWj0) (clix)
 - 1066 Views, 9 Likes: [Jynxzi: Hilarious Chess Stalemate Reaction](https://youtu.be/ixBcm315QkU) (jynxzi)
-- 912 Views, 4 Likes: [pokimane: reveals two new cute kittens on stream](https://youtu.be/ohDUezsr3QM) (pokimane)
+- 913 Views, 4 Likes: [pokimane: reveals two new cute kittens on stream](https://youtu.be/ohDUezsr3QM) (pokimane)
 - 884 Views, 1 Likes: [KaiCenat: Epic Basketball Fail](https://youtu.be/HUqO4ZFTmwM) (kaicenat)
 
 ## Schwaechste Videos
 
-- 0 Views, 0 Likes: [Clix: Finding Out the Entire Trio Was Drunk](https://youtu.be/L5kinNtiWqk) (clix)
 - 0 Views, 0 Likes: [xQc: Reminds His Panicked Employee Who Runs HR](https://youtu.be/eVKEOsJhxXU) (xqc)
 - 0 Views, 0 Likes: [Tfue: Insane Loot and Laughing Over Prison Time](https://youtu.be/IFVWq5Cr_i8) (tfue)
 - 0 Views, 0 Likes: [Jynxzi: Hits a 1 in a Krillion Guess](https://youtu.be/I4XpsME7duE) (jynxzi)
@@ -29,50 +28,52 @@ Median: 26 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gu
 - 0 Views, 0 Likes: [Clix: Hilarious Rant on New Trio](https://youtu.be/5ZDUL2Waxb8) (clix)
 - 0 Views, 0 Likes: [NICKMERCS: Hilarious Reaction To Chat Explaining G-Spots](https://youtu.be/Lng-o7aYlIM) (nickmercs)
 - 0 Views, 0 Likes: [Tfue: Huge 27M Roulette Win in GTA V](https://youtu.be/znAdEydDch0) (tfue)
+- 1 Views, 0 Likes: [Clix: Finding Out the Entire Trio Was Drunk](https://youtu.be/L5kinNtiWqk) (clix)
 
 ## Streamer
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| clix | 9 | 37 | 3.30 |
-| jynxzi | 13 | 33 | 1.81 |
+| clix | 10 | 62 | 3.43 |
+| jynxzi | 14 | 73 | 1.50 |
+| caseoh_ | 5 | 18 | 1.00 |
 | xqc | 6 | 6 | 0.75 |
-| kaicenat | 5 | 8 | 0.50 |
-| tfue | 5 | 10 | 0.41 |
+| tfue | 6 | 18 | 0.60 |
+| kaicenat | 5 | 12 | 0.50 |
 
 ## Art
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| action | 6 | 32 | 1.12 |
-| reaktion | 42 | 28 | 1.00 |
-| witz | 6 | 4 | 0.22 |
+| action | 7 | 37 | 1.30 |
+| reaktion | 45 | 29 | 1.00 |
+| witz | 6 | 6 | 0.34 |
 
 ## Intro
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| mit Intro | 29 | 40 | 1.52 |
-| ohne Intro | 25 | 10 | 1.00 |
+| mit Intro | 30 | 38 | 1.48 |
+| ohne Intro | 28 | 18 | 1.00 |
 
 ## Intro-Modus
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| klassisch | 25 | 67 | 1.81 |
-| kein | 25 | 10 | 1.00 |
+| klassisch | 26 | 54 | 1.70 |
+| kein | 28 | 18 | 1.00 |
 
 ## Laenge
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| bis 20 s | 54 | 26 | 1.00 |
+| bis 20 s | 58 | 28 | 1.00 |
 
 ## Veroeffentlicht um
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 14-15 Uhr | 22 | 318 | 24.85 |
+| 14-15 Uhr | 26 | 274 | 14.22 |
 | 16-17 Uhr | 18 | 10 | 0.50 |
 | 18-19 Uhr | 14 | 4 | 0.22 |
 
@@ -80,8 +81,8 @@ Median: 26 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gu
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| v4-klassisch-ohne-schnitt | 25 | 67 | 1.81 |
-| v4-ohne-intro-ohne-schnitt | 25 | 10 | 1.00 |
+| v4-klassisch-ohne-schnitt | 26 | 54 | 1.70 |
+| v4-ohne-intro-ohne-schnitt | 28 | 18 | 1.00 |
 
 ## Welche Bewertung sagt die Views voraus?
 
@@ -89,29 +90,30 @@ Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.
 
 | Merkmal | Zusammenhang | Videos |
 |---|---|---|
-| Note verstaendlich | +0.21 | 54 |
-| punkte_clip | +0.12 | 54 |
-| Zuschauer-Clip-Views | +0.11 | 54 |
-| clips | +0.10 | 54 |
-| punkte_text | +0.03 | 54 |
-| punkte_laut | +0.03 | 54 |
-| loud_peak | +0.03 | 54 |
-| score | +0.02 | 54 |
-| Note hook | +0.00 | 54 |
-| Note emotion | -0.03 | 54 |
-| punkte | -0.03 | 54 |
-| chat_factor | -0.14 | 54 |
-| punkte_chat | -0.14 | 54 |
-| Note pointe | -0.23 | 54 |
+| Note verstaendlich | +0.17 | 58 |
+| punkte_clip | +0.12 | 58 |
+| Zuschauer-Clip-Views | +0.12 | 58 |
+| clips | +0.08 | 58 |
+| punkte_laut | -0.00 | 58 |
+| loud_peak | -0.00 | 58 |
+| punkte_text | -0.01 | 58 |
+| score | -0.01 | 58 |
+| punkte | -0.03 | 58 |
+| Note hook | -0.03 | 58 |
+| Note emotion | -0.04 | 58 |
+| chat_factor | -0.10 | 58 |
+| punkte_chat | -0.10 | 58 |
+| Note pointe | -0.24 | 58 |
 
 ## Ranking
 
-2 Ranking-Videos ausgewertet, 3 sind juenger als 72 h und fehlen noch.
+3 Ranking-Videos ausgewertet, 2 sind juenger als 72 h und fehlen noch.
 Median: 5 Views.
 
 | Datum | Video | Views | Likes | Kommentare |
 |---|---|---|---|---|
-| 2026-12-28 | [Top 5 Twitch Clips der Woche: Jynxzi, pokimane, Tfue](https://youtu.be/C8cHXV5_Pak) | 5 | 0 | 0 |
+| 2026-12-29 | [Top 5 Twitch Clips der Woche: Jynxzi, Jynxzi, KaiCenat](https://youtu.be/QCA4XtEunLo) | 0 | 0 | 0 |
+| 2026-12-28 | [Top 5 Twitch Clips der Woche: Jynxzi, pokimane, Tfue](https://youtu.be/C8cHXV5_Pak) | 6 | 0 | 0 |
 | 2026-12-26 | [Top 5 Twitch Clips der Woche: Tfue, Tfue, sodapoppin](https://youtu.be/mDlxyj0m48E) | 5 | 0 | 0 |
 
 ## Longform

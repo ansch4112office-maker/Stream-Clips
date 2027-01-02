@@ -1,9 +1,9 @@
-# Views-Auswertung ALLE (alle Kanaele) vom 2027-01-01
+# Views-Auswertung ALLE (alle Kanaele) vom 2027-01-02
 
-246 Videos ausgewertet, 38 sind juenger als 72 h und fehlen noch.
+256 Videos ausgewertet, 32 sind juenger als 72 h und fehlen noch.
 72 Kanal-Videos ohne Eintrag in data/uploads.jsonl, data/ranking.jsonl oder data/longform.jsonl sind nicht gezaehlt.
 
-Median: 8 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
+Median: 9 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut.
 
 ## Beste Videos
 
@@ -11,16 +11,15 @@ Median: 8 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 - 1404 Views, 5 Likes: [Jynxzi: Jynxzi Blunders Winning Lead and Rages at Chess](https://youtu.be/vyo2klpVZ1o) (jynxzi)
 - 1344 Views, 2 Likes: [Clix: Massiver Ansturm beim Pop-up-Store](https://youtu.be/g4WRVHzTevM) (clix)
 - 1283 Views, 8 Likes: [Jynxzi: Chess Opponent Refuses Draw Over 1999 Bombing](https://youtu.be/Yx8kCrurYlo) (jynxzi)
-- 1276 Views, 13 Likes: [Jynxzi: Brilliant Chess Move Meltdown](https://youtu.be/rk-PJf6vfyY) (jynxzi)
+- 1279 Views, 13 Likes: [Jynxzi: Brilliant Chess Move Meltdown](https://youtu.be/rk-PJf6vfyY) (jynxzi)
 - 1175 Views, 3 Likes: [Jynxzi: Hilarious Christmas Call Reaction](https://youtu.be/8UQCUToc8Gc) (jynxzi)
 - 1082 Views, 7 Likes: [Clix: Massiver Andrang beim Store-Eröffnen in New Jersey](https://youtu.be/JiKhiPWwWj0) (clix)
 - 1066 Views, 9 Likes: [Jynxzi: Hilarious Chess Stalemate Reaction](https://youtu.be/ixBcm315QkU) (jynxzi)
-- 912 Views, 4 Likes: [pokimane: reveals two new cute kittens on stream](https://youtu.be/ohDUezsr3QM) (pokimane)
+- 913 Views, 4 Likes: [pokimane: reveals two new cute kittens on stream](https://youtu.be/ohDUezsr3QM) (pokimane)
 - 884 Views, 1 Likes: [KaiCenat: Epic Basketball Fail](https://youtu.be/HUqO4ZFTmwM) (kaicenat)
 
 ## Schwaechste Videos
 
-- 0 Views, 0 Likes: [Clix: Finding Out the Entire Trio Was Drunk](https://youtu.be/L5kinNtiWqk) (clix)
 - 0 Views, 0 Likes: [xQc: Reminds His Panicked Employee Who Runs HR](https://youtu.be/eVKEOsJhxXU) (xqc)
 - 0 Views, 0 Likes: [Tfue: Insane Loot and Laughing Over Prison Time](https://youtu.be/IFVWq5Cr_i8) (tfue)
 - 0 Views, 0 Likes: [Jynxzi: Hits a 1 in a Krillion Guess](https://youtu.be/I4XpsME7duE) (jynxzi)
@@ -30,71 +29,73 @@ Median: 8 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 - 0 Views, 0 Likes: [Clix: Hilarious Rant on New Trio](https://youtu.be/5ZDUL2Waxb8) (clix)
 - 0 Views, 0 Likes: [NICKMERCS: Hilarious Reaction To Chat Explaining G-Spots](https://youtu.be/Lng-o7aYlIM) (nickmercs)
 - 0 Views, 0 Likes: [Tfue: Huge 27M Roulette Win in GTA V](https://youtu.be/znAdEydDch0) (tfue)
+- 0 Views, 0 Likes: [Zarbex: Reichtum am Esstisch fassungslos](https://youtu.be/lKOZekCzPHU) (zarbex)
 
 ## Kanal
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| Deutsche Streamer | 192 | 7 | 1.00 |
-| A-Streamer | 54 | 26 | 0.97 |
+| Deutsche Streamer | 198 | 8 | 1.00 |
+| A-Streamer | 58 | 28 | 0.98 |
 
 ## Streamer
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| krokoboss | 10 | 16 | 3.99 |
-| bastighg | 8 | 52 | 3.91 |
-| clix | 15 | 6 | 2.00 |
-| rumathra | 6 | 25 | 1.48 |
+| krokoboss | 10 | 17 | 3.70 |
+| bastighg | 10 | 60 | 2.26 |
+| clix | 16 | 6 | 2.25 |
+| rumathra | 7 | 37 | 1.58 |
+| jynxzi | 21 | 11 | 1.28 |
 | honeypuu | 7 | 15 | 1.28 |
 | xrohat | 13 | 7 | 1.25 |
-| jynxzi | 20 | 8 | 1.23 |
-| wichtiger | 7 | 15 | 1.10 |
+| wichtiger | 7 | 15 | 1.20 |
 | schradin | 5 | 18 | 1.00 |
 | montanablack88 | 5 | 1 | 1.00 |
-| zarbex | 18 | 2 | 0.93 |
-| letshugotv | 26 | 8 | 0.85 |
-| rewinside | 6 | 10 | 0.81 |
+| zarbex | 20 | 2 | 0.88 |
+| caseoh_ | 5 | 18 | 0.87 |
+| letshugotv | 26 | 9 | 0.86 |
 | trymacs | 20 | 8 | 0.81 |
 | lacy | 6 | 1 | 0.80 |
+| rewinside | 6 | 10 | 0.79 |
 | papaplatte | 11 | 2 | 0.75 |
+| kaicenat | 6 | 6 | 0.67 |
+| tfue | 6 | 18 | 0.66 |
 | ohnepixel | 8 | 2 | 0.66 |
-| kaicenat | 6 | 4 | 0.60 |
-| fregepaul | 6 | 2 | 0.58 |
-| tfue | 5 | 10 | 0.48 |
+| fregepaul | 7 | 5 | 0.50 |
 | xqc | 6 | 6 | 0.42 |
 
 ## Art
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| action | 33 | 11 | 1.21 |
-| reaktion | 199 | 9 | 1.00 |
-| witz | 14 | 3 | 0.75 |
+| action | 35 | 12 | 1.19 |
+| reaktion | 206 | 9 | 1.00 |
+| witz | 15 | 4 | 1.00 |
 
 ## Intro
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| mit Intro | 68 | 28 | 1.14 |
+| mit Intro | 72 | 28 | 1.15 |
 | unbekannt (alt) | 123 | 3 | 1.00 |
-| ohne Intro | 55 | 19 | 0.90 |
+| ohne Intro | 61 | 24 | 0.87 |
 
 ## Intro-Modus
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| loop | 10 | 34 | 1.41 |
-| klassisch | 58 | 26 | 1.14 |
+| loop | 11 | 37 | 1.58 |
+| klassisch | 61 | 26 | 1.12 |
 | unbekannt (alt) | 123 | 3 | 1.00 |
-| kein | 55 | 19 | 0.90 |
+| kein | 61 | 24 | 0.87 |
 
 ## Laenge
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
 | 36-60 s | 40 | 2 | 1.17 |
-| bis 20 s | 145 | 13 | 1.00 |
+| bis 20 s | 155 | 15 | 1.00 |
 | 21-35 s | 50 | 4 | 1.00 |
 | ueber 60 s | 11 | 3 | 0.83 |
 
@@ -102,24 +103,24 @@ Median: 8 Views. Faktor 1.00 = normal fuer den Upload-Tag, 2.00 = doppelt so gut
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| 14-15 Uhr | 72 | 22 | 1.05 |
+| 14-15 Uhr | 80 | 22 | 1.08 |
 | 18-19 Uhr | 47 | 12 | 1.04 |
-| 16-17 Uhr | 64 | 9 | 1.00 |
+| 16-17 Uhr | 66 | 10 | 1.00 |
+| 20-21 Uhr | 27 | 4 | 1.00 |
 | andere | 36 | 1 | 1.00 |
-| 20-21 Uhr | 27 | 4 | 0.86 |
 
 ## Variante
 
 | Gruppe | Videos | Median Views | Faktor |
 |---|---|---|---|
-| v4-loop-ohne-schnitt | 10 | 34 | 1.41 |
-| v4-klassisch-ohne-schnitt | 58 | 26 | 1.14 |
+| v4-loop-ohne-schnitt | 11 | 37 | 1.58 |
+| v4-klassisch-ohne-schnitt | 61 | 26 | 1.12 |
 | v3-intro | 15 | 9 | 1.00 |
 | v1-titel-hook | 20 | 6 | 1.00 |
 | v2-intro-box | 27 | 3 | 1.00 |
 | ohne (alt) | 46 | 1 | 1.00 |
-| v4-ohne-intro-ohne-schnitt | 55 | 19 | 0.90 |
-| v3-ohne-intro | 15 | 7 | 0.82 |
+| v4-ohne-intro-ohne-schnitt | 61 | 24 | 0.87 |
+| v3-ohne-intro | 15 | 8 | 0.82 |
 
 ## Welche Bewertung sagt die Views voraus?
 
@@ -127,30 +128,32 @@ Von -1 bis +1. Um 0 = kein Zusammenhang. Bei wenigen Videos schwankt das stark.
 
 | Merkmal | Zusammenhang | Videos |
 |---|---|---|
-| Note hook | +0.04 | 246 |
-| Note emotion | +0.03 | 246 |
-| Zuschauer-Clip-Views | +0.03 | 246 |
-| punkte_laut | +0.02 | 246 |
-| loud_peak | +0.01 | 246 |
-| score | -0.01 | 246 |
-| Note verstaendlich | -0.05 | 246 |
-| chat_factor | -0.06 | 246 |
-| Note pointe | -0.07 | 246 |
-| punkte_clip | -0.07 | 246 |
-| punkte_chat | -0.09 | 246 |
-| clips | -0.10 | 246 |
-| punkte_text | -0.11 | 246 |
-| punkte | -0.13 | 246 |
+| Zuschauer-Clip-Views | +0.04 | 256 |
+| Note emotion | +0.04 | 256 |
+| Note hook | +0.04 | 256 |
+| punkte_laut | +0.01 | 256 |
+| loud_peak | -0.00 | 256 |
+| score | -0.02 | 256 |
+| Note verstaendlich | -0.05 | 256 |
+| chat_factor | -0.05 | 256 |
+| punkte_clip | -0.06 | 256 |
+| Note pointe | -0.07 | 256 |
+| punkte_chat | -0.09 | 256 |
+| clips | -0.09 | 256 |
+| punkte_text | -0.11 | 256 |
+| punkte | -0.13 | 256 |
 
 ## Ranking
 
-5 Ranking-Videos ausgewertet, 6 sind juenger als 72 h und fehlen noch.
+7 Ranking-Videos ausgewertet, 4 sind juenger als 72 h und fehlen noch.
 Median: 7 Views.
 
 | Datum | Kanal | Video | Views | Likes | Kommentare |
 |---|---|---|---|---|---|
+| 2026-12-29 | Deutsche Streamer | [Top 5 Twitch Clips der Woche: Trymacs, Rosemondy, Hugo](https://youtu.be/Mi0RZqY0SCE) | 14 | 0 | 0 |
+| 2026-12-29 | A-Streamer | [Top 5 Twitch Clips der Woche: Jynxzi, Jynxzi, KaiCenat](https://youtu.be/QCA4XtEunLo) | 0 | 0 | 0 |
 | 2026-12-28 | Deutsche Streamer | [Top 5 Twitch Clips der Woche: Hugo, Hugo, Kroko](https://youtu.be/F0fJOFyJnWY) | 8 | 0 | 0 |
-| 2026-12-28 | A-Streamer | [Top 5 Twitch Clips der Woche: Jynxzi, pokimane, Tfue](https://youtu.be/C8cHXV5_Pak) | 5 | 0 | 0 |
+| 2026-12-28 | A-Streamer | [Top 5 Twitch Clips der Woche: Jynxzi, pokimane, Tfue](https://youtu.be/C8cHXV5_Pak) | 6 | 0 | 0 |
 | 2026-12-26 | Deutsche Streamer | [Top 5 Twitch Clips der Woche: Trymacs, Trymacs, Hugo](https://youtu.be/HAsY2kVzjJo) | 10 | 0 | 0 |
 | 2026-12-26 | A-Streamer | [Top 5 Twitch Clips der Woche: Tfue, Tfue, sodapoppin](https://youtu.be/mDlxyj0m48E) | 5 | 0 | 0 |
 | 2026-12-22 | Deutsche Streamer | [Top 5 Twitch Clips der Woche: Hugo, Hugo, BastiGHG](https://youtu.be/WeYmRaY_29U) | 7 | 0 | 0 |
