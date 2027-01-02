@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:47:08+00:00",
+ "video_id": "X8D-Dg9UsNI",
  "clip_id": "52927291846/3_rumathra_zuschauer_highlight",
  "streamer": "rumathra",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T16:02:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "X8D-Dg9UsNI",
  "run_id": 52927291846,
  "clip": "3_rumathra_zuschauer_highlight",
  "vod_id": "v2973013560",
