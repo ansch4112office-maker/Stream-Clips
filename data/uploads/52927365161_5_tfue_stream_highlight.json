@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:33:10+00:00",
+ "video_id": "86xBgGuod7s",
  "clip_id": "52927365161/5_tfue_stream_highlight",
  "streamer": "tfue",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T13:41:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "86xBgGuod7s",
  "run_id": 52927365161,
  "clip": "5_tfue_stream_highlight",
  "vod_id": "v2972502744",
