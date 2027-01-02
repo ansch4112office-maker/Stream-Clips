@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:39:41+00:00",
+ "video_id": "lON7OZXqk0Y",
  "clip_id": "52927256998/4_rohat_zuschauer_highlight",
  "streamer": "xrohat",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T18:25:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "lON7OZXqk0Y",
  "run_id": 52927256998,
  "clip": "4_rohat_zuschauer_highlight",
  "vod_id": "v2973236550",
