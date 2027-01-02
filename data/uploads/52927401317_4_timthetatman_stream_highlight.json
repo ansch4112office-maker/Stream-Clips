@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:38:22+00:00",
+ "video_id": "Tk6kdCNdCzE",
  "clip_id": "52927401317/4_timthetatman_stream_highlight",
  "streamer": "timthetatman",
  "kanal": "astreamer",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T16:02:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "Tk6kdCNdCzE",
  "run_id": 52927401317,
  "clip": "4_timthetatman_stream_highlight",
  "vod_id": "v2973213842",
