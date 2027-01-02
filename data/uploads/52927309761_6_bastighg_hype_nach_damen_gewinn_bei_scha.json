@@ -1,6 +1,6 @@
 {
- "uploaded_at": null,
- "video_id": null,
+ "uploaded_at": "2027-01-02T02:31:24+00:00",
+ "video_id": "pgrws4TbIFk",
  "clip_id": "52927309761/6_bastighg_hype_nach_damen_gewinn_bei_scha",
  "streamer": "bastighg",
  "kanal": "haupt",
@@ -68,10 +68,10 @@
   "vision": "ok"
  },
  "pruefstatus": "BESTANDEN",
- "veroeffentlicht_at": null,
- "status": "laeuft",
+ "veroeffentlicht_at": "2027-01-02T17:11:00Z",
+ "status": "fertig",
  "datum": "2027-01-02",
- "youtube_id": null,
+ "youtube_id": "pgrws4TbIFk",
  "run_id": 52927309761,
  "clip": "6_bastighg_hype_nach_damen_gewinn_bei_scha",
  "vod_id": "v2973376369",
