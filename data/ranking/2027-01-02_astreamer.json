@@ -1,7 +1,7 @@
 {
  "datum": "2027-01-02",
  "kanal": "astreamer",
- "status": "laeuft",
+ "status": "fertig",
  "kind": "ranking",
  "variante": "ranking-top5",
  "publish_at": "2027-01-02T19:03:00Z",
@@ -63,5 +63,7 @@
    "score": 0.5139
   }
  ],
- "workflow_run": "53267953096"
+ "workflow_run": "53267953096",
+ "video_id": "COLfe5I7MUA",
+ "uploaded_at": "2027-01-02T07:51:23+00:00"
 }
